@@ -416,6 +416,10 @@ static async Task TicketCsvImportsToSelectedConcert()
 
 static async Task TicketSerialLengthIsBounded()
 {
+    AssertThrows<ArgumentException>(() => _ = new Bilet { SeriNo = new string('X', 5) });
+    var validMinimum = new Bilet { SeriNo = new string('x', 6) };
+    Assert(validMinimum.SeriNo.Length == 6 && validMinimum.SeriNo == new string('X', 6),
+        "6 karakterlik seri kabul edilip büyük harfe çevrilmeliydi.");
     AssertThrows<ArgumentException>(() => _ = new Bilet { SeriNo = new string('X', 41) });
     var validBoundary = new Bilet { SeriNo = new string('x', 40) };
     Assert(validBoundary.SeriNo.Length == 40 && validBoundary.SeriNo == new string('X', 40),
@@ -426,7 +430,11 @@ static async Task TicketSerialLengthIsBounded()
     var importer = new BiletCsvAktarimServisi(db);
     await AssertThrowsAsync<InvalidOperationException>(() => importer.CsvdenAktarAsync(
         fixture.ArtistId, fixture.ConcertId, new string('X', 41)));
-    Assert(await db.Biletler.CountAsync() == 1, "Geçersiz uzunluktaki seri veritabanına eklenmemeliydi.");
+    await AssertThrowsAsync<InvalidOperationException>(() => importer.CsvdenAktarAsync(
+        fixture.ArtistId, fixture.ConcertId, new string('X', 5)));
+    Assert(await importer.CsvdenAktarAsync(fixture.ArtistId, fixture.ConcertId, "ABCDEF") == 1,
+        "6 karakterlik seri CSV aktarımında kabul edilmeliydi.");
+    Assert(await db.Biletler.CountAsync() == 2, "Geçersiz seri eklenmemeli, tek geçerli seri eklenmeliydi.");
 }
 
 static Task DefaultPasswordCopyIsRestoredAndForced()
