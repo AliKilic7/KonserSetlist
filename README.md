@@ -95,16 +95,21 @@ Test veya taşınabilir kullanım için veri klasörünü `KONSER_SETLIST_DATA_D
 2. `appsettings.example.json` dosyasını `appsettings.json` olarak kopyalayın. Anahtar dosyaya konmaz; ortam değişkeni olarak `GEMINI_API_KEY` tanımlayın.
 3. Projeyi başlatın. Uygulama `EnsureCreated()` ile `%LOCALAPPDATA%\KonserSetlist\konser-setlist.db` dosyasını oluşturur ve ilk açılışta örnek verileri ekler. Güncel sürümler farklı derleme klasörlerinden açılsa da aynı kullanıcı veritabanını kullanır.
 
-## GitHub deposu hazırlığı
+## GitHub deposu
 
-Proje kökünde Git deposu `main` dalıyla başlatılır. `.gitignore`, API ayar dosyasını, SQLite verilerini, derleme/test çıktısını ve şifre/bilet PDF'sini depo dışında tutar. GitHub'da boş bir depo oluşturduktan sonra proje klasöründe şu komutlarla bağlayıp gönderebilirsiniz:
+Proje deposu [AliKilic7/KonserSetlist](https://github.com/AliKilic7/KonserSetlist) olarak ayarlanmıştır. `.gitignore`, API ayar dosyasını, SQLite verilerini, derleme/test çıktısını ve şifre/bilet PDF'sini depo dışında tutar. Yükleme öncesi GitHub CLI ile hesabınızda oturum açın; sonra proje klasöründe:
 
 ```powershell
-git remote add origin https://github.com/KULLANICI_ADI/DEPO_ADI.git
 git push -u origin main
 ```
 
-GitHub'da depo oluştururken README veya `.gitignore` ekletmeyin; bu projede ikisi zaten bulunuyor.
+`origin` bağlantısı eksikse bir kez ekleyin:
+
+```powershell
+git remote add origin https://github.com/AliKilic7/KonserSetlist.git
+```
+
+GitHub deposunu oluştururken README veya `.gitignore` ekletmeyin; bu dosyalar projede zaten bulunuyor.
 
 Windows PowerShell'de anahtarı geçici tanımlama:
 
