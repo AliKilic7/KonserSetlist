@@ -1,0 +1,176 @@
+using DevExpress.XtraEditors;
+
+namespace KonserSetlist.UI;
+
+partial class FrmGiris
+{
+    private SimpleButton seyirciBtn = null!, sanatciBtn = null!;
+    private PanelControl contentHost = null!, navBar = null!;
+    private SimpleButton backBtn = null!, forwardBtn = null!;
+    private KonserArkaPlanPanel homePage = null!;
+
+    private void InitializeComponent()
+    {
+        Text = "Konser Setlist · Giriş";
+        ClientSize = new Size(1160, 700);
+        MinimumSize = new Size(1000, 640);
+        StartPosition = FormStartPosition.CenterScreen;
+        Font = new Font("Segoe UI", 10F);
+        BackColor = Color.FromArgb(9, 12, 27);
+
+        contentHost = new PanelControl { Dock = DockStyle.Fill, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
+        homePage = new KonserArkaPlanPanel { Dock = DockStyle.Fill };
+        contentHost.Controls.Add(homePage);
+        Controls.Add(contentHost);
+
+        navBar = new PanelControl
+        {
+            Dock = DockStyle.Top,
+            Height = 54,
+            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+            Appearance = { BackColor = Color.FromArgb(12, 15, 31) }
+        };
+        navBar.Appearance.Options.UseBackColor = true;
+        backBtn = new SimpleButton
+        {
+            Text = "‹",
+            Location = new Point(12, 8),
+            Size = new Size(38, 36),
+            Enabled = false,
+            Appearance = { Font = new Font("Segoe UI", 22F), BackColor = Color.FromArgb(45, 40, 68), ForeColor = Color.White }
+        };
+        backBtn.Appearance.Options.UseFont = true;
+        backBtn.Appearance.Options.UseBackColor = true;
+        backBtn.Appearance.Options.UseForeColor = true;
+        forwardBtn = new SimpleButton
+        {
+            Text = "›",
+            Location = new Point(56, 8),
+            Size = new Size(38, 36),
+            Enabled = false,
+            Appearance = { Font = new Font("Segoe UI", 22F), BackColor = Color.FromArgb(45, 40, 68), ForeColor = Color.White }
+        };
+        forwardBtn.Appearance.Options.UseFont = true;
+        forwardBtn.Appearance.Options.UseBackColor = true;
+        forwardBtn.Appearance.Options.UseForeColor = true;
+        var navTitle = new LabelControl
+        {
+            Text = "KONSER SETLİST",
+            Location = new Point(114, 15),
+            Size = new Size(250, 22),
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.FromArgb(231, 218, 242) }
+        };
+        navTitle.Appearance.Options.UseFont = true;
+        navTitle.Appearance.Options.UseForeColor = true;
+        navBar.Controls.AddRange([backBtn, forwardBtn, navTitle]);
+        Controls.Add(navBar);
+
+        var brand = new LabelControl
+        {
+            Text = "CANLI MÜZİK · CANLI SETLİST",
+            Location = new Point(74, 110),
+            Size = new Size(480, 28),
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Appearance = { Font = new Font("Segoe UI", 11F, FontStyle.Bold), ForeColor = Color.FromArgb(246, 167, 205) }
+        };
+        brand.Appearance.Options.UseForeColor = true;
+        brand.Appearance.Options.UseFont = true;
+
+        var title = new LabelControl
+        {
+            Text = "BU GECE\nSAHNE SENİN.",
+            Location = new Point(70, 155),
+            Size = new Size(535, 150),
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Appearance = { Font = new Font("Segoe UI", 34F, FontStyle.Bold), ForeColor = Color.White }
+        };
+        title.Appearance.Options.UseForeColor = true;
+        title.Appearance.Options.UseFont = true;
+
+        var subtitle = new LabelControl
+        {
+            Text = "Şarkılarını seç.\nKonserin ritmine sen yön ver.",
+            Location = new Point(76, 326),
+            Size = new Size(460, 68),
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Appearance = { Font = new Font("Segoe UI", 15F), ForeColor = Color.FromArgb(220, 225, 239) }
+        };
+        subtitle.Appearance.Options.UseForeColor = true;
+        subtitle.Appearance.Options.UseFont = true;
+
+        var note = new LabelControl
+        {
+            Text = "HER OY, GECENİN AKIŞINI DEĞİŞTİRİR",
+            Location = new Point(78, 582),
+            Size = new Size(450, 22),
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Appearance = { Font = new Font("Segoe UI", 9F, FontStyle.Bold), ForeColor = Color.FromArgb(246, 167, 205) }
+        };
+        note.Appearance.Options.UseForeColor = true;
+        note.Appearance.Options.UseFont = true;
+
+        var card = new GlassCardPanel
+        {
+            BackColor = Color.Transparent,
+            Location = new Point(652, 78),
+            Size = new Size(438, 520),
+            Anchor = AnchorStyles.Top | AnchorStyles.Right
+        };
+        var cardTitle = new LabelControl
+        {
+            Text = "Giriş türünü seç",
+            Location = new Point(34, 36),
+            Size = new Size(360, 38),
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Appearance = { Font = new Font("Segoe UI", 21F, FontStyle.Bold), ForeColor = Color.White }
+        };
+        cardTitle.Appearance.Options.UseForeColor = true;
+        cardTitle.Appearance.Options.UseFont = true;
+        var cardPrompt = new LabelControl
+        {
+            Text = "Müziğe nereden katılmak istersin?",
+            Location = new Point(37, 82),
+            Size = new Size(360, 25),
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Appearance = { Font = new Font("Segoe UI", 10.5F), ForeColor = Color.FromArgb(187, 194, 216) }
+        };
+        cardPrompt.Appearance.Options.UseForeColor = true;
+        cardPrompt.Appearance.Options.UseFont = true;
+
+        seyirciBtn = new SimpleButton
+        {
+            Text = "SEYİRCİ GİRİŞİ\nBiletinle oy ver  →",
+            Location = new Point(36, 145),
+            Size = new Size(366, 112),
+            Appearance = { Font = new Font("Segoe UI", 15F, FontStyle.Bold), BackColor = Color.FromArgb(191, 48, 111), ForeColor = Color.White }
+        };
+        seyirciBtn.Appearance.Options.UseBackColor = true;
+        seyirciBtn.Appearance.Options.UseForeColor = true;
+        seyirciBtn.Appearance.Options.UseFont = true;
+
+        sanatciBtn = new SimpleButton
+        {
+            Text = "SANATÇI / GRUP\nSetlistini yönet  →",
+            Location = new Point(36, 280),
+            Size = new Size(366, 112),
+            Appearance = { Font = new Font("Segoe UI", 15F, FontStyle.Bold), BackColor = Color.FromArgb(89, 70, 161), ForeColor = Color.White }
+        };
+        sanatciBtn.Appearance.Options.UseBackColor = true;
+        sanatciBtn.Appearance.Options.UseForeColor = true;
+        sanatciBtn.Appearance.Options.UseFont = true;
+
+        var footnote = new LabelControl
+        {
+            Text = "Seyirci bilet seri numarasıyla giriş yapar.\nSanatçı hesabı şifreyle korunur.",
+            Location = new Point(38, 425),
+            Size = new Size(350, 48),
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Appearance = { Font = new Font("Segoe UI", 9.5F), ForeColor = Color.FromArgb(180, 188, 211) }
+        };
+        footnote.Appearance.Options.UseForeColor = true;
+        footnote.Appearance.Options.UseFont = true;
+        card.Controls.AddRange([cardTitle, cardPrompt, seyirciBtn, sanatciBtn, footnote]);
+        homePage.Controls.AddRange([brand, title, subtitle, note, card]);
+    }
+}

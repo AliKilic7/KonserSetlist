@@ -1,0 +1,229 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using KonserSetlist.Entities;
+namespace KonserSetlist.DataAccess;
+public class KonserDbContext(DbContextOptions<KonserDbContext> options) : DbContext(options)
+{
+    private const int CurrentSchemaVersion = 1;
+    public DbSet<Sanatci> Sanatcilar => Set<Sanatci>(); public DbSet<Konser> Konserler => Set<Konser>(); public DbSet<Sarki> Sarkilar => Set<Sarki>(); public DbSet<Bilet> Biletler => Set<Bilet>(); public DbSet<Oy> Oylar => Set<Oy>();
+    public void EnsureSchemaUpdates()
+    {
+        var connection = Database.GetDbConnection();
+        var wasOpen = connection.State == System.Data.ConnectionState.Open;
+        if (!wasOpen) connection.Open();
+        try
+        {
+            var schemaVersion = ReadSchemaVersion(connection);
+            if (schemaVersion > CurrentSchemaVersion)
+                throw new InvalidOperationException(
+                    $"Veritabanı şema sürümü ({schemaVersion}) bu uygulamanın desteklediği sürümden ({CurrentSchemaVersion}) yeni. Verileri korumak için açılış durduruldu; uygulamayı güncelleyin.");
+
+            if (schemaVersion == 0)
+            {
+                var artistColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                using (var check = connection.CreateCommand())
+                {
+                    check.CommandText = "PRAGMA table_info('Sanatcilar')";
+                    using var reader = check.ExecuteReader();
+                    while (reader.Read()) artistColumns.Add(reader.GetString(1));
+                }
+                if (!artistColumns.Contains("SifreHash")) AddColumn(connection, "ALTER TABLE Sanatcilar ADD COLUMN SifreHash TEXT NOT NULL DEFAULT ''");
+                if (!artistColumns.Contains("SifreKasa")) AddColumn(connection, "ALTER TABLE Sanatcilar ADD COLUMN SifreKasa TEXT NOT NULL DEFAULT ''");
+                if (!artistColumns.Contains("BasarisizGirisSayisi")) AddColumn(connection, "ALTER TABLE Sanatcilar ADD COLUMN BasarisizGirisSayisi INTEGER NOT NULL DEFAULT 0");
+                if (!artistColumns.Contains("GirisKilidiBitisUtc")) AddColumn(connection, "ALTER TABLE Sanatcilar ADD COLUMN GirisKilidiBitisUtc TEXT NULL");
+                if (!artistColumns.Contains("IlkGirisSifreDegisimiZorunlu")) AddColumn(connection, "ALTER TABLE Sanatcilar ADD COLUMN IlkGirisSifreDegisimiZorunlu INTEGER NOT NULL DEFAULT 0");
+
+                var ticketColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                using (var check = connection.CreateCommand())
+                {
+                    check.CommandText = "PRAGMA table_info('Biletler')";
+                    using var reader = check.ExecuteReader();
+                    while (reader.Read()) ticketColumns.Add(reader.GetString(1));
+                }
+                if (!ticketColumns.Contains("OncekiSeriNo")) AddColumn(connection, "ALTER TABLE Biletler ADD COLUMN OncekiSeriNo TEXT NOT NULL DEFAULT ''");
+                if (!ticketColumns.Contains("GecersizMi")) AddColumn(connection, "ALTER TABLE Biletler ADD COLUMN GecersizMi INTEGER NOT NULL DEFAULT 0");
+
+                EnsureOyForeignKeys(connection);
+                if (!HasDuplicateVotes(connection))
+                {
+                    using var voteIndex = connection.CreateCommand();
+                    voteIndex.CommandText = "CREATE UNIQUE INDEX IF NOT EXISTS IX_Oylar_BiletId_SarkiId ON Oylar(BiletId, SarkiId)";
+                    voteIndex.ExecuteNonQuery();
+                }
+                else
+                {
+                    System.Diagnostics.Trace.TraceWarning("Oylar tablosunda eski yinelenen kayıtlar bulundu; mevcut oy geçmişi korunarak benzersiz indeks eklenmedi.");
+                }
+
+                WriteSchemaVersion(connection, CurrentSchemaVersion);
+            }
+        }
+        finally { if (!wasOpen) connection.Close(); }
+    }
+
+    private static int ReadSchemaVersion(System.Data.Common.DbConnection connection)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA user_version";
+        return Convert.ToInt32(command.ExecuteScalar());
+    }
+
+    private static void WriteSchemaVersion(System.Data.Common.DbConnection connection, int version)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = $"PRAGMA user_version = {version}";
+        command.ExecuteNonQuery();
+    }
+
+    private static void AddColumn(System.Data.Common.DbConnection connection, string sql)
+    {
+        using var alter = connection.CreateCommand();
+        alter.CommandText = sql;
+        alter.ExecuteNonQuery();
+    }
+
+    private static void EnsureOyForeignKeys(System.Data.Common.DbConnection connection)
+    {
+        var referencedTables = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (var check = connection.CreateCommand())
+        {
+            check.CommandText = "PRAGMA foreign_key_list('Oylar')";
+            using var reader = check.ExecuteReader();
+            while (reader.Read()) referencedTables.Add(reader.GetString(2));
+        }
+        if (referencedTables.Contains("Biletler") && referencedTables.Contains("Konserler") && referencedTables.Contains("Sarkilar"))
+            return;
+
+        using (var orphanCheck = connection.CreateCommand())
+        {
+            orphanCheck.CommandText = """
+                SELECT COUNT(*) FROM Oylar o
+                LEFT JOIN Biletler b ON b.Id = o.BiletId
+                LEFT JOIN Konserler k ON k.Id = o.KonserId
+                LEFT JOIN Sarkilar s ON s.Id = o.SarkiId
+                WHERE b.Id IS NULL OR k.Id IS NULL OR s.Id IS NULL
+                """;
+            var orphanCount = Convert.ToInt64(orphanCheck.ExecuteScalar());
+            if (orphanCount > 0)
+                throw new InvalidOperationException($"Veritabanında {orphanCount} hedefi bulunmayan oy kaydı var. Oy geçmişi korunarak otomatik yükseltme yapılamadı; veritabanının yedeğini alın ve bu kayıtları onarın.");
+        }
+
+        using var transaction = connection.BeginTransaction();
+        try
+        {
+            Execute(connection, transaction, """
+                CREATE TABLE Oylar_yeni (
+                    Id INTEGER NOT NULL CONSTRAINT PK_Oylar_yeni PRIMARY KEY AUTOINCREMENT,
+                    BiletId INTEGER NOT NULL,
+                    KonserId INTEGER NOT NULL,
+                    SarkiId INTEGER NOT NULL,
+                    OyTarihi TEXT NOT NULL,
+                    CONSTRAINT FK_Oylar_Biletler_BiletId FOREIGN KEY (BiletId) REFERENCES Biletler (Id) ON DELETE RESTRICT,
+                    CONSTRAINT FK_Oylar_Konserler_KonserId FOREIGN KEY (KonserId) REFERENCES Konserler (Id) ON DELETE RESTRICT,
+                    CONSTRAINT FK_Oylar_Sarkilar_SarkiId FOREIGN KEY (SarkiId) REFERENCES Sarkilar (Id) ON DELETE RESTRICT
+                )
+                """);
+            Execute(connection, transaction, "INSERT INTO Oylar_yeni (Id, BiletId, KonserId, SarkiId, OyTarihi) SELECT Id, BiletId, KonserId, SarkiId, OyTarihi FROM Oylar");
+            Execute(connection, transaction, "DROP TABLE Oylar");
+            Execute(connection, transaction, "ALTER TABLE Oylar_yeni RENAME TO Oylar");
+            transaction.Commit();
+        }
+        catch
+        {
+            transaction.Rollback();
+            throw;
+        }
+    }
+
+    private static bool HasDuplicateVotes(System.Data.Common.DbConnection connection)
+    {
+        using var check = connection.CreateCommand();
+        check.CommandText = "SELECT EXISTS(SELECT 1 FROM Oylar GROUP BY BiletId, SarkiId HAVING COUNT(*) > 1)";
+        return Convert.ToInt64(check.ExecuteScalar()) != 0;
+    }
+
+    private static void Execute(System.Data.Common.DbConnection connection, System.Data.Common.DbTransaction transaction, string sql)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = sql;
+        command.ExecuteNonQuery();
+    }
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+        b.Entity<Sarki>().HasDiscriminator<string>("SarkiTipi").HasValue<OrijinalSarki>("Orijinal").HasValue<CoverSarki>("Cover");
+        b.Entity<Bilet>().HasIndex(x => x.SeriNo).IsUnique();
+        b.Entity<Oy>().HasIndex(x => new { x.BiletId, x.SarkiId }).IsUnique();
+        b.Entity<Oy>().HasOne<Bilet>().WithMany().HasForeignKey(x => x.BiletId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<Oy>().HasOne<Konser>().WithMany().HasForeignKey(x => x.KonserId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<Oy>().HasOne<Sarki>().WithMany().HasForeignKey(x => x.SarkiId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<Sanatci>().HasMany(x => x.Sarkilar).WithOne(x => x.Sanatci).HasForeignKey(x => x.SanatciId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<Sanatci>().HasMany<Konser>().WithOne(x => x.Sanatci).HasForeignKey(x => x.SanatciId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<Sarki>().Property(x => x.Ad).HasMaxLength(160); b.Entity<Bilet>().Property(x => x.SeriNo).HasMaxLength(40).IsRequired();
+        base.OnModelCreating(b);
+    }
+    public static void Seed(KonserDbContext db)
+    {
+        // A future-dated demo event; it is not a real or announced Çilekeş concert.
+        var cilekes = db.Sanatcilar.SingleOrDefault(x => x.Ad == "Çilekeş");
+        if (cilekes is null)
+        {
+            cilekes = new Sanatci { Ad = "Çilekeş", Tur = "Alternatif Rock", Biyografi = "Demo verisi; konser kaydı gerçek etkinlik duyurusu değildir." };
+            db.Sanatcilar.Add(cilekes);
+            db.SaveChanges();
+        }
+
+        var demoKonser = db.Konserler.SingleOrDefault(x => x.KonserAdi == "Çilekeş Demo Konseri");
+        if (demoKonser is null)
+        {
+            demoKonser = new Konser { KonserAdi = "Çilekeş Demo Konseri", Mekan = "İstanbul · Demo Etkinlik", KonserTarihi = new DateTime(2027, 6, 12), SanatciId = cilekes.Id };
+            db.Konserler.Add(demoKonser);
+            db.SaveChanges();
+        }
+
+        if (!db.Sarkilar.Any(x => x.SanatciId == cilekes.Id))
+        {
+            db.Sarkilar.AddRange(
+                new OrijinalSarki { Ad="Kendimden Geriye",SureSaniye=235,Tur=cilekes.Tur,SanatciId=cilekes.Id,AlbumAdi="Y.O.K.",CikisYili=2005 },
+                new OrijinalSarki { Ad="Y.O.K.",SureSaniye=281,Tur=cilekes.Tur,SanatciId=cilekes.Id,AlbumAdi="Y.O.K.",CikisYili=2005 },
+                new OrijinalSarki { Ad="Çilekeş",SureSaniye=221,Tur=cilekes.Tur,SanatciId=cilekes.Id,AlbumAdi="Y.O.K.",CikisYili=2005 },
+                new OrijinalSarki { Ad="Gözaltı",SureSaniye=230,Tur=cilekes.Tur,SanatciId=cilekes.Id,AlbumAdi="Y.O.K.",CikisYili=2005 },
+                new OrijinalSarki { Ad="Sorma",SureSaniye=279,Tur=cilekes.Tur,SanatciId=cilekes.Id,AlbumAdi="Y.O.K.",CikisYili=2005 });
+            db.SaveChanges();
+        }
+
+        if (!db.Biletler.Any(x => x.SeriNo == "CIL-2027-001"))
+        {
+            db.Biletler.Add(new Bilet { SeriNo = "CIL-2027-001", KonserId = demoKonser.Id });
+            db.Biletler.Add(new Bilet { SeriNo = "CIL-2027-002", KonserId = demoKonser.Id });
+            db.SaveChanges();
+        }
+
+        SanatciKatalogSeed.Ekle(db);
+        SanatciSifreSeed.Ekle(db);
+        KonserBiletSeed.Ekle(db);
+    }
+
+    public static int GecmisKonserBiletleriniSifirla(KonserDbContext db)
+    {
+        var expired = db.Biletler
+            .Include(x => x.Konser)
+            .Where(x => !x.GecersizMi && x.Konser != null && x.Konser.KonserTarihi.Date < DateTime.Today)
+            .ToList();
+        if (expired.Count == 0) return 0;
+
+        var used = db.Biletler.AsNoTracking().Select(x => x.SeriNo).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var ticket in expired)
+        {
+            var archiveSerial = $"ARSIV-{ticket.Id:000000}";
+            var suffix = 1;
+            while (used.Contains(archiveSerial)) archiveSerial = $"ARSIV-{ticket.Id:000000}-{suffix++:00}";
+            used.Add(archiveSerial);
+            ticket.OncekiSeriNo = ticket.SeriNo;
+            ticket.SeriNo = archiveSerial;
+            ticket.GecersizMi = true;
+        }
+        db.SaveChanges();
+        return expired.Count;
+    }
+}

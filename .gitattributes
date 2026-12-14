@@ -1,0 +1,11 @@
+* text=auto
+*.cs text
+*.csproj text
+*.json text
+*.md text
+*.yml text
+*.yaml text
+*.jpg binary
+*.jpeg binary
+*.png binary
+*.pdf binary

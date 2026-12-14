@@ -1,0 +1,86 @@
+using Microsoft.EntityFrameworkCore;
+using System.IO;
+using System.Net.Http;
+using DevExpress.XtraEditors;
+using KonserSetlist.DataAccess;
+using KonserSetlist.Business;
+using KonserSetlist.UI;
+
+namespace KonserSetlist;
+internal static class Program
+{
+    private static readonly HttpClient AiHttpClient = new() { Timeout = TimeSpan.FromSeconds(45) };
+    [STAThread]
+    private static void Main(string[] args)
+    {
+        ApplicationConfiguration.Initialize();
+        // Use one per-user database for every build/output folder. This keeps ticket
+        // serials in the PDF and the running application in sync.
+        var dataDirectory = KonserSetlistKonumlari.VeritabaniDiziniBul(
+            Environment.GetEnvironmentVariable(KonserSetlistKonumlari.VeriDiziniOrtamDegiskeni),
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+        var dbPath = Path.Combine(dataDirectory, "konser-setlist.db");
+        try
+        {
+            Directory.CreateDirectory(dataDirectory);
+            SqliteVeritabaniYedeklemeServisi.YedekOlustur(
+                dbPath,
+                dataDirectory);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceError($"Veritabanı yedeği oluşturulamadı: {ex}");
+            XtraMessageBox.Show(
+                $"Güvenlik yedeği oluşturulamadığı için veritabanı güncellenmedi. Konser verileriniz korunuyor.\n\n{ex.Message}",
+                "Veritabanı yedeği alınamadı",
+                System.Windows.Forms.MessageBoxButtons.OK,
+                System.Windows.Forms.MessageBoxIcon.Error);
+            return;
+        }
+        // UI data sources outlive their DbContext; eager queries are used where navigation data is needed.
+        var options = new DbContextOptionsBuilder<KonserDbContext>().UseSqlite($"Data Source={dbPath}").Options;
+        try
+        {
+            using var db = new KonserDbContext(options);
+            db.Database.EnsureCreated();
+            db.EnsureSchemaUpdates();
+            KonserDbContext.Seed(db);
+            KonserDbContext.GecmisKonserBiletleriniSifirla(db);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceError($"Uygulama başlatma verileri hazırlanamadı: {ex}");
+            XtraMessageBox.Show(
+                $"Veritabanı hazırlanamadığı için uygulama açılamadı.\n\n{ex.Message}",
+                "Konser Setlist başlatılamadı",
+                System.Windows.Forms.MessageBoxButtons.OK,
+                System.Windows.Forms.MessageBoxIcon.Error);
+            return;
+        }
+        BiletPdfGuncelle(options);
+        if (args.Contains("--refresh-ticket-pdf", StringComparer.OrdinalIgnoreCase)) return;
+        Application.Run(new FrmGiris(options));
+    }
+    public static GeminiAiServisi AiServisi() => new(
+        AiHttpClient,
+        Environment.GetEnvironmentVariable("GEMINI_API_KEY"),
+        Environment.GetEnvironmentVariable("GEMINI_MODEL") ?? "gemini-3.8-flash");
+
+    public static bool BiletPdfGuncelle(DbContextOptions<KonserDbContext> options)
+    {
+        try
+        {
+            BiletSifrePdfRaporu.Guncelle(options);
+            var sharedPdf = BiletSifrePdfRaporu.DosyaYolu;
+            var localCopy = Path.Combine(AppContext.BaseDirectory, "Biletler-ve-Sifreler.pdf");
+            if (!string.Equals(sharedPdf, localCopy, StringComparison.OrdinalIgnoreCase))
+                File.Copy(sharedPdf, localCopy, true);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceError($"Bilet ve şifre PDF raporu güncellenemedi: {ex}");
+            return false;
+        }
+    }
+}

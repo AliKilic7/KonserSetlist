@@ -1,0 +1,85 @@
+using DevExpress.XtraEditors;
+
+namespace KonserSetlist.UI;
+
+partial class FrmSanatciGiris
+{
+    private LookUpEdit sanatciSec = null!;
+    private TextEdit sifre = null!;
+    private SimpleButton girisBtn = null!, yeniGrupBtn = null!, geriBtn = null!;
+
+    private void InitializeComponent()
+    {
+        Text = "Sanatçı / Grup Girişi";
+        ClientSize = new Size(900, 570);
+        MinimumSize = new Size(850, 540);
+        StartPosition = FormStartPosition.CenterParent;
+        Font = new Font("Segoe UI", 10F);
+        BackColor = Color.FromArgb(9, 12, 27);
+
+        var backdrop = new KonserArkaPlanPanel { Dock = DockStyle.Fill };
+        Controls.Add(backdrop);
+
+        var title = new LabelControl
+        {
+            Text = "KENDİ\nSAHNENİ\nYÖNET.",
+            Location = new Point(48, 135),
+            Size = new Size(370, 180),
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Appearance = { Font = new Font("Segoe UI", 30F, FontStyle.Bold), ForeColor = Color.White }
+        };
+        title.Appearance.Options.UseForeColor = true;
+        title.Appearance.Options.UseFont = true;
+        var info = new LabelControl
+        {
+            Text = "Konserlerini planla, repertuvarını\ndüzenle, setlistini seyircinle oluştur.",
+            Location = new Point(53, 338),
+            Size = new Size(360, 64),
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Appearance = { Font = new Font("Segoe UI", 13F), ForeColor = Color.FromArgb(219, 223, 238) }
+        };
+        info.Appearance.Options.UseForeColor = true;
+        info.Appearance.Options.UseFont = true;
+
+        var card = new GlassCardPanel { Location = new Point(462, 42), Size = new Size(390, 480), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+        var cardTitle = new LabelControl
+        {
+            Text = "Hoş geldin",
+            Location = new Point(32, 27),
+            Size = new Size(320, 40),
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Appearance = { Font = new Font("Segoe UI", 23F, FontStyle.Bold), ForeColor = Color.White }
+        };
+        cardTitle.Appearance.Options.UseForeColor = true;
+        cardTitle.Appearance.Options.UseFont = true;
+        var selectLabel = new LabelControl { Text = "SANATÇI / GRUP", Location = new Point(34, 91), Appearance = { Font = new Font("Segoe UI", 9F, FontStyle.Bold), ForeColor = Color.FromArgb(209, 170, 223) } };
+        selectLabel.Appearance.Options.UseForeColor = true;
+        selectLabel.Appearance.Options.UseFont = true;
+        sanatciSec = new LookUpEdit { Location = new Point(34, 118), Size = new Size(320, 38) };
+        sanatciSec.Properties.DisplayMember = "Ad";
+        sanatciSec.Properties.ValueMember = "Id";
+        sanatciSec.Properties.NullText = "Listeden grup seçin";
+
+        var passwordLabel = new LabelControl { Text = "GRUP ŞİFRESİ", Location = new Point(34, 180), Appearance = { Font = new Font("Segoe UI", 9F, FontStyle.Bold), ForeColor = Color.FromArgb(209, 170, 223) } };
+        passwordLabel.Appearance.Options.UseForeColor = true;
+        passwordLabel.Appearance.Options.UseFont = true;
+        sifre = new TextEdit { Location = new Point(34, 207), Size = new Size(320, 38) };
+        sifre.Properties.UseSystemPasswordChar = true;
+        girisBtn = new SimpleButton { Text = "YÖNETİM PANELİNE GİR  →", Location = new Point(34, 274), Size = new Size(320, 54), Appearance = { Font = new Font("Segoe UI", 11F, FontStyle.Bold), BackColor = Color.FromArgb(191, 48, 111), ForeColor = Color.White } };
+        girisBtn.Appearance.Options.UseBackColor = true;
+        girisBtn.Appearance.Options.UseForeColor = true;
+        girisBtn.Appearance.Options.UseFont = true;
+        yeniGrupBtn = new SimpleButton { Text = "＋  Yeni grup oluştur", Location = new Point(34, 344), Size = new Size(320, 46), Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), BackColor = Color.FromArgb(74, 61, 126), ForeColor = Color.White } };
+        yeniGrupBtn.Appearance.Options.UseBackColor = true;
+        yeniGrupBtn.Appearance.Options.UseForeColor = true;
+        yeniGrupBtn.Appearance.Options.UseFont = true;
+        geriBtn = new SimpleButton { Text = "←  Geri", Location = new Point(34, 413), Size = new Size(116, 38), Appearance = { BackColor = Color.FromArgb(42, 38, 64), ForeColor = Color.White } };
+        geriBtn.Appearance.Options.UseBackColor = true;
+        geriBtn.Appearance.Options.UseForeColor = true;
+
+        card.Controls.AddRange([cardTitle, selectLabel, sanatciSec, passwordLabel, sifre, girisBtn, yeniGrupBtn, geriBtn]);
+        backdrop.Controls.AddRange([title, info, card]);
+        AcceptButton = girisBtn;
+        CancelButton = geriBtn;
+    }
+}

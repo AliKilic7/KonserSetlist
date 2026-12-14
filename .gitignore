@@ -1,0 +1,16 @@
+appsettings.json
+**/appsettings.json
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+**/bin/
+**/obj/
+**/.vs/
+**/TestResults/
+**/coverage/
+*.user
+*.suo
+*.log
+Biletler-ve-Sifreler.pdf
+**/Biletler-ve-Sifreler.pdf
