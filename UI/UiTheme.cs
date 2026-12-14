@@ -46,9 +46,12 @@ internal static class UiTheme
         button.LookAndFeel.Style = LookAndFeelStyle.Flat;
         button.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
         button.ButtonStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
-        button.AllowFocus = false;
-        button.TabStop = false;
+        button.AllowFocus = true;
+        button.TabStop = true;
         button.ShowFocusRectangle = DevExpress.Utils.DefaultBoolean.False;
+        button.Enter += (_, _) => button.Appearance.BackColor = Color.FromArgb(
+            Math.Min(accent.R + 20, 255), Math.Min(accent.G + 20, 255), Math.Min(accent.B + 20, 255));
+        button.Leave += (_, _) => button.Appearance.BackColor = accent;
         button.Appearance.BackColor = accent;
         button.Appearance.BorderColor = Color.Transparent;
         button.Appearance.ForeColor = Color.White;

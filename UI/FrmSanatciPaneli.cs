@@ -144,6 +144,7 @@ public partial class FrmSanatciPaneli : XtraForm
             using var db = new KonserDbContext(_options);
             var songs = db.Sarkilar.AsNoTracking().Where(s => s.SanatciId == _sanatciId).ToList();
             RepertuvarGrid.DataSource = songs.Select(s => new { s.Id, s.Ad, s.Tur, Tip = s is CoverSarki ? "Cover" : "Orijinal", Sure = s.SureFormatliGetir() }).ToList();
+            GridBasliklariniDuzenle(RepertuvarView, oySayisiVar: false);
             setlistSure.Text = "";
             var selectedConcertId = konserSec.EditValue is null ? (int?)null : Convert.ToInt32(konserSec.EditValue);
             var concert = selectedConcertId is null ? null : db.Konserler
@@ -174,6 +175,7 @@ public partial class FrmSanatciPaneli : XtraForm
             var voteCounts = setlistManager.OySayilariniGetir(concert);
             setlistSure.Text = $"Setlist toplam şarkı süresi: {SetlistSureHesaplayici.Formatla(SetlistSureHesaplayici.ToplamSaniye(setlist))}";
             grid.DataSource = setlist.Select(s => new { s.Id, s.Ad, s.Tur, Tip = s is CoverSarki ? "Cover" : "Orijinal", Sure = s.SureFormatliGetir(), Oy = voteCounts.GetValueOrDefault(s.Id) }).ToList();
+            GridBasliklariniDuzenle(view, oySayisiVar: true);
             if (focusedRowId is not null)
             {
                 var restoredRow = view.LocateByValue("Id", focusedRowId.Value);
@@ -189,6 +191,15 @@ public partial class FrmSanatciPaneli : XtraForm
             if (sessiz) System.Diagnostics.Trace.TraceWarning($"Otomatik setlist yenilemesi başarısız: {ex}");
             else XtraMessageBox.Show(ex.Message, "Setlist yenilenemedi");
         }
+    }
+    private static void GridBasliklariniDuzenle(GridView gridView, bool oySayisiVar)
+    {
+        gridView.Columns["Id"].Visible = false;
+        gridView.Columns["Ad"].Caption = "Şarkı";
+        gridView.Columns["Tur"].Caption = "Tür";
+        gridView.Columns["Tip"].Caption = "Kayıt türü";
+        gridView.Columns["Sure"].Caption = "Süre";
+        if (oySayisiVar) gridView.Columns["Oy"].Caption = "Oy";
     }
     private Task OptimizeAsync() => AiIstekCalistirAsync(async () =>
     {

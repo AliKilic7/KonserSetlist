@@ -27,6 +27,7 @@ var checks = new (string Name, Func<Task> Run)[]
     ("uygulama gerçek başlangıç akışında şema kurup sonraki açılışta yedek alır", ApplicationStartupBacksUpBeforeReopen),
     ("eski varsayılan şifre ilk giriş zorunluluğu ve PDF kopyasıyla yükseltilir", DefaultPasswordCopyIsRestoredAndForced),
     ("CSV bilet aktarımı seri numaralarını büyütüp seçili konsere bağlar", TicketCsvImportsToSelectedConcert),
+    ("bilet seri numarası 6–40 karakter sınırını korur", TicketSerialLengthIsBounded),
     ("CSV önizlemesi kayıt eklemeden bilet sayısını ve örnekleri gösterir", TicketCsvPreviewDoesNotWrite),
     ("CSV bilet aktarımı tekrarlı veya mevcut seri varsa hiçbir satırı eklemez", TicketCsvRejectsDuplicatesAtomically),
     ("arşivlenmiş seri numarası yeni konser biletinde tekrar kullanılamaz", TicketCsvRejectsArchivedSerial),
@@ -411,6 +412,21 @@ static async Task TicketCsvImportsToSelectedConcert()
         .OrderBy(x => x.SeriNo).ToListAsync();
     Assert(tickets.Count == 2 && tickets.All(x => x.KonserId == fixture.ConcertId), "Seriler büyük harfe normalize edilip seçili konsere bağlanmalıydı.");
     Assert(BiletCsvAktarimServisi.CsvSablonu.StartsWith("SeriNo\r\n", StringComparison.Ordinal), "İndirilebilir şablon SeriNo başlığını içermeliydi.");
+}
+
+static async Task TicketSerialLengthIsBounded()
+{
+    AssertThrows<ArgumentException>(() => _ = new Bilet { SeriNo = new string('X', 41) });
+    var validBoundary = new Bilet { SeriNo = new string('x', 40) };
+    Assert(validBoundary.SeriNo.Length == 40 && validBoundary.SeriNo == new string('X', 40),
+        "40 karakterlik seri kabul edilip büyük harfe çevrilmeliydi.");
+
+    await using var fixture = await Fixture.CreateAsync();
+    await using var db = fixture.NewContext();
+    var importer = new BiletCsvAktarimServisi(db);
+    await AssertThrowsAsync<InvalidOperationException>(() => importer.CsvdenAktarAsync(
+        fixture.ArtistId, fixture.ConcertId, new string('X', 41)));
+    Assert(await db.Biletler.CountAsync() == 1, "Geçersiz uzunluktaki seri veritabanına eklenmemeliydi.");
 }
 
 static Task DefaultPasswordCopyIsRestoredAndForced()

@@ -73,7 +73,7 @@ partial class FrmSanatciPaneli
 
         biletCsvAktar = MakeButton("Bilet CSV aktar", new Point(20, 62), 140, Color.FromArgb(73, 59, 128));
         biletCsvSablon = MakeButton("CSV şablonu kaydet", new Point(168, 62), 170);
-        biletIptalCsv = MakeButton("İptal/iade listesi", new Point(346, 62), 148, Color.FromArgb(112, 48, 65));
+        biletIptalCsv = MakeButton("İptal/iade CSV uygula", new Point(346, 62), 160, Color.FromArgb(112, 48, 65));
         biletDurumu = new LabelControl
         {
             Location = new Point(510, 70),

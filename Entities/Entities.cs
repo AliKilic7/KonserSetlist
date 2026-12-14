@@ -115,7 +115,7 @@ public class Konser : IEntity
 public class Bilet : IEntity
 {
     private string _seriNo = "";
-    public int Id { get; set; } public string SeriNo { get => _seriNo; set { var s = value?.Trim().ToUpperInvariant() ?? ""; _seriNo = s.Length < 6 ? throw new ArgumentException("Seri numarası en az 6 karakter olmalı.") : s; } }
+    public int Id { get; set; } public string SeriNo { get => _seriNo; set { var s = value?.Trim().ToUpperInvariant() ?? ""; _seriNo = s.Length is < 6 or > 40 ? throw new ArgumentException("Seri numarası 6–40 karakter arasında olmalı.") : s; } }
     public string OncekiSeriNo { get; set; } = ""; public bool GecersizMi { get; set; }
     public bool OyKullanildiMi { get; set; } public int KonserId { get; set; } public virtual Konser? Konser { get; set; }
     public void OyHakkiKullan() { if (OyKullanildiMi) throw new InvalidOperationException("Bu biletle daha önce oy kullanılmış."); OyKullanildiMi = true; }
