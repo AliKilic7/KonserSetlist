@@ -61,6 +61,7 @@ public partial class FrmSanatciPaneli : XtraForm
         oylamaBaslangicDuzenle.EditValueChanged += (_, _) => OylamaSaatleriDegisti();
         oylamaBitisDuzenle.EditValueChanged += (_, _) => OylamaSaatleriDegisti();
         oylamaSaatleriKaydet.Click += async (_, _) => await OylamaSaatleriKaydetAsync();
+        oylamaSaatleriVazgec.Click += (_, _) => OylamaSaatleriVazgec();
         esitOylarinTamaminiDahilEt.CheckedChanged += (_, _) => EsitOyTercihiDegisti();
         oylamaAcik.CheckedChanged += (_, _) => OylamaAcikligiDegisti();
         setlistKesinlestir.Click += async (_, _) => await SetlistKesinlestirAsync();
@@ -203,6 +204,7 @@ public partial class FrmSanatciPaneli : XtraForm
         if (_settingControls || _loadedConcertId is null) return;
         _scheduleDirty = true;
         oylamaSaatleriKaydet.Enabled = !_setlistFinalized;
+        oylamaSaatleriVazgec.Enabled = !_setlistFinalized;
     }
 
     private async Task OylamaSaatleriKaydetAsync()
@@ -221,6 +223,30 @@ public partial class FrmSanatciPaneli : XtraForm
             XtraMessageBox.Show("Oylama saatleri kaydedildi. İki alanı da boş bırakırsan zaman planı kaldırılır.", "Saatler güncellendi");
         }
         catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Oylama saatleri kaydedilemedi"); }
+    }
+
+    private void OylamaSaatleriVazgec()
+    {
+        if (!_scheduleDirty || _loadedConcertId is null) return;
+        try
+        {
+            using var db = new KonserDbContext(_options);
+            var concert = db.Konserler.AsNoTracking()
+                .SingleOrDefault(x => x.Id == _loadedConcertId && x.SanatciId == _sanatciId)
+                ?? throw new InvalidOperationException("Seçili konser bulunamadı.");
+            _settingControls = true;
+            oylamaBaslangicDuzenle.EditValue = UtcToLocalDateEditValue(concert.OylamaBaslangicUtc);
+            oylamaBitisDuzenle.EditValue = UtcToLocalDateEditValue(concert.OylamaBitisUtc);
+            _settingControls = false;
+            _scheduleDirty = false;
+            oylamaSaatleriKaydet.Enabled = false;
+            oylamaSaatleriVazgec.Enabled = false;
+        }
+        catch (Exception ex)
+        {
+            _settingControls = false;
+            XtraMessageBox.Show(ex.Message, "Değişiklik geri alınamadı");
+        }
     }
 
     private void LimitKaydet()
@@ -381,6 +407,7 @@ public partial class FrmSanatciPaneli : XtraForm
             oylamaBaslangicDuzenle.Enabled = concert is not null && !_setlistFinalized;
             oylamaBitisDuzenle.Enabled = concert is not null && !_setlistFinalized;
             oylamaSaatleriKaydet.Enabled = false;
+            oylamaSaatleriVazgec.Enabled = false;
             oylamaBaslangicDuzenle.EditValue = UtcToLocalDateEditValue(concert?.OylamaBaslangicUtc);
             oylamaBitisDuzenle.EditValue = UtcToLocalDateEditValue(concert?.OylamaBitisUtc);
             setlistKesinlestir.Visible = concert is not null && !_setlistFinalized;

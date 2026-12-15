@@ -34,6 +34,7 @@ var checks = new (string Name, Func<Task> Run)[]
     ("UI kaynakları standart WinForms görsel kontrollerine veya eski layout panellerine dönmez", UiUsesDevExpressControls),
     ("giriş ekranları yeniden boyutlandırıldığında iki sütunlu kompozisyonu ortalar", AuthScreensUseResponsiveCenteredLayouts),
     ("UI editörleri net odak çerçevesi ve tutarlı DevExpress SVG ikonları kullanır", UiThemeAndSvgIconsAreConsistent),
+    ("sanatçı paneli mevcut konserin oylama planını düzenleyip geri alabilir", ArtistPanelSupportsVotingWindowEdits),
     ("uygulama başlangıcı DirectX çizimini ve WXI vektör temasını etkinleştirir", UiStartupUsesModernRendering),
     ("yarı saydam kartlar yüksek DPI ekranlarda köşe ölçüsünü ve çizgi kalınlığını ölçekler", GlassCardsScaleWithDpi),
     ("setlist AI açıklama alanı kullanılmadığında grid için yer bırakır", AiSetlistOutputStartsCollapsed),
@@ -559,6 +560,23 @@ static Task UiThemeAndSvgIconsAreConsistent()
            artist.Contains("UiTheme.SetSvgIcon(biletCsvAktar", StringComparison.Ordinal) &&
            artist.Contains("UiTheme.SetSvgIcon(biletIptalCsv", StringComparison.Ordinal),
         "İstenen giriş ve sanatçı eylemleri için DevExpress SVG ikonları atanmalıydı.");
+    return Task.CompletedTask;
+}
+
+static Task ArtistPanelSupportsVotingWindowEdits()
+{
+    var uiDirectory = Path.Combine(FindProjectRoot(), "UI");
+    var designer = File.ReadAllText(Path.Combine(uiDirectory, "FrmSanatciPaneli.Designer.cs"));
+    var form = File.ReadAllText(Path.Combine(uiDirectory, "FrmSanatciPaneli.cs"));
+    Assert(designer.Contains("oylamaSaatleriKaydet = MakeButton(\"Saatleri kaydet\"", StringComparison.Ordinal) &&
+           designer.Contains("oylamaSaatleriVazgec = MakeButton(\"Vazgeç\"", StringComparison.Ordinal) &&
+           designer.Contains("oylamaBaslangicDuzenle", StringComparison.Ordinal) &&
+           designer.Contains("oylamaBitisDuzenle", StringComparison.Ordinal),
+        "Seçili konser başlangıç ve bitiş saatlerini düzenleme, kaydetme ve geri alma alanlarını göstermeliydi.");
+    Assert(form.Contains("OylamaZamanlariniGuncelleAsync", StringComparison.Ordinal) &&
+           form.Contains("private void OylamaSaatleriVazgec()", StringComparison.Ordinal) &&
+           form.Contains("!_scheduleDirty", StringComparison.Ordinal),
+        "Saat kaydetme/geri alma eylemleri bağlı olmalı ve bekleyen değişiklik yenilemede kaybolmamalıydı.");
     return Task.CompletedTask;
 }
 

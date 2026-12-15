@@ -27,7 +27,7 @@ partial class FrmSanatciPaneli
     private DateEdit yeniOylamaBaslangic = null!, yeniOylamaBitis = null!;
     private DateEdit oylamaBaslangicDuzenle = null!, oylamaBitisDuzenle = null!;
     private SpinEdit yeniKonserLimiti = null!;
-    private SimpleButton konserOlustur = null!, oylamaSaatleriKaydet = null!;
+    private SimpleButton konserOlustur = null!, oylamaSaatleriKaydet = null!, oylamaSaatleriVazgec = null!;
     private SimpleButton setlistKesinlestir = null!;
     private SimpleButton yenile = null!, limitKaydet = null!, limitVazgec = null!, ekle = null!, duzenle = null!, sil = null!, optimize = null!, cover = null!, pdf = null!, excel = null!, sifreDegistir = null!, biletCsvAktar = null!, biletCsvSablon = null!, biletIptalCsv = null!;
 
@@ -147,6 +147,8 @@ partial class FrmSanatciPaneli
         oylamaBitisDuzenle.Enabled = false;
         oylamaSaatleriKaydet = MakeButton("Saatleri kaydet", new Point(528, 96), 150, Color.FromArgb(73, 59, 128));
         oylamaSaatleriKaydet.Enabled = false;
+        oylamaSaatleriVazgec = MakeButton("Vazgeç", new Point(688, 96), 96);
+        oylamaSaatleriVazgec.Enabled = false;
         var oyKullanimKarti = CreateMetricCard("OY KULLANAN BİLET", out oyKullanimDegeri, new Point(20, 61), 145);
         var toplamOyKarti = CreateMetricCard("TOPLAM OY", out toplamOyDegeri, new Point(175, 61), 145);
         var setlistKarti = CreateMetricCard("SETLİST", out setlistSayisiDegeri, new Point(330, 61), 170);
@@ -213,7 +215,7 @@ partial class FrmSanatciPaneli
         oylamaAcik.Location = new Point(520, 48);
         setlistKesinlestir.Location = new Point(840, 48);
         setlistMetrics.Controls.AddRange([oyKullanimKarti, toplamOyKarti, setlistKarti, esitOylarinTamaminiDahilEt, oylamaAcik,
-            setlistKesinlestir, oylamaBaslangicDuzenle, oylamaBitisDuzenle, oylamaSaatleriKaydet]);
+            setlistKesinlestir, oylamaBaslangicDuzenle, oylamaBitisDuzenle, oylamaSaatleriKaydet, oylamaSaatleriVazgec]);
 
         var setlistLayout = new PanelControl
         {
