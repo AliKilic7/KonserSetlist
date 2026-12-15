@@ -278,9 +278,10 @@ internal static class UiTheme
         tabs.AppearancePage.HeaderActive.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Center;
         tabs.AppearancePage.HeaderActive.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Center;
         tabs.AppearancePage.HeaderActive.Options.UseTextOptions = true;
-        // Fixed, 8pt-grid widths leave consistent space around each centered caption.
+        // Use centered captions and text-sized 8pt-grid headers. Wider labels get
+        // enough breathing room without making every short tab look oversized.
         tabs.HeaderAutoFill = DevExpress.Utils.DefaultBoolean.False;
-        tabs.TabPageWidth = 208;
+        tabs.TabPageWidth = 0;
         tabs.AppearancePage.PageClient.BackColor = Background;
         tabs.AppearancePage.PageClient.Options.UseBackColor = true;
 
@@ -288,6 +289,15 @@ internal static class UiTheme
         {
             page.LookAndFeel.UseDefaultLookAndFeel = false;
             page.LookAndFeel.Style = LookAndFeelStyle.Flat;
+            page.TabPageWidth = page.Text switch
+            {
+                "Canlı setlist" => 176,
+                "Repertuvar" => 160,
+                "Bilet aktarım kapısı" => 232,
+                "Bilet işlem geçmişi" => 232,
+                "Konser planla" => 200,
+                _ => 208
+            };
             page.Appearance.PageClient.BackColor = Background;
             page.Appearance.PageClient.Options.UseBackColor = true;
             page.Appearance.PageClient.ForeColor = Text;
