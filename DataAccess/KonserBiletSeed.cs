@@ -3,7 +3,7 @@ using KonserSetlist.Entities;
 
 namespace KonserSetlist.DataAccess;
 
-/// <summary>Creates three future demo concerts for every artist and fills every concert to 100 tickets.</summary>
+/// <summary>Creates three future demo concerts for every artist and fills only demo concerts to 100 tickets.</summary>
 internal static class KonserBiletSeed
 {
     private static readonly DateTime[] DemoTarihleri =
@@ -41,16 +41,21 @@ internal static class KonserBiletSeed
             db.SaveChanges();
         }
 
+        var artistNames = artists.ToDictionary(artist => artist.Id, artist => artist.Ad);
+        var demoConcerts = db.Konserler.AsNoTracking()
+            .Select(concert => new { concert.Id, concert.SanatciId, concert.KonserAdi })
+            .AsEnumerable()
+            .Where(concert => artistNames.TryGetValue(concert.SanatciId, out var artistName) &&
+                (Enumerable.Range(1, 3).Any(number => concert.KonserAdi == $"{artistName} Demo Konseri {number}") ||
+                 artistName == "Çilekeş" && concert.KonserAdi == "Çilekeş Demo Konseri"))
+            .Select(concert => new { concert.Id, concert.SanatciId })
+            .ToList();
+
         var usedSerialNumbers = db.Biletler.AsNoTracking()
             .Select(x => x.SeriNo)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var concerts = db.Konserler.AsNoTracking()
-            .OrderBy(x => x.SanatciId)
-            .ThenBy(x => x.Id)
-            .Select(x => new { x.Id, x.SanatciId })
-            .ToList();
 
-        foreach (var concert in concerts)
+        foreach (var concert in demoConcerts.OrderBy(concert => concert.SanatciId).ThenBy(concert => concert.Id))
         {
             var ticketCount = db.Biletler.Count(x => x.KonserId == concert.Id);
             while (ticketCount < 100)

@@ -42,6 +42,7 @@ var checks = new (string Name, Func<Task> Run)[]
     ("sanatçı paneli ana pencerenin içerik alanına sığacak minimum ölçü kullanır", ArtistPanelFitsMainWindow),
     ("seyirci oylama ekranında konser adı ve detayları ayrı okunaklı hiyerarşide gösterilir", AudienceVoteScreenHasClearHierarchy),
     ("demo seed her gruba 3 konser ve konser başına 100 bilet verir, tekrar çalışınca çoğaltmaz", DemoSeedIsCompleteAndIdempotent),
+    ("demo bilet seed'i gerçek konserlere sahte bilet eklemez", DemoSeedLeavesRealConcertsWithoutTickets),
     ("uygulama açılış yedeği tutarlı SQLite kopyası oluşturur ve saklama sınırını uygular", DatabaseBackupIsConsistentAndRotates),
     ("veritabanı yedeği dışa aktarılır, doğrulanır ve var olan yedek güvenli biçimde yenilenir", DatabaseBackupCanBeExportedSafely),
     ("giriş ekranındaki yedek düğmesi doğrulanmış dışa aktarma akışına bağlıdır", BackupExportIsAvailableFromHome),
@@ -725,6 +726,47 @@ static Task DemoSeedIsCompleteAndIdempotent()
             var after = (Artists: db.Sanatcilar.Count(), Concerts: db.Konserler.Count(), Tickets: db.Biletler.Count(), Songs: db.Sarkilar.Count());
             Assert(before == after, "Seed'in ikinci çalışması kayıt çoğaltmamalıydı.");
         }
+    }
+    finally
+    {
+        try { Directory.Delete(directory, recursive: true); }
+        catch (IOException) { }
+    }
+    return Task.CompletedTask;
+}
+
+static Task DemoSeedLeavesRealConcertsWithoutTickets()
+{
+    var directory = Path.Combine(Path.GetTempPath(), "KonserSetlist-Checks", Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(directory);
+    try
+    {
+        var options = new DbContextOptionsBuilder<KonserDbContext>()
+            .UseSqlite($"Data Source={Path.Combine(directory, "real-concert-seed.db")}")
+            .Options;
+        using var db = new KonserDbContext(options);
+        db.Database.EnsureCreated();
+        db.EnsureSchemaUpdates();
+        KonserDbContext.Seed(db);
+
+        var artistId = db.Sanatcilar.OrderBy(artist => artist.Id).Select(artist => artist.Id).First();
+        var realConcert = new Konser
+        {
+            KonserAdi = "Gerçek Etkinlik",
+            Mekan = "Etkinlik Salonu",
+            KonserTarihi = DateTime.Today.AddDays(60),
+            SanatciId = artistId
+        };
+        db.Konserler.Add(realConcert);
+        db.SaveChanges();
+
+        // Startup calls Seed, which invokes the same ticket seeder used by the new-group flow.
+        KonserDbContext.Seed(db);
+
+        Assert(db.Biletler.Count(ticket => ticket.KonserId == realConcert.Id) == 0,
+            "Bilet sağlayıcı CSV'si beklenen gerçek konsere seed kaynaklı bilet eklenmemeliydi.");
+        Assert(db.Biletler.Count(ticket => ticket.KonserId != realConcert.Id) == 3 * 10 * 100 + 100,
+            "Mevcut 30 demo konser ve eski Çilekeş demo konserinin biletleri korunmalıydı.");
     }
     finally
     {
