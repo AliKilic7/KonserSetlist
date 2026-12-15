@@ -12,7 +12,8 @@ public partial class FrmSanatciPaneli : XtraForm
     private bool _setlistFinalized;
     private int? _loadedConcertId;
     private List<SetlistGridRow> _latestSetlistRows = [];
-    private sealed record SetlistGridRow(int Id, string Ad, string Tur, string Tip, string Sure, int Oy, int GecmisOy, int? SetlistSirasi, bool Dahil);
+    private sealed record SetlistGridRow(int Id, string Ad, string Tur, string Tip, string Sure, int Oy, int GecmisOy, int? SetlistSirasi, bool Dahil, bool CalindiMi);
+    private sealed record StageSongRow(int SarkiId, bool CalindiMi, string Ad);
     private GridControl RepertuvarGrid => repertuvarGrid;
     private GridView RepertuvarView => repertuvarView;
     [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -70,6 +71,8 @@ public partial class FrmSanatciPaneli : XtraForm
         esitOylarinTamaminiDahilEt.CheckedChanged += (_, _) => EsitOyTercihiDegisti();
         oylamaAcik.CheckedChanged += (_, _) => OylamaAcikligiDegisti();
         setlistKesinlestir.Click += async (_, _) => await SetlistKesinlestirAsync();
+        sarkiCalindiIsaretle.Click += async (_, _) => await SarkiCalindiDurumunuDegistirAsync();
+        view.FocusedRowChanged += (_, _) => SeciliSarkiCalindiDugmesiniGuncelle();
         view.CellValueChanged += (_, e) =>
         {
             if (_settingControls || e.Column.FieldName != nameof(SetlistGridRow.Dahil) || _loadedConcertId is null) return;
@@ -372,6 +375,29 @@ public partial class FrmSanatciPaneli : XtraForm
         }
         catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Şarkı seçimi kaydedilemedi"); }
     }
+
+    private async Task SarkiCalindiDurumunuDegistirAsync()
+    {
+        if (!_setlistFinalized || _loadedConcertId is null || view.GetFocusedRow() is not SetlistGridRow selectedSong) return;
+        try
+        {
+            await using var db = new KonserDbContext(_options);
+            await new SetlistSahneYonetimiServisi(db).CalinmaDurumunuAyarlaAsync(
+                _sanatciId, _loadedConcertId.Value, selectedSong.Id, !selectedSong.CalindiMi);
+            Yenile(sessiz: true);
+        }
+        catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Sahne durumu kaydedilemedi"); }
+    }
+
+    private void SeciliSarkiCalindiDugmesiniGuncelle()
+    {
+        if (sarkiCalindiIsaretle is null || view is null) return;
+        var selectedSong = view.GetFocusedRow() as SetlistGridRow;
+        var isInFinalizedSetlist = selectedSong?.SetlistSirasi is not null;
+        sarkiCalindiIsaretle.Visible = _setlistFinalized;
+        sarkiCalindiIsaretle.Enabled = _setlistFinalized && isInFinalizedSetlist;
+        sarkiCalindiIsaretle.Text = selectedSong?.CalindiMi == true ? "Çalındı işaretini kaldır" : "Şarkı çalındı";
+    }
     private async void SifreDegistir(){try{using var dialog=new SifreDegistirmeDialog();var owner=Application.OpenForms.OfType<FrmGiris>().FirstOrDefault();if(dialog.ShowDialog(owner)!=DialogResult.OK)return;await using var db=new KonserDbContext(_options);var changed=await new SanatciSifreDegistirmeServisi(db).SifreDegistirAsync(_sanatciId,dialog.EskiSifre,dialog.YeniSifre,dialog.TekrarSifre);if(!changed.Basarili){XtraMessageBox.Show(changed.Mesaj,"Şifre değiştirilemedi");return;}Program.BiletPdfGuncelle(_options);XtraMessageBox.Show("Şifreniz değiştirildi ve bilet PDF'si yenilendi.","İşlem tamamlandı");}catch(Exception ex){XtraMessageBox.Show(ex.Message,"Şifre değiştirilemedi");}}
     private void Yenile(bool sessiz = false)
     {
@@ -417,6 +443,8 @@ public partial class FrmSanatciPaneli : XtraForm
             oylamaBitisDuzenle.EditValue = UtcToLocalDateEditValue(concert?.OylamaBitisUtc);
             setlistKesinlestir.Visible = concert is not null && !_setlistFinalized;
             setlistKesinlestir.Enabled = concert is not null && !_setlistFinalized;
+            sarkiCalindiIsaretle.Visible = _setlistFinalized;
+            sarkiCalindiIsaretle.Enabled = false;
             _settingControls = false;
 
             if (concert is null)
@@ -437,30 +465,40 @@ public partial class FrmSanatciPaneli : XtraForm
             var setlistManager = new SetlistYoneticisi(db);
             var candidates = setlistManager.SetlistAdaylariniGetir(concert);
             var setlist = setlistManager.DinamikSetlistGetir(concert);
+            var stageSongs = _setlistFinalized
+                ? db.KesinlesmisSetlistSarkilari.AsNoTracking().Where(x => x.KonserId == concert.Id)
+                    .OrderBy(x => x.Sira).Select(x => new StageSongRow(x.SarkiId, x.CalindiMi, x.Sarki!.Ad)).ToList()
+                : new List<StageSongRow>();
+            var playedSongIds = stageSongs.Where(x => x.CalindiMi).Select(x => x.SarkiId).ToHashSet();
             toplamOyDegeri.Text = $"{candidates.Sum(x => x.Oy):N0}";
             setlistSayisiDegeri.Text = $"{setlist.Count} / {concert.MaxSetlistSarkiSayisi}";
             var setlistRanks = setlist.Select((song, index) => (song.Id, Rank: index + 1)).ToDictionary(x => x.Id, x => x.Rank);
             var votingStatus = OylamaZamanPenceresi.DurumOzetGetir(concert, DateTime.UtcNow);
             oylamaDurumLabel.Text = votingStatus;
+            var nextSong = stageSongs.FirstOrDefault(x => !x.CalindiMi)?.Ad;
             setlistSure.Text = _setlistFinalized
-                ? $"KESİNLEŞMİŞ SETLİST · {setlist.Count} şarkı · Toplam süre: {SetlistSureHesaplayici.Formatla(SetlistSureHesaplayici.ToplamSaniye(setlist))} · Setlist sırası kilitlendi."
+                ? $"KESİN SETLİST · {playedSongIds.Count}/{stageSongs.Count} şarkı çalındı · {(nextSong is null ? "Set tamamlandı" : $"Sıradaki: {nextSong}")} · Toplam süre: {SetlistSureHesaplayici.Formatla(SetlistSureHesaplayici.ToplamSaniye(setlist))}"
                 : $"Setlist {setlist.Count}/{concert.MaxSetlistSarkiSayisi} şarkı · Toplam süre: {SetlistSureHesaplayici.Formatla(SetlistSureHesaplayici.ToplamSaniye(setlist))} · İndirmeden önce aday listesindeki işaretleri kaldırarak şarkı eleyebilirsiniz.";
             var rows = candidates.Select(x => new SetlistGridRow(
                 x.Sarki.Id, x.Sarki.Ad, x.Sarki.Tur, x.Sarki is CoverSarki ? "Cover" : "Orijinal",
                 x.Sarki.SureFormatliGetir(), x.Oy, x.GecmisOy,
-                setlistRanks.TryGetValue(x.Sarki.Id, out var rank) ? rank : null, x.Dahil)).ToList();
+                setlistRanks.TryGetValue(x.Sarki.Id, out var rank) ? rank : null, x.Dahil,
+                playedSongIds.Contains(x.Sarki.Id))).ToList();
             _latestSetlistRows = rows.Where(x => x.SetlistSirasi.HasValue).OrderBy(x => x.SetlistSirasi).ToList();
             grid.DataSource = rows;
             GridBasliklariniDuzenle(view, oySayisiVar: true);
             view.Columns[nameof(SetlistGridRow.GecmisOy)].Caption = "Geçmiş oy";
             view.Columns[nameof(SetlistGridRow.SetlistSirasi)].Caption = "Setlist sırası";
             view.Columns[nameof(SetlistGridRow.Dahil)].Caption = "Adaylara dahil";
+            view.Columns[nameof(SetlistGridRow.CalindiMi)].Caption = "Çalındı";
             foreach (DevExpress.XtraGrid.Columns.GridColumn column in view.Columns)
                 column.OptionsColumn.AllowEdit = false;
             view.Columns[nameof(SetlistGridRow.Dahil)].OptionsColumn.AllowEdit = !_setlistFinalized;
             view.Columns[nameof(SetlistGridRow.Dahil)].OptionsColumn.FixedWidth = true;
             view.Columns[nameof(SetlistGridRow.Dahil)].Width = 100;
             view.Columns[nameof(SetlistGridRow.GecmisOy)].Visible = false;
+            view.Columns[nameof(SetlistGridRow.CalindiMi)].Visible = _setlistFinalized;
+            view.Columns[nameof(SetlistGridRow.CalindiMi)].OptionsColumn.AllowEdit = false;
             view.Columns[nameof(SetlistGridRow.SetlistSirasi)].VisibleIndex = 0;
             view.Columns[nameof(SetlistGridRow.Dahil)].VisibleIndex = 1;
             view.Columns[nameof(SetlistGridRow.Oy)].VisibleIndex = 2;
@@ -474,6 +512,7 @@ public partial class FrmSanatciPaneli : XtraForm
             }
             if (setlist.Count > 0) view.TopRowIndex = Math.Clamp(previousTopRow, 0, setlist.Count - 1);
             view.BestFitColumns();
+            SeciliSarkiCalindiDugmesiniGuncelle();
             RepertuvarView.BestFitColumns();
         }
         catch (Exception ex)

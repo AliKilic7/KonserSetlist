@@ -4,7 +4,7 @@ using KonserSetlist.Entities;
 namespace KonserSetlist.DataAccess;
 public class KonserDbContext(DbContextOptions<KonserDbContext> options) : DbContext(options)
 {
-    private const int CurrentSchemaVersion = 6;
+    private const int CurrentSchemaVersion = 7;
     public DbSet<Sanatci> Sanatcilar => Set<Sanatci>(); public DbSet<Konser> Konserler => Set<Konser>(); public DbSet<Sarki> Sarkilar => Set<Sarki>(); public DbSet<Bilet> Biletler => Set<Bilet>(); public DbSet<Oy> Oylar => Set<Oy>(); public DbSet<KonserSarkiTercihi> KonserSarkiTercihleri => Set<KonserSarkiTercihi>(); public DbSet<KonserSetlistSarki> KesinlesmisSetlistSarkilari => Set<KonserSetlistSarki>(); public DbSet<BiletIslemKaydi> BiletIslemKayitlari => Set<BiletIslemKaydi>();
     public void EnsureSchemaUpdates()
     {
@@ -157,6 +157,20 @@ public class KonserDbContext(DbContextOptions<KonserDbContext> options) : DbCont
                     """;
                 create.ExecuteNonQuery();
                 WriteSchemaVersion(connection, 6);
+            }
+
+            if (schemaVersion < 7)
+            {
+                var finalizedSetlistColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                using (var check = connection.CreateCommand())
+                {
+                    check.CommandText = "PRAGMA table_info('KesinlesmisSetlistSarkilari')";
+                    using var reader = check.ExecuteReader();
+                    while (reader.Read()) finalizedSetlistColumns.Add(reader.GetString(1));
+                }
+                if (!finalizedSetlistColumns.Contains("CalindiMi"))
+                    AddColumn(connection, "ALTER TABLE KesinlesmisSetlistSarkilari ADD COLUMN CalindiMi INTEGER NOT NULL DEFAULT 0");
+                WriteSchemaVersion(connection, 7);
             }
         }
         finally { if (!wasOpen) connection.Close(); }

@@ -33,6 +33,8 @@ Demo kataloğunda Çilekeş, Yüksek Sadakat, maNga, Cin Seddi, Mor ve Ötesi, M
 
 Canlı setlist, seçili konserin oy sayılarına göre sıralanır ve sanatçının belirlediği şarkı limiti uygulanır. Güncel oylar eşitse, aynı sanatçının önceki konserlerinde alınan oylar sıralama için kullanılır. Sanatçı isterse “Sınırdaki eşit oyları dahil et” seçeneğiyle limitteki eşit oylu şarkıların tümünü ekleyebilir; düşük oy almış sonraki şarkılar eklenmez. Aday listesindeki “Adaylara dahil” işareti kaldırılarak şarkılar indirme öncesinde o konserin setlistinden kalıcı olarak elenebilir. PDF ve Excel dışa aktarımları yalnızca limit ve tercihler uygulandıktan sonraki setlisti içerir.
 
+Setlist kesinleştirildikten sonra sanatçı canlı panelde seçili parçayı **Şarkı çalındı** olarak işaretleyebilir veya yanlış işareti geri alabilir. Ekran çalınan parça sayısını ve sıradaki işaretlenmemiş parçayı gösterir. Bu sahne durumu setlist sırasından ve oy kayıtlarından ayrı saklanır; mevcut oy geçmişi değişmez.
+
 ## Sanatçı paneli giriş şifreleri
 
 Sanatçı/grup seçip başlangıç şifresini girin. Güvenlik için ilk başarılı girişte yönetim paneli açılmadan önce en az 8 karakterlik kişisel şifre belirlenir; sonrasında panelin üstündeki **Şifremi değiştir** düğmesi kullanılabilir. Şifreler veritabanında PBKDF2 ile tuzlanmış özet olarak tutulur. Art arda beş yanlış giriş hesabı 15 dakika kilitler; kilit sayacı SQLite'ta saklandığından uygulamayı kapatıp açmak kilidi kaldırmaz.

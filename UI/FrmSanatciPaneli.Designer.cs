@@ -32,7 +32,7 @@ partial class FrmSanatciPaneli
     private SpinEdit yeniKonserLimiti = null!;
     private SimpleButton konserOlustur = null!, oylamaSaatleriKaydet = null!, oylamaSaatleriVazgec = null!;
     private SimpleButton biletGecmisYenile = null!;
-    private SimpleButton setlistKesinlestir = null!;
+    private SimpleButton setlistKesinlestir = null!, sarkiCalindiIsaretle = null!;
     private SimpleButton yenile = null!, limitKaydet = null!, limitVazgec = null!, ekle = null!, duzenle = null!, sil = null!, optimize = null!, cover = null!, pdf = null!, excel = null!, sifreDegistir = null!, biletCsvAktar = null!, biletCsvSablon = null!, biletIptalCsv = null!;
 
     private void InitializeComponent()
@@ -142,6 +142,12 @@ partial class FrmSanatciPaneli
         setlistKesinlestir = MakeButton("Setlisti kesinleştir", new Point(840, 48), 188, Color.FromArgb(191, 48, 111));
         setlistKesinlestir.Enabled = false;
         setlistKesinlestir.ToolTip = "Oylamayı kapatır ve sıralamayı bu konser için kalıcı olarak sabitler.";
+        sarkiCalindiIsaretle = MakeButton("Şarkı çalındı", new Point(864, 16), 200, Color.FromArgb(73, 59, 128));
+        sarkiCalindiIsaretle.Enabled = false;
+        sarkiCalindiIsaretle.Visible = false;
+        sarkiCalindiIsaretle.ToolTip = "Kesinleşmiş setlistte seçili şarkının çalındı durumunu işaretler veya geri alır.";
+        UiTheme.SetSvgIcon(sarkiCalindiIsaretle, "svgimages/diagramicons/check.svg", new Size(18, 18), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        sarkiCalindiIsaretle.ImageOptions.ImageToTextAlignment = DevExpress.XtraEditors.ImageAlignToText.LeftCenter;
         oylamaBaslangicDuzenle = CreateVotingDateEdit("Başlangıç (yerel saat)");
         oylamaBaslangicDuzenle.Location = new Point(16, 96);
         oylamaBaslangicDuzenle.Size = new Size(240, 32);
@@ -231,8 +237,9 @@ partial class FrmSanatciPaneli
         esitOylarinTamaminiDahilEt.Location = new Point(520, 16);
         oylamaAcik.Location = new Point(520, 48);
         setlistKesinlestir.Location = new Point(840, 48);
+        sarkiCalindiIsaretle.Location = new Point(864, 16);
         setlistMetrics.Controls.AddRange([oyKullanimKarti, toplamOyKarti, setlistKarti, esitOylarinTamaminiDahilEt, oylamaAcik,
-            setlistKesinlestir, oylamaBaslangicDuzenle, oylamaBitisDuzenle, oylamaSaatleriKaydet, oylamaSaatleriVazgec, oylamaDurumLabel]);
+            setlistKesinlestir, sarkiCalindiIsaretle, oylamaBaslangicDuzenle, oylamaBitisDuzenle, oylamaSaatleriKaydet, oylamaSaatleriVazgec, oylamaDurumLabel]);
 
         var setlistLayout = new PanelControl
         {

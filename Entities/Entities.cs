@@ -142,6 +142,7 @@ public class KonserSetlistSarki : IEntity
     public int SarkiId { get; set; }
     public int Sira { get; set; }
     public int OySayisi { get; set; }
+    public bool CalindiMi { get; set; }
     public virtual Konser? Konser { get; set; }
     public virtual Sarki? Sarki { get; set; }
 }
