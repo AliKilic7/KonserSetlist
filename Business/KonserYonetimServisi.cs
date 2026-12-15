@@ -14,8 +14,11 @@ public sealed class KonserYonetimServisi(KonserDbContext db)
         DateTime? oylamaBitisUtc,
         CancellationToken cancellationToken = default)
     {
+        oylamaBaslangicUtc = UtcOlarakDuzelt(oylamaBaslangicUtc);
+        oylamaBitisUtc = UtcOlarakDuzelt(oylamaBitisUtc);
         OylamaZamanlariniDogrula(oylamaBaslangicUtc, oylamaBitisUtc);
 
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var concert = await db.Konserler.SingleOrDefaultAsync(
             x => x.Id == konserId && x.SanatciId == sanatciId, cancellationToken)
             ?? throw new InvalidOperationException("Seçili konser bulunamadı veya bu sanatçıya ait değil.");
@@ -25,6 +28,7 @@ public sealed class KonserYonetimServisi(KonserDbContext db)
         concert.OylamaBaslangicUtc = oylamaBaslangicUtc;
         concert.OylamaBitisUtc = oylamaBitisUtc;
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     public async Task<Konser> KonserOlusturAsync(
@@ -45,6 +49,8 @@ public sealed class KonserYonetimServisi(KonserDbContext db)
             throw new InvalidOperationException("Yeni konser tarihi bugün veya daha ileri bir tarih olmalıdır.");
         if (maxSetlistSarkiSayisi is < 1 or > 50)
             throw new InvalidOperationException("Setlist limiti 1 ile 50 arasında olmalıdır.");
+        oylamaBaslangicUtc = UtcOlarakDuzelt(oylamaBaslangicUtc);
+        oylamaBitisUtc = UtcOlarakDuzelt(oylamaBitisUtc);
         OylamaZamanlariniDogrula(oylamaBaslangicUtc, oylamaBitisUtc);
 
         var artistExists = await db.Sanatcilar.AnyAsync(x => x.Id == sanatciId, cancellationToken);
@@ -74,4 +80,13 @@ public sealed class KonserYonetimServisi(KonserDbContext db)
         if (baslangicUtc is { } start && bitisUtc is { } end && end <= start)
             throw new InvalidOperationException("Oylama bitiş saati başlangıç saatinden sonra olmalıdır.");
     }
+
+    private static DateTime? UtcOlarakDuzelt(DateTime? value) => value is not { } date
+        ? null
+        : date.Kind switch
+        {
+            DateTimeKind.Utc => date,
+            DateTimeKind.Local => date.ToUniversalTime(),
+            _ => DateTime.SpecifyKind(date, DateTimeKind.Utc)
+        };
 }

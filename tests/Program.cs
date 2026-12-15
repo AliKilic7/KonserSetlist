@@ -451,6 +451,18 @@ static async Task ArtistCanUpdateVotingWindow()
         Assert(concert.OylamaBaslangicUtc is null && concert.OylamaBitisUtc is null, "İki alan boş bırakıldığında plan kaldırılabilmeliydi.");
     }
 
+    var localStart = DateTime.Now.AddDays(3);
+    var localEnd = localStart.AddHours(2);
+    await using (var localTimes = fixture.NewContext())
+    {
+        await new KonserYonetimServisi(localTimes).OylamaZamanlariniGuncelleAsync(
+            fixture.ArtistId, fixture.ConcertId, localStart, localEnd);
+        var saved = await localTimes.Konserler.AsNoTracking().SingleAsync(x => x.Id == fixture.ConcertId);
+        Assert(saved.OylamaBaslangicUtc?.Ticks == localStart.ToUniversalTime().Ticks &&
+               saved.OylamaBitisUtc?.Ticks == localEnd.ToUniversalTime().Ticks,
+            "Yerel saatler veritabanına UTC olarak dönüştürülmeliydi.");
+    }
+
     await using (var finalized = fixture.NewContext())
     {
         finalized.KesinlesmisSetlistSarkilari.Add(new KonserSetlistSarki
