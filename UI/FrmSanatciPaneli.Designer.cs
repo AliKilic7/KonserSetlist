@@ -110,6 +110,7 @@ partial class FrmSanatciPaneli
         output = new MemoEdit { Dock = DockStyle.Fill, MinimumSize = new Size(0, 140) };
         output.Properties.ReadOnly = true;
         output.Properties.ScrollBars = ScrollBars.Vertical;
+        output.Visible = false;
         setlistSure = new LabelControl
         {
             Dock = DockStyle.Fill,

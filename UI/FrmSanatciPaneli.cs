@@ -152,6 +152,7 @@ public partial class FrmSanatciPaneli : XtraForm
         _settingControls = true;
         biletKonserSec.EditValue = konserSec.EditValue;
         _settingControls = false;
+        AiCiktisiniGizle();
         Yenile();
     }
 
@@ -336,6 +337,18 @@ public partial class FrmSanatciPaneli : XtraForm
         gridView.Columns["Sure"].Caption = "Süre";
         if (oySayisiVar) gridView.Columns["Oy"].Caption = "Oy";
     }
+    private void AiCiktisiniGoster(string text)
+    {
+        output.Text = text;
+        output.Visible = true;
+    }
+
+    private void AiCiktisiniGizle()
+    {
+        output.Text = string.Empty;
+        output.Visible = false;
+    }
+
     private Task OptimizeAsync() => AiIstekCalistirAsync(async () =>
     {
         try
@@ -348,14 +361,14 @@ public partial class FrmSanatciPaneli : XtraForm
             var answer = await Program.AiServisi().SetlistOptimizeEtAsync(concert, songs);
             if (answer.StartsWith("Gemini ", StringComparison.Ordinal))
             {
-                output.Text = answer;
+                AiCiktisiniGoster(answer);
                 return;
             }
 
             var order = SetlistSahneSiraCozumleyici.Coz(answer, songs);
             var songsById = songs.ToDictionary(song => song.Id);
-            output.Text = string.Join(Environment.NewLine + Environment.NewLine, order.Select((item, index) =>
-                $"{index + 1:00}. {songsById[item.SarkiId].Ad} · {songsById[item.SarkiId].SureFormatliGetir()}\n{item.GecisNedeni}"));
+            AiCiktisiniGoster(string.Join(Environment.NewLine + Environment.NewLine, order.Select((item, index) =>
+                $"{index + 1:00}. {songsById[item.SarkiId].Ad} · {songsById[item.SarkiId].SureFormatliGetir()}\n{item.GecisNedeni}")));
         }
         catch (Exception ex) { XtraMessageBox.Show(ex.Message, "AI hatası"); }
     });
@@ -366,7 +379,7 @@ public partial class FrmSanatciPaneli : XtraForm
         {
             using var db = new KonserDbContext(_options);
             var artist = db.Sanatcilar.Include(x => x.Sarkilar).Single(x => x.Id == _sanatciId);
-            output.Text = await Program.AiServisi().CoverOnerisiGetirAsync(artist);
+            AiCiktisiniGoster(await Program.AiServisi().CoverOnerisiGetirAsync(artist));
             tabs.SelectedTabPageIndex = 0;
         }
         catch (Exception ex) { XtraMessageBox.Show(ex.Message, "AI hatası"); }

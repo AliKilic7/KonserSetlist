@@ -6,7 +6,7 @@ namespace KonserSetlist.UI;
 /// <summary>A rounded, translucent panel that lets its parent background show through.</summary>
 internal sealed class GlassCardPanel : PanelControl
 {
-    private const int CornerRadius = 24;
+    private const int LogicalCornerRadius = 24;
 
     public GlassCardPanel()
     {
@@ -18,6 +18,7 @@ internal sealed class GlassCardPanel : PanelControl
             true);
         BackColor = Color.Transparent;
         BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
+        DpiChangedAfterParent += (_, _) => UpdateRoundedRegion();
         UpdateRoundedRegion();
     }
 
@@ -33,11 +34,13 @@ internal sealed class GlassCardPanel : PanelControl
         if (Width <= 2 || Height <= 2) return;
 
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        var scale = DeviceDpi / 96f;
+        var radius = Math.Max(1, (int)Math.Round(LogicalCornerRadius * scale));
         var bounds = ClientRectangle;
         bounds.Inflate(-1, -1);
-        using var path = CreateRoundedPath(bounds, CornerRadius);
+        using var path = CreateRoundedPath(bounds, radius);
         using var fill = new SolidBrush(Color.FromArgb(158, 12, 16, 35));
-        using var border = new Pen(Color.FromArgb(72, 230, 226, 255), 1.2f);
+        using var border = new Pen(Color.FromArgb(72, 230, 226, 255), 1.2f * scale);
         e.Graphics.FillPath(fill, path);
         e.Graphics.DrawPath(border, path);
     }
@@ -51,8 +54,11 @@ internal sealed class GlassCardPanel : PanelControl
     private void UpdateRoundedRegion()
     {
         if (Width <= 0 || Height <= 0) return;
-        using var path = CreateRoundedPath(ClientRectangle, CornerRadius);
+        var radius = Math.Max(1, (int)Math.Round(LogicalCornerRadius * DeviceDpi / 96f));
+        using var path = CreateRoundedPath(ClientRectangle, radius);
+        var previousRegion = Region;
         Region = new Region(path);
+        previousRegion?.Dispose();
     }
 
     private static GraphicsPath CreateRoundedPath(Rectangle bounds, int radius)

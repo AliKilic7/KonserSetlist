@@ -64,7 +64,9 @@ internal sealed class TemaliMesajDialog : XtraForm
 
         var iconLabel = new LabelControl
         {
-            Location = new Point(34, 110),
+            // Keep the vector icon centered beside the full message, including
+            // when an error wraps to several lines.
+            Location = new Point(34, 106 + Math.Max(0, (messageHeight - 54) / 2)),
             Size = new Size(48, 54),
             ImageOptions =
             {

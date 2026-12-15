@@ -27,6 +27,8 @@ var checks = new (string Name, Func<Task> Run)[]
     ("seyirci seçimi yalnızca 1 ile konser limiti arasındaysa gönderilebilir", VotingSelectionIsBounded),
     ("UI kaynakları standart WinForms görsel kontrollerine veya eski layout panellerine dönmez", UiUsesDevExpressControls),
     ("uygulama başlangıcı DirectX çizimini ve WXI vektör temasını etkinleştirir", UiStartupUsesModernRendering),
+    ("yarı saydam kartlar yüksek DPI ekranlarda köşe ölçüsünü ve çizgi kalınlığını ölçekler", GlassCardsScaleWithDpi),
+    ("setlist AI açıklama alanı kullanılmadığında grid için yer bırakır", AiSetlistOutputStartsCollapsed),
     ("demo seed her gruba 3 konser ve konser başına 100 bilet verir, tekrar çalışınca çoğaltmaz", DemoSeedIsCompleteAndIdempotent),
     ("uygulama açılış yedeği tutarlı SQLite kopyası oluşturur ve saklama sınırını uygular", DatabaseBackupIsConsistentAndRotates),
     ("veritabanı dizini ortam değişkeniyle yalıtılmış test ve taşınabilir kurulum destekler", DatabaseDirectoryCanBeConfigured),
@@ -342,6 +344,26 @@ static Task UiStartupUsesModernRendering()
            theme.Contains("view.RowHeight = 40", StringComparison.Ordinal) &&
            theme.Contains("view.ColumnPanelRowHeight = 44", StringComparison.Ordinal),
         "Ortak tema okunabilir yazı tipini ve grid satır ölçülerini uygulamalıydı.");
+    return Task.CompletedTask;
+}
+
+static Task GlassCardsScaleWithDpi()
+{
+    var glassCard = File.ReadAllText(Path.Combine(FindProjectRoot(), "UI", "GlassCardPanel.cs"));
+    Assert(glassCard.Contains("DpiChangedAfterParent", StringComparison.Ordinal) &&
+           glassCard.Contains("LogicalCornerRadius * DeviceDpi", StringComparison.Ordinal) &&
+           glassCard.Contains("1.2f * scale", StringComparison.Ordinal),
+        "Glass kart köşesi ve kenarlığı ekran DPI değerine göre yeniden çizilmeliydi.");
+    return Task.CompletedTask;
+}
+
+static Task AiSetlistOutputStartsCollapsed()
+{
+    var designer = File.ReadAllText(Path.Combine(FindProjectRoot(), "UI", "FrmSanatciPaneli.Designer.cs"));
+    var form = File.ReadAllText(Path.Combine(FindProjectRoot(), "UI", "FrmSanatciPaneli.cs"));
+    Assert(Regex.IsMatch(designer, @"output\s*=\s*new MemoEdit[^;]*;\s*output\.Properties\.ReadOnly\s*=\s*true;\s*output\.Properties\.ScrollBars\s*=\s*ScrollBars\.Vertical;\s*output\.Visible\s*=\s*false;", RegexOptions.CultureInvariant) &&
+           form.Contains("output.Visible = true", StringComparison.Ordinal),
+        "AI açıklaması yalnızca hazır olduğunda görünmeli; ilk açılışta setlist gridini sıkıştırmamalıydı.");
     return Task.CompletedTask;
 }
 

@@ -12,7 +12,7 @@ partial class FrmSanatciGiris
     {
         Text = "Sanatçı / Grup Girişi";
         ClientSize = new Size(900, 570);
-        MinimumSize = new Size(850, 540);
+        MinimumSize = new Size(900, 540);
         AutoScaleMode = AutoScaleMode.Font;
         StartPosition = FormStartPosition.CenterParent;
         Font = new Font("Segoe UI", 10F);
@@ -24,8 +24,8 @@ partial class FrmSanatciGiris
         var title = new LabelControl
         {
             Text = "KENDİ\nSAHNENİ\nYÖNET.",
-            Location = new Point(48, 135),
-            Size = new Size(370, 180),
+            Location = new Point(48, 136),
+            Size = new Size(368, 176),
             AutoSizeMode = LabelAutoSizeMode.None,
             Appearance = { Font = new Font("Segoe UI", 18F, FontStyle.Bold), ForeColor = Color.White }
         };
@@ -34,7 +34,7 @@ partial class FrmSanatciGiris
         var info = new LabelControl
         {
             Text = "Konserlerini planla, repertuvarını\ndüzenle, setlistini seyircinle oluştur.",
-            Location = new Point(53, 338),
+            Location = new Point(56, 336),
             Size = new Size(360, 64),
             AutoSizeMode = LabelAutoSizeMode.None,
             Appearance = { Font = new Font("Segoe UI", 10F), ForeColor = Color.FromArgb(219, 223, 238) }
@@ -42,41 +42,41 @@ partial class FrmSanatciGiris
         info.Appearance.Options.UseForeColor = true;
         info.Appearance.Options.UseFont = true;
 
-        var card = new GlassCardPanel { Location = new Point(462, 42), Size = new Size(390, 480), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+        var card = new GlassCardPanel { Location = new Point(464, 40), Size = new Size(392, 480), Anchor = AnchorStyles.Top | AnchorStyles.Right };
         var cardTitle = new LabelControl
         {
             Text = "Hoş geldin",
-            Location = new Point(32, 27),
+            Location = new Point(32, 24),
             Size = new Size(320, 40),
             AutoSizeMode = LabelAutoSizeMode.None,
             Appearance = { Font = new Font("Segoe UI", 18F, FontStyle.Bold), ForeColor = Color.White }
         };
         cardTitle.Appearance.Options.UseForeColor = true;
         cardTitle.Appearance.Options.UseFont = true;
-        var selectLabel = new LabelControl { Text = "SANATÇI / GRUP", Location = new Point(34, 91), Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.FromArgb(209, 170, 223) } };
+        var selectLabel = new LabelControl { Text = "SANATÇI / GRUP", Location = new Point(32, 88), Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.FromArgb(209, 170, 223) } };
         selectLabel.Appearance.Options.UseForeColor = true;
         selectLabel.Appearance.Options.UseFont = true;
-        sanatciSec = new LookUpEdit { Location = new Point(34, 118), Size = new Size(320, 38) };
+        sanatciSec = new LookUpEdit { Location = new Point(32, 120), Size = new Size(328, 40) };
         sanatciSec.Properties.DisplayMember = "Ad";
         sanatciSec.Properties.ValueMember = "Id";
         sanatciSec.Properties.NullText = "Listeden grup seçin";
 
-        var passwordLabel = new LabelControl { Text = "GRUP ŞİFRESİ", Location = new Point(34, 180), Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.FromArgb(209, 170, 223) } };
+        var passwordLabel = new LabelControl { Text = "GRUP ŞİFRESİ", Location = new Point(32, 176), Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.FromArgb(209, 170, 223) } };
         passwordLabel.Appearance.Options.UseForeColor = true;
         passwordLabel.Appearance.Options.UseFont = true;
-        sifre = new TextEdit { Location = new Point(34, 207), Size = new Size(320, 38) };
+        sifre = new TextEdit { Location = new Point(32, 208), Size = new Size(328, 40) };
         sifre.Properties.UseSystemPasswordChar = true;
-        girisBtn = new SimpleButton { Text = "YÖNETİM PANELİNE GİR", Location = new Point(34, 274), Size = new Size(320, 54), Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), BackColor = Color.FromArgb(191, 48, 111), ForeColor = Color.White } };
+        girisBtn = new SimpleButton { Text = "YÖNETİM PANELİNE GİR", Location = new Point(32, 272), Size = new Size(328, 56), Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), BackColor = Color.FromArgb(191, 48, 111), ForeColor = Color.White } };
         girisBtn.Appearance.Options.UseBackColor = true;
         girisBtn.Appearance.Options.UseForeColor = true;
         girisBtn.Appearance.Options.UseFont = true;
-        yeniGrupBtn = new SimpleButton { Text = "Yeni grup oluştur", Location = new Point(34, 344), Size = new Size(320, 46), Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), BackColor = Color.FromArgb(74, 61, 126), ForeColor = Color.White } };
+        yeniGrupBtn = new SimpleButton { Text = "Yeni grup oluştur", Location = new Point(32, 344), Size = new Size(328, 48), Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), BackColor = Color.FromArgb(74, 61, 126), ForeColor = Color.White } };
         UiTheme.SetSvgIcon(yeniGrupBtn, "svgimages/actions/new.svg", new Size(18, 18), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
         yeniGrupBtn.ImageOptions.ImageToTextAlignment = DevExpress.XtraEditors.ImageAlignToText.LeftCenter;
         yeniGrupBtn.Appearance.Options.UseBackColor = true;
         yeniGrupBtn.Appearance.Options.UseForeColor = true;
         yeniGrupBtn.Appearance.Options.UseFont = true;
-        geriBtn = new SimpleButton { Text = "Geri", Location = new Point(34, 413), Size = new Size(116, 38), Appearance = { BackColor = Color.FromArgb(42, 38, 64), ForeColor = Color.White } };
+        geriBtn = new SimpleButton { Text = "Geri", Location = new Point(32, 408), Size = new Size(120, 40), Appearance = { BackColor = Color.FromArgb(42, 38, 64), ForeColor = Color.White } };
         UiTheme.SetSvgIcon(geriBtn, "svgimages/arrows/prev.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
         geriBtn.ImageOptions.ImageToTextAlignment = DevExpress.XtraEditors.ImageAlignToText.LeftCenter;
         geriBtn.Appearance.Options.UseBackColor = true;

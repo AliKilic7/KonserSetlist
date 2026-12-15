@@ -21,10 +21,21 @@ internal sealed class TemaliGirdiDialog : XtraForm
 
     public TemaliGirdiDialog(string prompt, string caption, string defaultValue)
     {
+        var safePrompt = prompt ?? string.Empty;
+        using var promptFont = new Font("Segoe UI", 10F);
+        var promptMeasured = TextRenderer.MeasureText(
+            safePrompt,
+            promptFont,
+            new Size(486, 112),
+            TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPadding);
+        var promptHeight = Math.Clamp(promptMeasured.Height + 8, 40, 112);
+        var inputTop = 102 + promptHeight + 16;
+
         Text = caption;
-        ClientSize = new Size(600, 330);
+        var dialogHeight = Math.Max(330, inputTop + 40 + 106);
+        ClientSize = new Size(600, dialogHeight);
         MinimumSize = new Size(600, 330);
-        MaximumSize = new Size(600, 330);
+        MaximumSize = new Size(600, dialogHeight);
         AutoScaleMode = AutoScaleMode.Font;
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.None;
@@ -38,11 +49,11 @@ internal sealed class TemaliGirdiDialog : XtraForm
         var card = new GlassCardPanel { Dock = DockStyle.Fill, Padding = new Padding(24) };
         var brand = MakeLabel("KONSER SETLİST  ·  BİLGİ GİRİŞİ", new Point(30, 22), new Size(460, 22), 9F, FontStyle.Bold, Color.FromArgb(246, 167, 205));
         var heading = MakeLabel(caption, new Point(30, 54), new Size(460, 36), 18F, FontStyle.Bold, Color.White);
-        var promptLabel = MakeLabel(prompt, new Point(32, 102), new Size(486, 44), 10F, FontStyle.Regular, Color.FromArgb(211, 214, 232));
+        var promptLabel = MakeLabel(safePrompt, new Point(32, 102), new Size(486, promptHeight), 10F, FontStyle.Regular, Color.FromArgb(211, 214, 232));
         promptLabel.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
         promptLabel.Appearance.Options.UseTextOptions = true;
 
-        input.Location = new Point(30, 158);
+        input.Location = new Point(30, inputTop);
         input.Size = new Size(486, 40);
         input.Text = defaultValue;
 
