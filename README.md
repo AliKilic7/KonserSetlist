@@ -15,6 +15,8 @@ SQLite
 Interfaces ← Entities (OOP, TPH şarkı kalıtımı)
 ```
 
+Benzer ürünlerden öğrenilen fırsatlar ve canlıya geçişte gereken mimari adımlar için [`PRODUCT_REVIEW.md`](PRODUCT_REVIEW.md) dosyasına bakın.
+
 ### Proje klasörleri
 
 - `Interfaces/`: Entity, setlist ve AI servis sözleşmeleri
