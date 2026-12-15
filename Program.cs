@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using System.IO;
 using System.Net.Http;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 using DevExpress.LookAndFeel;
 using DevExpress.XtraEditors;
 using KonserSetlist.DataAccess;
@@ -12,12 +14,37 @@ namespace KonserSetlist;
 internal static class Program
 {
     private static readonly HttpClient AiHttpClient = new() { Timeout = TimeSpan.FromSeconds(45) };
+    private const string RefreshTicketPdfArgument = "--refresh-ticket-pdf";
+    private const string InstanceMutexName = @"Local\KonserSetlist";
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindowAsync(IntPtr windowHandle, int command);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr windowHandle);
+
     [STAThread]
     private static void Main(string[] args)
     {
         WindowsFormsSettings.ForceDirectXPaint();
         UserLookAndFeel.Default.SetSkinStyle("WXI");
         ApplicationConfiguration.Initialize();
+        using var instanceMutex = args.Contains(RefreshTicketPdfArgument, StringComparer.OrdinalIgnoreCase)
+            ? null
+            : new Mutex(false, InstanceMutexName);
+        if (instanceMutex is not null)
+        {
+            var ownsInstance = false;
+            try { ownsInstance = instanceMutex.WaitOne(0); }
+            catch (AbandonedMutexException) { ownsInstance = true; }
+            if (!ownsInstance)
+            {
+                if (!VarOlanPencereyeDon())
+                    XtraMessageBox.Show("Konser Setlist zaten açık. Açık uygulama penceresini kullanabilirsiniz.", "Uygulama zaten açık");
+                return;
+            }
+        }
+
         // Use one per-user database for every build/output folder. This keeps ticket
         // serials in the PDF and the running application in sync.
         var dataDirectory = KonserSetlistKonumlari.VeritabaniDiziniBul(
@@ -62,8 +89,29 @@ internal static class Program
             return;
         }
         BiletPdfGuncelle(options);
-        if (args.Contains("--refresh-ticket-pdf", StringComparer.OrdinalIgnoreCase)) return;
+        if (args.Contains(RefreshTicketPdfArgument, StringComparer.OrdinalIgnoreCase)) return;
         Application.Run(new FrmGiris(options));
+    }
+
+    private static bool VarOlanPencereyeDon()
+    {
+        var currentProcessId = Environment.ProcessId;
+        foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Application.ExecutablePath)))
+        {
+            using (process)
+            {
+                if (process.Id == currentProcessId) continue;
+                try
+                {
+                    var handle = process.MainWindowHandle;
+                    if (handle == IntPtr.Zero) continue;
+                    ShowWindowAsync(handle, 9); // SW_RESTORE
+                    return SetForegroundWindow(handle);
+                }
+                catch (InvalidOperationException) { }
+            }
+        }
+        return false;
     }
     public static GeminiAiServisi AiServisi() => new(
         AiHttpClient,

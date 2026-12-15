@@ -36,6 +36,7 @@ var checks = new (string Name, Func<Task> Run)[]
     ("UI editörleri net odak çerçevesi ve tutarlı DevExpress SVG ikonları kullanır", UiThemeAndSvgIconsAreConsistent),
     ("sanatçı paneli mevcut konserin oylama planını düzenleyip geri alabilir", ArtistPanelSupportsVotingWindowEdits),
     ("uygulama başlangıcı DirectX çizimini ve WXI vektör temasını etkinleştirir", UiStartupUsesModernRendering),
+    ("ikinci uygulama açılışı mevcut pencereye döner ve PDF bakım komutu çalışır", ApplicationEnforcesSingleInstance),
     ("yarı saydam kartlar yüksek DPI ekranlarda köşe ölçüsünü ve çizgi kalınlığını ölçekler", GlassCardsScaleWithDpi),
     ("setlist AI açıklama alanı kullanılmadığında grid için yer bırakır", AiSetlistOutputStartsCollapsed),
     ("sanatçı paneli ana pencerenin içerik alanına sığacak minimum ölçü kullanır", ArtistPanelFitsMainWindow),
@@ -610,6 +611,22 @@ static Task UiStartupUsesModernRendering()
            theme.Contains("view.RowHeight = 40", StringComparison.Ordinal) &&
            theme.Contains("view.ColumnPanelRowHeight = 44", StringComparison.Ordinal),
         "Ortak tema okunabilir yazı tipini ve grid satır ölçülerini uygulamalıydı.");
+    return Task.CompletedTask;
+}
+
+static Task ApplicationEnforcesSingleInstance()
+{
+    var program = File.ReadAllText(Path.Combine(FindProjectRoot(), "Program.cs"));
+    var mutex = program.IndexOf("new Mutex(false, InstanceMutexName)", StringComparison.Ordinal);
+    var gate = program.IndexOf("instanceMutex.WaitOne(0)", StringComparison.Ordinal);
+    var startup = program.IndexOf("SqliteVeritabaniYedeklemeServisi.YedekOlustur", StringComparison.Ordinal);
+    var run = program.IndexOf("Application.Run(new FrmGiris(options))", StringComparison.Ordinal);
+    Assert(mutex >= 0 && gate > mutex && startup > gate && run > startup,
+        "Tek örnek kilidi veritabanı başlangıcından önce alınmalı ve ana ekran açılana kadar tutulmalıydı.");
+    Assert(program.Contains("VarOlanPencereyeDon()", StringComparison.Ordinal) &&
+           program.Contains("RefreshTicketPdfArgument", StringComparison.Ordinal) &&
+           program.Contains("args.Contains(RefreshTicketPdfArgument", StringComparison.Ordinal),
+        "İkinci açılış mevcut pencereyi öne almalı; PDF bakım komutu uygulama kilidine takılmamalıydı.");
     return Task.CompletedTask;
 }
 

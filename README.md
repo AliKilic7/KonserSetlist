@@ -101,7 +101,7 @@ Test veya taşınabilir kullanım için veri klasörünü `KONSER_SETLIST_DATA_D
 
 1. `KonserSetlist.csproj` dosyasını Visual Studio ile açın ve NuGet paketlerini geri yükleyin.
 2. `appsettings.example.json` dosyasını `appsettings.json` olarak kopyalayın. Anahtar dosyaya konmaz; ortam değişkeni olarak `GEMINI_API_KEY` tanımlayın.
-3. Projeyi başlatın. Uygulama `EnsureCreated()` ile `%LOCALAPPDATA%\KonserSetlist\konser-setlist.db` dosyasını oluşturur ve ilk açılışta örnek verileri ekler. Güncel sürümler farklı derleme klasörlerinden açılsa da aynı kullanıcı veritabanını kullanır.
+3. Projeyi başlatın. Uygulama `EnsureCreated()` ile `%LOCALAPPDATA%\KonserSetlist\konser-setlist.db` dosyasını oluşturur ve ilk açılışta örnek verileri ekler. Güncel sürümler farklı derleme klasörlerinden açılsa da aynı kullanıcı veritabanını kullanır. Uygulama aynı Windows oturumunda zaten açıksa ikinci açılış mevcut pencereyi öne getirir.
 
 ## GitHub deposu
 
