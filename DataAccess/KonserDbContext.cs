@@ -4,8 +4,8 @@ using KonserSetlist.Entities;
 namespace KonserSetlist.DataAccess;
 public class KonserDbContext(DbContextOptions<KonserDbContext> options) : DbContext(options)
 {
-    private const int CurrentSchemaVersion = 1;
-    public DbSet<Sanatci> Sanatcilar => Set<Sanatci>(); public DbSet<Konser> Konserler => Set<Konser>(); public DbSet<Sarki> Sarkilar => Set<Sarki>(); public DbSet<Bilet> Biletler => Set<Bilet>(); public DbSet<Oy> Oylar => Set<Oy>();
+    private const int CurrentSchemaVersion = 2;
+    public DbSet<Sanatci> Sanatcilar => Set<Sanatci>(); public DbSet<Konser> Konserler => Set<Konser>(); public DbSet<Sarki> Sarkilar => Set<Sarki>(); public DbSet<Bilet> Biletler => Set<Bilet>(); public DbSet<Oy> Oylar => Set<Oy>(); public DbSet<KonserSarkiTercihi> KonserSarkiTercihleri => Set<KonserSarkiTercihi>();
     public void EnsureSchemaUpdates()
     {
         var connection = Database.GetDbConnection();
@@ -55,7 +55,37 @@ public class KonserDbContext(DbContextOptions<KonserDbContext> options) : DbCont
                     System.Diagnostics.Trace.TraceWarning("Oylar tablosunda eski yinelenen kayıtlar bulundu; mevcut oy geçmişi korunarak benzersiz indeks eklenmedi.");
                 }
 
-                WriteSchemaVersion(connection, CurrentSchemaVersion);
+                WriteSchemaVersion(connection, 1);
+            }
+
+            if (schemaVersion < 2)
+            {
+                var concertColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                using (var check = connection.CreateCommand())
+                {
+                    check.CommandText = "PRAGMA table_info('Konserler')";
+                    using var reader = check.ExecuteReader();
+                    while (reader.Read()) concertColumns.Add(reader.GetString(1));
+                }
+                if (!concertColumns.Contains("EsitOylarinTamaminiDahilEt"))
+                    AddColumn(connection, "ALTER TABLE Konserler ADD COLUMN EsitOylarinTamaminiDahilEt INTEGER NOT NULL DEFAULT 0");
+
+                using (var create = connection.CreateCommand())
+                {
+                    create.CommandText = """
+                        CREATE TABLE IF NOT EXISTS KonserSarkiTercihleri (
+                            Id INTEGER NOT NULL CONSTRAINT PK_KonserSarkiTercihleri PRIMARY KEY AUTOINCREMENT,
+                            KonserId INTEGER NOT NULL,
+                            SarkiId INTEGER NOT NULL,
+                            SetlisttenCikar INTEGER NOT NULL DEFAULT 0,
+                            CONSTRAINT FK_KonserSarkiTercihleri_Konserler_KonserId FOREIGN KEY (KonserId) REFERENCES Konserler (Id) ON DELETE CASCADE,
+                            CONSTRAINT FK_KonserSarkiTercihleri_Sarkilar_SarkiId FOREIGN KEY (SarkiId) REFERENCES Sarkilar (Id) ON DELETE CASCADE
+                        );
+                        CREATE UNIQUE INDEX IF NOT EXISTS IX_KonserSarkiTercihleri_KonserId_SarkiId ON KonserSarkiTercihleri(KonserId, SarkiId);
+                        """;
+                    create.ExecuteNonQuery();
+                }
+                WriteSchemaVersion(connection, 2);
             }
         }
         finally { if (!wasOpen) connection.Close(); }
@@ -157,6 +187,9 @@ public class KonserDbContext(DbContextOptions<KonserDbContext> options) : DbCont
         b.Entity<Oy>().HasOne<Bilet>().WithMany().HasForeignKey(x => x.BiletId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<Oy>().HasOne<Konser>().WithMany().HasForeignKey(x => x.KonserId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<Oy>().HasOne<Sarki>().WithMany().HasForeignKey(x => x.SarkiId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<KonserSarkiTercihi>().HasIndex(x => new { x.KonserId, x.SarkiId }).IsUnique();
+        b.Entity<KonserSarkiTercihi>().HasOne<Konser>().WithMany().HasForeignKey(x => x.KonserId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<KonserSarkiTercihi>().HasOne<Sarki>().WithMany().HasForeignKey(x => x.SarkiId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<Sanatci>().HasMany(x => x.Sarkilar).WithOne(x => x.Sanatci).HasForeignKey(x => x.SanatciId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<Sanatci>().HasMany<Konser>().WithOne(x => x.Sanatci).HasForeignKey(x => x.SanatciId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<Sarki>().Property(x => x.Ad).HasMaxLength(160); b.Entity<Bilet>().Property(x => x.SeriNo).HasMaxLength(40).IsRequired();

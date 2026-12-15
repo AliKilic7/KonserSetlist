@@ -1,9 +1,10 @@
 using System.IO;
+using DevExpress.XtraEditors;
 
 namespace KonserSetlist.UI;
 
 /// <summary>Displays a licensed concert photograph behind the login controls.</summary>
-internal sealed class KonserArkaPlanPanel : Panel
+internal sealed class KonserArkaPlanPanel : PanelControl
 {
     private readonly Image? _backgroundImage;
 
@@ -12,6 +13,7 @@ internal sealed class KonserArkaPlanPanel : Panel
         DoubleBuffered = true;
         ResizeRedraw = true;
         BackColor = Color.FromArgb(9, 12, 27);
+        BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
 
         var imagePath = Path.Combine(AppContext.BaseDirectory, "Assets", "concert-background.jpg");
         if (File.Exists(imagePath))

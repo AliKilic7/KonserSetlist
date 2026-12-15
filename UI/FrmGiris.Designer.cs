@@ -13,7 +13,9 @@ partial class FrmGiris
     {
         Text = "Konser Setlist · Giriş";
         ClientSize = new Size(1160, 700);
-        MinimumSize = new Size(1000, 640);
+        // Preserve enough room for the left hero copy and the right login card.
+        MinimumSize = new Size(1140, 700);
+        AutoScaleMode = AutoScaleMode.Font;
         StartPosition = FormStartPosition.CenterScreen;
         Font = new Font("Segoe UI", 10F);
         BackColor = Color.FromArgb(9, 12, 27);
@@ -33,26 +35,26 @@ partial class FrmGiris
         navBar.Appearance.Options.UseBackColor = true;
         backBtn = new SimpleButton
         {
-            Text = "‹",
-            Location = new Point(12, 8),
-            Size = new Size(38, 36),
+            Location = new Point(12, 7),
+            Size = new Size(40, 40),
             Enabled = false,
-            Appearance = { Font = new Font("Segoe UI", 22F), BackColor = Color.FromArgb(45, 40, 68), ForeColor = Color.White }
+            Appearance = { BackColor = Color.FromArgb(45, 40, 68), ForeColor = Color.White }
         };
-        backBtn.Appearance.Options.UseFont = true;
+        UiTheme.SetSvgIcon(backBtn, "svgimages/arrows/prev.svg", new Size(20, 20));
         backBtn.Appearance.Options.UseBackColor = true;
         backBtn.Appearance.Options.UseForeColor = true;
+        backBtn.Padding = Padding.Empty;
         forwardBtn = new SimpleButton
         {
-            Text = "›",
-            Location = new Point(56, 8),
-            Size = new Size(38, 36),
+            Location = new Point(58, 7),
+            Size = new Size(40, 40),
             Enabled = false,
-            Appearance = { Font = new Font("Segoe UI", 22F), BackColor = Color.FromArgb(45, 40, 68), ForeColor = Color.White }
+            Appearance = { BackColor = Color.FromArgb(45, 40, 68), ForeColor = Color.White }
         };
-        forwardBtn.Appearance.Options.UseFont = true;
+        UiTheme.SetSvgIcon(forwardBtn, "svgimages/arrows/next.svg", new Size(20, 20));
         forwardBtn.Appearance.Options.UseBackColor = true;
         forwardBtn.Appearance.Options.UseForeColor = true;
+        forwardBtn.Padding = Padding.Empty;
         var navTitle = new LabelControl
         {
             Text = "KONSER SETLİST",
@@ -72,7 +74,7 @@ partial class FrmGiris
             Location = new Point(74, 110),
             Size = new Size(480, 28),
             AutoSizeMode = LabelAutoSizeMode.None,
-            Appearance = { Font = new Font("Segoe UI", 11F, FontStyle.Bold), ForeColor = Color.FromArgb(246, 167, 205) }
+            Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.FromArgb(246, 167, 205) }
         };
         brand.Appearance.Options.UseForeColor = true;
         brand.Appearance.Options.UseFont = true;
@@ -83,7 +85,7 @@ partial class FrmGiris
             Location = new Point(70, 155),
             Size = new Size(535, 150),
             AutoSizeMode = LabelAutoSizeMode.None,
-            Appearance = { Font = new Font("Segoe UI", 34F, FontStyle.Bold), ForeColor = Color.White }
+            Appearance = { Font = new Font("Segoe UI", 18F, FontStyle.Bold), ForeColor = Color.White }
         };
         title.Appearance.Options.UseForeColor = true;
         title.Appearance.Options.UseFont = true;
@@ -94,7 +96,7 @@ partial class FrmGiris
             Location = new Point(76, 326),
             Size = new Size(460, 68),
             AutoSizeMode = LabelAutoSizeMode.None,
-            Appearance = { Font = new Font("Segoe UI", 15F), ForeColor = Color.FromArgb(220, 225, 239) }
+            Appearance = { Font = new Font("Segoe UI", 10F), ForeColor = Color.FromArgb(220, 225, 239) }
         };
         subtitle.Appearance.Options.UseForeColor = true;
         subtitle.Appearance.Options.UseFont = true;
@@ -105,7 +107,7 @@ partial class FrmGiris
             Location = new Point(78, 582),
             Size = new Size(450, 22),
             AutoSizeMode = LabelAutoSizeMode.None,
-            Appearance = { Font = new Font("Segoe UI", 9F, FontStyle.Bold), ForeColor = Color.FromArgb(246, 167, 205) }
+            Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.FromArgb(246, 167, 205) }
         };
         note.Appearance.Options.UseForeColor = true;
         note.Appearance.Options.UseFont = true;
@@ -123,7 +125,7 @@ partial class FrmGiris
             Location = new Point(34, 36),
             Size = new Size(360, 38),
             AutoSizeMode = LabelAutoSizeMode.None,
-            Appearance = { Font = new Font("Segoe UI", 21F, FontStyle.Bold), ForeColor = Color.White }
+            Appearance = { Font = new Font("Segoe UI", 18F, FontStyle.Bold), ForeColor = Color.White }
         };
         cardTitle.Appearance.Options.UseForeColor = true;
         cardTitle.Appearance.Options.UseFont = true;
@@ -133,17 +135,17 @@ partial class FrmGiris
             Location = new Point(37, 82),
             Size = new Size(360, 25),
             AutoSizeMode = LabelAutoSizeMode.None,
-            Appearance = { Font = new Font("Segoe UI", 10.5F), ForeColor = Color.FromArgb(187, 194, 216) }
+            Appearance = { Font = new Font("Segoe UI", 10F), ForeColor = Color.FromArgb(187, 194, 216) }
         };
         cardPrompt.Appearance.Options.UseForeColor = true;
         cardPrompt.Appearance.Options.UseFont = true;
 
         seyirciBtn = new SimpleButton
         {
-            Text = "SEYİRCİ GİRİŞİ\nBiletinle oy ver  →",
+            Text = "SEYİRCİ GİRİŞİ\nBiletinle oy ver",
             Location = new Point(36, 145),
             Size = new Size(366, 112),
-            Appearance = { Font = new Font("Segoe UI", 15F, FontStyle.Bold), BackColor = Color.FromArgb(191, 48, 111), ForeColor = Color.White }
+            Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), BackColor = Color.FromArgb(191, 48, 111), ForeColor = Color.White }
         };
         seyirciBtn.Appearance.Options.UseBackColor = true;
         seyirciBtn.Appearance.Options.UseForeColor = true;
@@ -151,10 +153,10 @@ partial class FrmGiris
 
         sanatciBtn = new SimpleButton
         {
-            Text = "SANATÇI / GRUP\nSetlistini yönet  →",
+            Text = "SANATÇI / GRUP\nSetlistini yönet",
             Location = new Point(36, 280),
             Size = new Size(366, 112),
-            Appearance = { Font = new Font("Segoe UI", 15F, FontStyle.Bold), BackColor = Color.FromArgb(89, 70, 161), ForeColor = Color.White }
+            Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), BackColor = Color.FromArgb(89, 70, 161), ForeColor = Color.White }
         };
         sanatciBtn.Appearance.Options.UseBackColor = true;
         sanatciBtn.Appearance.Options.UseForeColor = true;
@@ -166,7 +168,7 @@ partial class FrmGiris
             Location = new Point(38, 425),
             Size = new Size(350, 48),
             AutoSizeMode = LabelAutoSizeMode.None,
-            Appearance = { Font = new Font("Segoe UI", 9.5F), ForeColor = Color.FromArgb(180, 188, 211) }
+            Appearance = { Font = new Font("Segoe UI", 10F), ForeColor = Color.FromArgb(180, 188, 211) }
         };
         footnote.Appearance.Options.UseForeColor = true;
         footnote.Appearance.Options.UseFont = true;

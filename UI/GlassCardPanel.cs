@@ -1,9 +1,10 @@
 using System.Drawing.Drawing2D;
+using DevExpress.XtraEditors;
 
 namespace KonserSetlist.UI;
 
 /// <summary>A rounded, translucent panel that lets its parent background show through.</summary>
-internal sealed class GlassCardPanel : Panel
+internal sealed class GlassCardPanel : PanelControl
 {
     private const int CornerRadius = 24;
 
@@ -16,6 +17,7 @@ internal sealed class GlassCardPanel : Panel
             ControlStyles.SupportsTransparentBackColor,
             true);
         BackColor = Color.Transparent;
+        BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
         UpdateRoundedRegion();
     }
 

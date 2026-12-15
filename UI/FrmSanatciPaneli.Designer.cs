@@ -1,6 +1,7 @@
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
+using DevExpress.XtraLayout;
 using DevExpress.XtraTab;
 
 namespace KonserSetlist.UI;
@@ -17,6 +18,13 @@ partial class FrmSanatciPaneli
     private MemoEdit output = null!;
     private LabelControl setlistSure = null!;
     private LabelControl biletDurumu = null!;
+    private CheckEdit esitOylarinTamaminiDahilEt = null!;
+    private LookUpEdit biletKonserSec = null!;
+    private LabelControl oyKullanimDegeri = null!, toplamOyDegeri = null!, setlistSayisiDegeri = null!;
+    private TextEdit yeniKonserAdi = null!, yeniKonserMekani = null!;
+    private DateEdit yeniKonserTarihi = null!;
+    private SpinEdit yeniKonserLimiti = null!;
+    private SimpleButton konserOlustur = null!;
     private SimpleButton yenile = null!, limitKaydet = null!, limitVazgec = null!, ekle = null!, duzenle = null!, sil = null!, optimize = null!, cover = null!, pdf = null!, excel = null!, sifreDegistir = null!, biletCsvAktar = null!, biletCsvSablon = null!, biletIptalCsv = null!;
 
     private void InitializeComponent()
@@ -49,7 +57,9 @@ partial class FrmSanatciPaneli
         tabs = new XtraTabControl { Dock = DockStyle.Fill };
         var setlistPage = new XtraTabPage { Text = "Canlı setlist" };
         var repertuvarPage = new XtraTabPage { Text = "Repertuvar" };
-        tabs.TabPages.AddRange([setlistPage, repertuvarPage]);
+        var biletPage = new XtraTabPage { Text = "Bilet aktarım kapısı" };
+        var concertPage = new XtraTabPage { Text = "Konser planla" };
+        tabs.TabPages.AddRange([setlistPage, repertuvarPage, biletPage, concertPage]);
 
         konserSec = new LookUpEdit { Location = new Point(20, 18), Width = 270 };
         konserSec.Properties.DisplayMember = "KonserAdi";
@@ -71,26 +81,30 @@ partial class FrmSanatciPaneli
         excel = MakeButton("Excel dışa aktar", new Point(800, 17), 112);
         optimize = MakeButton("AI ile sırala", new Point(918, 17), 166, Color.FromArgb(191, 48, 111));
 
-        biletCsvAktar = MakeButton("Bilet CSV aktar", new Point(20, 62), 140, Color.FromArgb(73, 59, 128));
-        biletCsvSablon = MakeButton("CSV şablonu kaydet", new Point(168, 62), 170);
-        biletIptalCsv = MakeButton("İptal/iade CSV uygula", new Point(346, 62), 160, Color.FromArgb(112, 48, 65));
-        biletDurumu = new LabelControl
+        esitOylarinTamaminiDahilEt = new CheckEdit
         {
-            Location = new Point(510, 70),
-            Size = new Size(536, 24),
-            AutoSizeMode = LabelAutoSizeMode.None,
-            Appearance = { Font = new Font("Segoe UI", 9F, FontStyle.Bold), ForeColor = Color.White }
+            Text = "Eşit oyları dahil et · limit aşılabilir",
+            Location = new Point(520, 64),
+            Size = new Size(330, 32),
+            Enabled = false
         };
-        biletDurumu.Appearance.Options.UseForeColor = true;
-        biletDurumu.Appearance.Options.UseFont = true;
-
+        esitOylarinTamaminiDahilEt.Properties.Appearance.ForeColor = Color.White;
+        esitOylarinTamaminiDahilEt.Properties.Appearance.Options.UseForeColor = true;
+        esitOylarinTamaminiDahilEt.ToolTip = "Açıkken, şarkı limiti sonundaki eşit oy alan tüm şarkılar setliste eklenir. Setlist limiti aşabilir; eşitlik geçmiş konser oylarıyla sıralanır.";
+        var oyKullanimKarti = CreateMetricCard("OY KULLANAN BİLET", out oyKullanimDegeri, new Point(20, 61), 145);
+        var toplamOyKarti = CreateMetricCard("TOPLAM OY", out toplamOyDegeri, new Point(175, 61), 145);
+        var setlistKarti = CreateMetricCard("SETLİST", out setlistSayisiDegeri, new Point(330, 61), 170);
         grid = new GridControl { Location = new Point(20, 108), Size = new Size(1055, 347), Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right };
         view = new GridView();
         grid.MainView = view;
         grid.ViewCollection.Add(view);
         view.OptionsView.ShowGroupPanel = false;
         view.OptionsView.EnableAppearanceEvenRow = true;
-        view.OptionsBehavior.Editable = false;
+        view.OptionsBehavior.Editable = true;
+        view.OptionsBehavior.EditorShowMode = DevExpress.Utils.EditorShowMode.MouseDown;
+        view.OptionsView.ShowGroupPanel = false;
+        view.OptionsSelection.EnableAppearanceFocusedCell = false;
+        view.Columns.Clear();
         output = new MemoEdit { Location = new Point(20, 470), Size = new Size(1055, 220) };
         output.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         output.Properties.ReadOnly = true;
@@ -100,13 +114,121 @@ partial class FrmSanatciPaneli
             Size = new Size(1000, 20),
             Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
             AutoSizeMode = LabelAutoSizeMode.None,
-            Appearance = { Font = new Font("Segoe UI", 9, FontStyle.Bold), ForeColor = Color.White }
+            Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.White }
         };
         setlistSure.Appearance.Options.UseForeColor = true;
         setlistSure.Appearance.Options.UseFont = true;
         output.Location = new Point(20, 486);
         output.Height = 204;
-        setlistPage.Controls.AddRange([konserSec, limitLabel, limit, limitKaydet, limitVazgec, yenile, pdf, excel, optimize, biletCsvAktar, biletCsvSablon, biletIptalCsv, biletDurumu, grid, setlistSure, output]);
+        setlistPage.Controls.AddRange([konserSec, limitLabel, limit, limitKaydet, limitVazgec, yenile, pdf, excel, optimize, esitOylarinTamaminiDahilEt, oyKullanimKarti, toplamOyKarti, setlistKarti, grid, setlistSure, output]);
+
+        var ticketTitle = new LabelControl
+        {
+            Text = "BİLET AKTARIM KAPISI",
+            Location = new Point(26, 34),
+            Size = new Size(650, 40),
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Appearance = { Font = new Font("Segoe UI", 18F, FontStyle.Bold), ForeColor = Color.White }
+        };
+        ticketTitle.Appearance.Options.UseFont = true;
+        ticketTitle.Appearance.Options.UseForeColor = true;
+        var ticketInstructions = new LabelControl
+        {
+            Text = "Bilet sağlayıcından aldığın CSV dosyasını seçili konsere güvenli biçimde aktar. Önce dosya denetlenir ve önizlenir; sen onaylamadan veritabanına kayıt yapılmaz.",
+            Location = new Point(30, 88),
+            Size = new Size(990, 54),
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Appearance = { Font = new Font("Segoe UI", 10F), ForeColor = Color.FromArgb(220, 225, 239) }
+        };
+        ticketInstructions.Appearance.Options.UseFont = true;
+        ticketInstructions.Appearance.Options.UseForeColor = true;
+        var ticketConcertLabel = new LabelControl
+        {
+            Text = "Biletleri bağlayacağın konser",
+            Location = new Point(30, 170),
+            Size = new Size(260, 24),
+            Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.White }
+        };
+        ticketConcertLabel.Appearance.Options.UseFont = true;
+        ticketConcertLabel.Appearance.Options.UseForeColor = true;
+        biletKonserSec = new LookUpEdit { Location = new Point(30, 200), Width = 360, Enabled = false };
+        biletKonserSec.Properties.DisplayMember = "KonserAdi";
+        biletKonserSec.Properties.ValueMember = "Id";
+        biletKonserSec.Properties.NullText = "Önce konser seçin";
+
+        biletCsvSablon = MakeButton("CSV şablonu indir", new Point(30, 260), 190, Color.FromArgb(73, 59, 128));
+        biletCsvAktar = MakeButton("Bilet CSV dosyası yükle", new Point(238, 260), 230, Color.FromArgb(191, 48, 111));
+        biletIptalCsv = MakeButton("İptal / iade CSV uygula", new Point(486, 260), 220, Color.FromArgb(112, 48, 65));
+        biletDurumu = new LabelControl
+        {
+            Location = new Point(30, 330),
+            Size = new Size(990, 32),
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.White }
+        };
+        biletDurumu.Appearance.Options.UseForeColor = true;
+        biletDurumu.Appearance.Options.UseFont = true;
+        var ticketNote = new LabelControl
+        {
+            Text = "CSV biçimi: SeriNo başlıklı tek sütun. En fazla 10.000 bilet / 2 MB. Aktarım yalnızca sağlayıcının yetkili dışa aktarım dosyalarıyla yapılmalıdır.",
+            Location = new Point(30, 382),
+            Size = new Size(990, 50),
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Appearance = { Font = new Font("Segoe UI", 10F), ForeColor = Color.FromArgb(191, 183, 210) }
+        };
+        ticketNote.Appearance.Options.UseForeColor = true;
+        ticketNote.Appearance.Options.UseFont = true;
+        biletPage.Controls.AddRange([ticketTitle, ticketInstructions, ticketConcertLabel, biletKonserSec, biletCsvSablon, biletCsvAktar, biletIptalCsv, biletDurumu, ticketNote]);
+
+        var concertBackdrop = new KonserArkaPlanPanel { Dock = DockStyle.Fill, Padding = new Padding(24) };
+        var concertCard = new GlassCardPanel { Dock = DockStyle.Fill, Padding = new Padding(24) };
+        var concertHeading = new LabelControl
+        {
+            Text = "Yeni konser planla",
+            Dock = DockStyle.Top,
+            Height = 48,
+            Appearance = { Font = new Font("Segoe UI", 18F, FontStyle.Bold), ForeColor = Color.White }
+        };
+        concertHeading.Appearance.Options.UseFont = true;
+        concertHeading.Appearance.Options.UseForeColor = true;
+        var concertInstructions = new LabelControl
+        {
+            Text = "Etkinlik bilgilerini kaydet. Biletleri daha sonra Bilet aktarım kapısı sekmesinden CSV ile ekleyebilirsin.",
+            Dock = DockStyle.Top,
+            Height = 40,
+            Appearance = { Font = new Font("Segoe UI", 10F), ForeColor = Color.FromArgb(210, 213, 230) }
+        };
+        concertInstructions.Appearance.Options.UseFont = true;
+        concertInstructions.Appearance.Options.UseForeColor = true;
+
+        yeniKonserAdi = new TextEdit();
+        yeniKonserAdi.Properties.NullValuePrompt = "Örnek: Yaz Konseri";
+        yeniKonserMekani = new TextEdit();
+        yeniKonserMekani.Properties.NullValuePrompt = "Örnek: KüçükÇiftlik Park";
+        yeniKonserTarihi = new DateEdit { EditValue = DateTime.Today.AddDays(30) };
+        yeniKonserTarihi.Properties.Mask.EditMask = "dd.MM.yyyy";
+        yeniKonserTarihi.Properties.DisplayFormat.FormatString = "dd.MM.yyyy";
+        yeniKonserTarihi.Properties.EditFormat.FormatString = "dd.MM.yyyy";
+        yeniKonserLimiti = new SpinEdit { EditValue = 15 };
+        yeniKonserLimiti.Properties.MinValue = 1;
+        yeniKonserLimiti.Properties.MaxValue = 50;
+        konserOlustur = MakeButton("Konseri oluştur", Point.Empty, 180, Color.FromArgb(191, 48, 111));
+        konserOlustur.Height = 46;
+
+        var concertLayout = new LayoutControl { Dock = DockStyle.Fill };
+        concertLayout.Root.Padding = new DevExpress.XtraLayout.Utils.Padding(0);
+        concertLayout.Root.GroupBordersVisible = false;
+        concertLayout.Controls.AddRange([yeniKonserAdi, yeniKonserMekani, yeniKonserTarihi, yeniKonserLimiti, konserOlustur]);
+        AddConcertLayoutItem(concertLayout.Root, "Konser adı", yeniKonserAdi);
+        AddConcertLayoutItem(concertLayout.Root, "Mekan", yeniKonserMekani);
+        AddConcertLayoutItem(concertLayout.Root, "Tarih", yeniKonserTarihi);
+        AddConcertLayoutItem(concertLayout.Root, "Setlist şarkı limiti · 1–50", yeniKonserLimiti);
+        AddConcertLayoutItem(concertLayout.Root, string.Empty, konserOlustur, textVisible: false);
+        concertCard.Controls.Add(concertLayout);
+        concertCard.Controls.Add(concertInstructions);
+        concertCard.Controls.Add(concertHeading);
+        concertBackdrop.Controls.Add(concertCard);
+        concertPage.Controls.Add(concertBackdrop);
 
         ekle = MakeButton("Şarkı / Cover ekle", new Point(20, 18), 170, Color.FromArgb(73, 59, 128));
         duzenle = MakeButton("Seçileni düzenle", new Point(205, 18), 130);
@@ -124,8 +246,20 @@ partial class FrmSanatciPaneli
         UiTheme.Apply(tabs);
         UiTheme.Apply(setlistPage);
         UiTheme.Apply(repertuvarPage);
+        UiTheme.Apply(biletPage);
+        UiTheme.Apply(concertPage);
         Controls.Add(tabs);
         backdrop.SendToBack();
+    }
+
+    private static void AddConcertLayoutItem(LayoutControlGroup root, string caption, Control control, bool textVisible = true)
+    {
+        var item = root.AddItem(caption, control);
+        item.TextVisible = textVisible;
+        item.TextLocation = DevExpress.Utils.Locations.Top;
+        item.Padding = new DevExpress.XtraLayout.Utils.Padding(0, 0, 8, 8);
+        item.MinSize = new Size(0, 64);
+        item.SizeConstraintsType = SizeConstraintsType.Custom;
     }
 
     private static SimpleButton MakeButton(string text, Point location, int width, Color? backColor = null)
@@ -139,5 +273,47 @@ partial class FrmSanatciPaneli
             button.Appearance.Options.UseForeColor = true;
         }
         return button;
+    }
+
+    private static PanelControl CreateMetricCard(string title, out LabelControl valueLabel, Point location, int width)
+    {
+        var card = new PanelControl
+        {
+            Location = location,
+            Size = new Size(width, 42),
+            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+            Appearance = { BackColor = Color.FromArgb(31, 34, 56) }
+        };
+        card.Appearance.Options.UseBackColor = true;
+        var accent = new PanelControl
+        {
+            Location = new Point(8, 8),
+            Size = new Size(3, 26),
+            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+            Appearance = { BackColor = Color.FromArgb(191, 48, 111) }
+        };
+        accent.Appearance.Options.UseBackColor = true;
+        var caption = new LabelControl
+        {
+            Text = title,
+            Location = new Point(19, 5),
+            Size = new Size(width - 25, 13),
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.FromArgb(178, 177, 200) }
+        };
+        caption.Appearance.Options.UseFont = true;
+        caption.Appearance.Options.UseForeColor = true;
+        valueLabel = new LabelControl
+        {
+            Text = "—",
+            Location = new Point(19, 18),
+            Size = new Size(width - 25, 20),
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.White }
+        };
+        valueLabel.Appearance.Options.UseFont = true;
+        valueLabel.Appearance.Options.UseForeColor = true;
+        card.Controls.AddRange([accent, caption, valueLabel]);
+        return card;
     }
 }

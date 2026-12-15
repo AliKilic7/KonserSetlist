@@ -1,4 +1,5 @@
 using DevExpress.XtraEditors;
+using XtraMessageBox = KonserSetlist.UI.KonserMesajKutusu;
 using KonserSetlist.Business;
 using KonserSetlist.DataAccess;
 using Microsoft.EntityFrameworkCore;

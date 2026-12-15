@@ -1,5 +1,8 @@
 using System.Drawing.Drawing2D;
+using System.Runtime.InteropServices;
+using DevExpress.Images;
 using DevExpress.LookAndFeel;
+using DevExpress.Utils.Svg;
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
@@ -16,8 +19,16 @@ internal static class UiTheme
     private static readonly Color Secondary = Color.FromArgb(89, 70, 161);
     private static readonly Color Text = Color.FromArgb(239, 238, 248);
 
+    [DllImport("dwmapi.dll", PreserveSig = true)]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int valueSize);
+
     public static void Apply(Control root)
     {
+        if (root is XtraForm form)
+        {
+            form.HandleCreated += (_, _) => ApplyWindowChrome(form);
+            if (form.IsHandleCreated) ApplyWindowChrome(form);
+        }
         foreach (Control control in Traverse(root))
         {
             if (control is SimpleButton button) StyleButton(button);
@@ -27,6 +38,62 @@ internal static class UiTheme
             if (control is MemoEdit memo) StyleMemo(memo);
         }
     }
+
+    public static SvgImage GetSvgImage(string resourceKey) => ImageResourceCache.Default.GetSvgImage(resourceKey);
+
+    public static void SetSvgIcon(SimpleButton button, string resourceKey, Size size, ImageLocation location = ImageLocation.MiddleCenter)
+    {
+        button.ImageOptions.SvgImage = GetSvgImage(resourceKey);
+        button.ImageOptions.SvgImageSize = size;
+        button.ImageOptions.Location = location;
+    }
+
+    public static void ApplyRoundedWindowCorners(XtraForm form, int logicalRadius = 24)
+    {
+        void UpdateRegion()
+        {
+            if (form.IsDisposed || form.Width <= 0 || form.Height <= 0) return;
+            var scale = form.DeviceDpi / 96f;
+            var radius = Math.Max(1, (int)Math.Round(logicalRadius * scale));
+            var bounds = new Rectangle(0, 0, form.Width, form.Height);
+            var diameter = Math.Min(radius * 2, Math.Min(bounds.Width, bounds.Height));
+            using var path = new GraphicsPath();
+            path.AddArc(bounds.Left, bounds.Top, diameter, diameter, 180, 90);
+            path.AddArc(bounds.Right - diameter, bounds.Top, diameter, diameter, 270, 90);
+            path.AddArc(bounds.Right - diameter, bounds.Bottom - diameter, diameter, diameter, 0, 90);
+            path.AddArc(bounds.Left, bounds.Bottom - diameter, diameter, diameter, 90, 90);
+            path.CloseFigure();
+
+            var previousRegion = form.Region;
+            form.Region = new Region(path);
+            previousRegion?.Dispose();
+        }
+
+        form.Resize += (_, _) => UpdateRegion();
+        form.DpiChanged += (_, _) => UpdateRegion();
+        UpdateRegion();
+    }
+
+    private static void ApplyWindowChrome(XtraForm form)
+    {
+        // Keep the native caption controls, but match their color to the app's
+        // concert palette. Unsupported Windows builds simply keep their default.
+        try
+        {
+            var darkMode = 1;
+            var caption = ToColorRef(Color.FromArgb(18, 22, 40));
+            var captionText = ToColorRef(Text);
+            var border = ToColorRef(Color.FromArgb(73, 59, 128));
+            _ = DwmSetWindowAttribute(form.Handle, 20, ref darkMode, sizeof(int));
+            _ = DwmSetWindowAttribute(form.Handle, 35, ref caption, sizeof(int));
+            _ = DwmSetWindowAttribute(form.Handle, 36, ref captionText, sizeof(int));
+            _ = DwmSetWindowAttribute(form.Handle, 34, ref border, sizeof(int));
+        }
+        catch (DllNotFoundException) { }
+        catch (EntryPointNotFoundException) { }
+    }
+
+    private static int ToColorRef(Color color) => color.R | color.G << 8 | color.B << 16;
 
     private static IEnumerable<Control> Traverse(Control root)
     {
@@ -103,10 +170,14 @@ internal static class UiTheme
         if (grid.MainView is not GridView view) return;
 
         view.OptionsView.EnableAppearanceEvenRow = true;
+        view.OptionsView.RowAutoHeight = false;
+        view.RowHeight = 40;
+        view.ColumnPanelRowHeight = 44;
         view.OptionsView.ShowIndicator = false;
         view.OptionsView.ShowVerticalLines = DevExpress.Utils.DefaultBoolean.False;
         view.OptionsView.ShowHorizontalLines = DevExpress.Utils.DefaultBoolean.True;
         view.OptionsSelection.EnableAppearanceFocusedCell = false;
+        view.OptionsSelection.EnableAppearanceHotTrackedRow = DevExpress.Utils.DefaultBoolean.True;
         view.FocusRectStyle = DrawFocusRectStyle.None;
         view.Appearance.HorzLine.BackColor = Color.FromArgb(54, 51, 77);
         view.Appearance.HorzLine.Options.UseBackColor = true;
@@ -132,6 +203,10 @@ internal static class UiTheme
         view.Appearance.SelectedRow.ForeColor = Color.White;
         view.Appearance.SelectedRow.Options.UseBackColor = true;
         view.Appearance.SelectedRow.Options.UseForeColor = true;
+        view.Appearance.HotTrackedRow.BackColor = Color.FromArgb(46, 43, 73);
+        view.Appearance.HotTrackedRow.ForeColor = Text;
+        view.Appearance.HotTrackedRow.Options.UseBackColor = true;
+        view.Appearance.HotTrackedRow.Options.UseForeColor = true;
         view.Appearance.FooterPanel.BackColor = Background;
         view.Appearance.FooterPanel.ForeColor = Text;
         view.Appearance.FooterPanel.Options.UseBackColor = true;

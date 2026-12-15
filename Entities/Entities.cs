@@ -110,6 +110,7 @@ public class Konser : IEntity
     private int _maxSetlistSarkiSayisi = 15;
     public int Id { get; set; } public string KonserAdi { get; set; } = ""; public string Mekan { get; set; } = "";
     public DateTime KonserTarihi { get; set; } public int MaxSetlistSarkiSayisi { get => _maxSetlistSarkiSayisi; set => _maxSetlistSarkiSayisi = value is < 1 or > 50 ? throw new ArgumentOutOfRangeException(nameof(value), "Limit 1–50 arasında olmalı.") : value; }
+    public bool EsitOylarinTamaminiDahilEt { get; set; }
     public int SanatciId { get; set; } public virtual Sanatci? Sanatci { get; set; }
 }
 public class Bilet : IEntity
@@ -121,6 +122,14 @@ public class Bilet : IEntity
     public void OyHakkiKullan() { if (OyKullanildiMi) throw new InvalidOperationException("Bu biletle daha önce oy kullanılmış."); OyKullanildiMi = true; }
 }
 public class Oy : IEntity { public int Id { get; set; } public int BiletId { get; set; } public int KonserId { get; set; } public int SarkiId { get; set; } public DateTime OyTarihi { get; set; } = DateTime.UtcNow; }
+
+public class KonserSarkiTercihi : IEntity
+{
+    public int Id { get; set; }
+    public int KonserId { get; set; }
+    public int SarkiId { get; set; }
+    public bool SetlisttenCikar { get; set; }
+}
 
 internal static class WindowsSifreKoruma
 {

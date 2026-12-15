@@ -2,6 +2,7 @@ using DevExpress.XtraEditors;
 using KonserSetlist.Business;
 using KonserSetlist.DataAccess;
 using KonserSetlist.Entities;
+using XtraMessageBox = KonserSetlist.UI.KonserMesajKutusu;
 using Microsoft.EntityFrameworkCore;
 
 namespace KonserSetlist.UI;
@@ -77,7 +78,7 @@ public partial class FrmSanatciGiris : XtraForm
 
             if (result.IlkGirisSifreDegisimiZorunlu)
             {
-                var owner = Application.OpenForms.Cast<Form>().FirstOrDefault(form => form is FrmGiris);
+                var owner = Application.OpenForms.OfType<FrmGiris>().FirstOrDefault();
                 while (true)
                 {
                     using var passwordDialog = new SifreDegistirmeDialog(ilkGiris: true);
@@ -110,9 +111,9 @@ public partial class FrmSanatciGiris : XtraForm
     {
         try
         {
-            var name = XtraInputBox.Show("Grup adı", "Yeni grup", "");
+            var name = KonserGirdiKutusu.Show("Grup adını yaz.", "Yeni grup", "");
             if (string.IsNullOrWhiteSpace(name)) return;
-            var genre = XtraInputBox.Show("Müzik türü", "Yeni grup", "Alternatif Rock");
+            var genre = KonserGirdiKutusu.Show("Grubun müzik türünü yaz.", "Müzik türü", "Alternatif Rock");
 
             using var db = new KonserDbContext(_options);
             var group = new Sanatci
@@ -121,7 +122,7 @@ public partial class FrmSanatciGiris : XtraForm
                 Tur = string.IsNullOrWhiteSpace(genre) ? "Belirtilmedi" : genre.Trim(),
                 YeniGrupMu = true
             };
-            group.SifreBelirle("Grup123", ilkGirisSifreDegisimiZorunlu: true);
+            group.SifreBelirle("Grup123");
             db.Sanatcilar.Add(group);
             db.SaveChanges();
             KonserBiletSeed.Ekle(db);
@@ -130,7 +131,7 @@ public partial class FrmSanatciGiris : XtraForm
             sanatciSec.EditValue = group.Id;
             sifre.Text = "Grup123";
             await SanatciylaGirAsync();
-            XtraMessageBox.Show("Yeni grup için başlangıç şifresi Grup123'tür. Yönetim panelinden değiştirebilirsiniz.", "Grup oluşturuldu");
+            XtraMessageBox.Show("Yeni grubun başlangıç şifresi Grup123'tür. Yönetim panelindeki ‘Şifremi değiştir’ bölümünden istediğin zaman yenileyebilirsin.", "Grup oluşturuldu");
         }
         catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Grup oluşturulamadı"); }
     }

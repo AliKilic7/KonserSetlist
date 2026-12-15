@@ -31,7 +31,10 @@ internal static class SanatciSifreSeed
             }
             else if (artist.SifreDogrula(password))
             {
-                if (!artist.IlkGirisSifreDegisimiZorunlu)
+                // Only the bundled demo accounts are forced to replace their
+                // published defaults. User-created groups also start with
+                // "Grup123", but must be able to enter and change it themselves.
+                if (VarsayilanSifreler.ContainsKey(artist.Ad) && !artist.IlkGirisSifreDegisimiZorunlu)
                 {
                     artist.IlkGirisSifreDegisiminiZorunluYap();
                     changed = true;

@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore; using DevExpress.XtraEditors; using KonserSetlist.DataAccess; using KonserSetlist.Entities;
+using Microsoft.EntityFrameworkCore; using DevExpress.XtraEditors; using KonserSetlist.DataAccess; using KonserSetlist.Entities; using XtraMessageBox = KonserSetlist.UI.KonserMesajKutusu;
 namespace KonserSetlist.UI;
 public partial class FrmSeyirciOylama : XtraForm
 {

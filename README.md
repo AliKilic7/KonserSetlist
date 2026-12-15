@@ -27,6 +27,10 @@ Interfaces ← Entities (OOP, TPH şarkı kalıtımı)
 
 Demo kataloğunda Çilekeş, Yüksek Sadakat, maNga, Cin Seddi, Mor ve Ötesi, Model, Son Dört, Pilli Bebek, Cem Köksal ve Sakin için **438 tekrarsız albüm/single şarkısı** bulunur. Albüm ve single sürümlerinde aynı adla geçen parçalar bir kez saklanır. Parça süreleri artık ortak 3:30 demo değeri değildir: süreler kaynağa giden bağlantılarıyla [`DataAccess/SarkiSureleri.json`](DataAccess/SarkiSureleri.json) içinde saklanır. Uygulama açıldığında yeni şarkılara bu süreleri atar ve mevcut katalog şarkılarını da günceller. Farklı kayıt/versiyonların süreleri birkaç saniye değişebilir.
 
+## Setlist sıralama ve sanatçı seçimi
+
+Canlı setlist, seçili konserin oy sayılarına göre sıralanır ve sanatçının belirlediği şarkı limiti uygulanır. Güncel oylar eşitse, aynı sanatçının önceki konserlerinde alınan oylar sıralama için kullanılır. Sanatçı isterse “Sınırdaki eşit oyları dahil et” seçeneğiyle limitteki eşit oylu şarkıların tümünü ekleyebilir; düşük oy almış sonraki şarkılar eklenmez. Aday listesindeki “Adaylara dahil” işareti kaldırılarak şarkılar indirme öncesinde o konserin setlistinden kalıcı olarak elenebilir. PDF ve Excel dışa aktarımları yalnızca limit ve tercihler uygulandıktan sonraki setlisti içerir.
+
 ## Sanatçı paneli giriş şifreleri
 
 Sanatçı/grup seçip başlangıç şifresini girin. Güvenlik için ilk başarılı girişte yönetim paneli açılmadan önce en az 8 karakterlik kişisel şifre belirlenir; sonrasında panelin üstündeki **Şifremi değiştir** düğmesi kullanılabilir. Şifreler veritabanında PBKDF2 ile tuzlanmış özet olarak tutulur. Art arda beş yanlış giriş hesabı 15 dakika kilitler; kilit sayacı SQLite'ta saklandığından uygulamayı kapatıp açmak kilidi kaldırmaz.
@@ -53,13 +57,15 @@ Uygulama her açılışta tüm bilet seri numaralarını ve mevcut grup şifrele
 
 ## Gerçek etkinlikte bilet aktarımı
 
+Sanatçı yönetim panelindeki **Konser planla** sekmesinden yeni etkinlik adı, mekan, tarih ve setlist limitini kaydedebilirsiniz. Yeni konser etkin ve oturum açmış sanatçıya bağlanır; tarih, zorunlu alanlar ve 1–50 şarkı limiti doğrulanır. Konser oluşturulduktan sonra **Bilet aktarım kapısı** sekmesinden yetkili sağlayıcı CSV'sini yükleyin. Konser kaydı tek başına bilet üretmez.
+
 `GS...` biçimindeki seri numaraları yalnızca demo seed verisidir; gerçek konser bileti değildir. Gerçek etkinlikte uygulama kendi kodunu üretmek yerine bileti yetkili bilet sağlayıcısında doğrulamalıdır.
 
 Önerilen akış:
 
 1. Organizatör, bilet sağlayıcısının etkinlik seri numaralarını yetkili CSV dışa aktarımıyla alır.
-2. Sanatçı panelinde doğru konseri seçip **CSV şablonu kaydet** düğmesiyle `SeriNo` başlıklı tek sütunlu dosya hazırlar. Sağlayıcı dosyasındaki doğrulanmış seri numaralarını bu sütuna ekler.
-3. **Bilet CSV aktar** ile dosyayı seçer. Uygulama en fazla 2 MB ve 10.000 seri numarasına izin verir; aktarılacak toplam sayıyı ve ilk birkaç seri numarasını önizletir, bu aşamada veritabanına yazmaz. Onaydan sonra seri numaraları yeniden doğrulanır. Kısa, tekrarlı, başka konsere kayıtlı, daha önce arşivlenmiş veya dosyada birden çok sütunlu kayıt varsa dosyanın tamamı reddedilir. Başarılı aktarım SQLite transaction içinde yapılır; bilet PDF'si yenileme başarısı ayrıca bildirilir.
+2. Sanatçı panelindeki **Bilet aktarım kapısı** sekmesinde doğru konseri seçip **CSV şablonu indir** ile `SeriNo` başlıklı tek sütunlu dosyayı hazırlar. Sağlayıcı dosyasındaki doğrulanmış seri numaralarını bu sütuna ekler.
+3. **Bilet CSV dosyası yükle** ile dosyayı seçer. Uygulama en fazla 2 MB ve 10.000 seri numarasına izin verir; aktarılacak toplam sayıyı ve ilk birkaç seri numarasını önizletir, bu aşamada veritabanına yazmaz. Onaydan sonra seri numaraları yeniden doğrulanır. Kısa, tekrarlı, başka konsere kayıtlı, daha önce arşivlenmiş veya dosyada birden çok sütunlu kayıt varsa dosyanın tamamı reddedilir. Başarılı aktarım SQLite transaction içinde yapılır; bilet PDF'si yenileme başarısı ayrıca bildirilir.
 4. Bu içe aktarma, seri numarasının sağlayıcıda gerçekten satılmış/aktif olduğunu doğrulamaz; yalnızca organizatörün sağlayıcıdan aldığı yetkili listeyi yerel konsere bağlar. İptal ve iadeler için sağlayıcı API/webhook erişimi olduğunda canlı senkronizasyon eklenmelidir.
 5. Gerçek, çok cihazlı hizmet için yerel SQLite yerine merkezi HTTPS API ve sunucu veritabanı gerekir. Sunucu sağlayıcıyla bileti ve iptal/iade durumunu doğrulamalı; oy kullanımını da atomik biçimde tekilleştirmelidir.
 
@@ -75,7 +81,7 @@ SQLite üzerinde otomatik kontrolleri çalıştırmak için:
 dotnet run --project tests/KonserSetlist.RegressionChecks.csproj
 ```
 
-Kontroller seed'in 10 grup için konser başına 100 bileti ve tam 438 şarkıyı çoğaltmadan oluşturmasını, cover sınıflandırmasını, yetkili CSV seri numaralarının seçili konsere aktarılmasını, tekrarlı/hatalı/geçmiş/başka gruba ait bilet aktarımının reddedilmesini ve geniş listelerin güvenli parçalarla işlenmesini, parola hash'ini ve DPAPI kullanıcı kapsamını, tek seferlik oy kullanımını, geçersiz/geçmiş biletleri, boş veya limit üstü seçimleri, setlist oy sıralamasını ve 1–50 limit sınırlarını, başka sanatçı şarkısını, eşzamanlı oy isteklerini ve SQLite kilidinde yeniden deneme mesajını, yinelenen ve sahipsiz oy kısıtlarını, eski veritabanı yükseltmelerini ve sorunlu eski oy satırlarını silmeden durdurmayı, arşivlemede oy geçmişinin korunmasını, oylanmış şarkıların kilitlenmesini, şarkı süresi düzenlemesini, setlist toplam süresinin biçimlendirilmesini, Gemini anahtarının URL dışında kalmasını ve HTTP hata mesajlarını, tüm 438 süre kaydının kaynak bağlantısını denetler.
+Kontroller seed'in 10 grup için konser başına 100 bileti ve tam 438 şarkıyı çoğaltmadan oluşturmasını, sanatçının yalnızca kendi hesabına gelecek tarihli konser planlamasını ve geçersiz konser bilgilerinin reddedilmesini, cover sınıflandırmasını, yetkili CSV seri numaralarının seçili konsere aktarılmasını, tekrarlı/hatalı/geçmiş/başka gruba ait bilet aktarımının reddedilmesini ve geniş listelerin güvenli parçalarla işlenmesini, parola hash'ini ve DPAPI kullanıcı kapsamını, tek seferlik oy kullanımını, geçersiz/geçmiş biletleri, boş veya limit üstü seçimleri, setlist oy sıralamasını ve 1–50 limit sınırlarını, başka sanatçı şarkısını, eşzamanlı oy isteklerini ve SQLite kilidinde yeniden deneme mesajını, yinelenen ve sahipsiz oy kısıtlarını, eski veritabanı yükseltmelerini ve sorunlu eski oy satırlarını silmeden durdurmayı, arşivlemede oy geçmişinin korunmasını, oylanmış şarkıların kilitlenmesini, şarkı süresi düzenlemesini, setlist toplam süresinin biçimlendirilmesini, Gemini anahtarının URL dışında kalmasını ve HTTP hata mesajlarını, tüm 438 süre kaydının kaynak bağlantısını denetler.
 
 ## Gereksinimler
 

@@ -80,7 +80,7 @@ public partial class FrmGiris : XtraForm
     {
         foreach (Control page in contentHost.Controls)
         {
-            if (page is Form form) form.Hide();
+            if (page is XtraForm form) form.Hide();
             else page.Visible = false;
         }
 

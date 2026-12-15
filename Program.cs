@@ -1,10 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using System.IO;
 using System.Net.Http;
+using DevExpress.LookAndFeel;
 using DevExpress.XtraEditors;
 using KonserSetlist.DataAccess;
 using KonserSetlist.Business;
 using KonserSetlist.UI;
+using XtraMessageBox = KonserSetlist.UI.KonserMesajKutusu;
 
 namespace KonserSetlist;
 internal static class Program
@@ -13,6 +15,8 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        WindowsFormsSettings.ForceDirectXPaint();
+        UserLookAndFeel.Default.SetSkinStyle("WXI");
         ApplicationConfiguration.Initialize();
         // Use one per-user database for every build/output folder. This keeps ticket
         // serials in the PDF and the running application in sync.

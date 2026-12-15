@@ -19,7 +19,10 @@ var checks = new (string Name, Func<Task> Run)[]
     ("eşzamanlı aynı bilet isteklerinden yalnız biri kazanır", ConcurrentRequestsHaveSingleWinner),
     ("SQLite kilit yarışında yeniden denenebilir mesaj döner ve oy yazılmaz", DatabaseLockReturnsRetryMessage),
     ("dinamik setlist oy sırasına dizer ve konser limitini uygular", DynamicSetlistRanksAndLimitsSongs),
+    ("setlist eşit oyları geçmiş oylarla dizer, isteğe bağlı sınırı genişletir ve elenen şarkıyı dışarıda tutar", SetlistTiesAndArtistSongChoicesWork),
     ("konser setlist limiti 1 ile 50 arasında tutulur", ConcertSetlistLimitIsBounded),
+    ("sanatçı kendi hesabına yeni konser planlayabilir", ArtistCanCreateConcert),
+    ("konser planlama geçersiz alanları ve başka sanatçıyı reddeder", ConcertCreationValidatesInputs),
     ("seyirci seçimi yalnızca 1 ile konser limiti arasındaysa gönderilebilir", VotingSelectionIsBounded),
     ("demo seed her gruba 3 konser ve konser başına 100 bilet verir, tekrar çalışınca çoğaltmaz", DemoSeedIsCompleteAndIdempotent),
     ("uygulama açılış yedeği tutarlı SQLite kopyası oluşturur ve saklama sınırını uygular", DatabaseBackupIsConsistentAndRotates),
@@ -42,8 +45,10 @@ var checks = new (string Name, Func<Task> Run)[]
     ("grup parolası özetlenir ve PDF kopyası kullanıcı hesabı kapsamında korunur", ArtistPasswordIsHashedAndUserScoped),
     ("beş yanlış grup şifresi 15 dakikalık kilit oluşturur ve süresi bitince açılır", ArtistLoginLocksAndResets),
     ("ilk başarılı girişte başlangıç şifresi değişmeden sanatçı paneli açılmaz", FirstLoginRequiresPasswordChange),
+    ("yeni oluşturulan grup varsayılan şifresiyle ekstra ilk giriş penceresi olmadan girebilir", NewGroupCanSignInWithDefaultPassword),
     ("eşzamanlı yanlış grup girişleri de kalıcı kilit sınırını aşamaz", ConcurrentArtistLoginFailuresStillLock),
     ("eski veritabanına grup giriş kilidi alanları eklenir", ArtistLoginLockoutSchemaMigrates),
+    ("şema sürüm 1 mevcut konser verilerini koruyarak eşit oy ve eleme tercihlerini ekler", SchemaVersionOneAddsSetlistPreferences),
     ("şema yükseltmesi sürüm numarasını kaydeder ve tekrar çalıştırılabilir", SchemaMigrationVersionIsTrackedAndIdempotent),
     ("bilinmeyen ileri şema sürümü veritabanına dokunmadan reddedilir", FutureSchemaVersionIsRejectedWithoutMutation),
     ("eski makine kapsamlı parola kopyası açılışta kullanıcı kapsamına taşınır", LegacyPasswordCopyMigratesToUserScope),
@@ -194,6 +199,53 @@ static async Task DynamicSetlistRanksAndLimitsSongs()
     Assert(setlist[0].Id == fixture.SongTwoId, "En çok oy alan şarkı ilk sırada olmalıydı.");
 }
 
+static async Task SetlistTiesAndArtistSongChoicesWork()
+{
+    await using var fixture = await Fixture.CreateAsync();
+    await using (var db = fixture.NewContext())
+    {
+        var concert = await db.Konserler.SingleAsync(x => x.Id == fixture.ConcertId);
+        concert.MaxSetlistSarkiSayisi = 1;
+        db.Konserler.Add(new Konser
+        {
+            KonserAdi = "Önceki konser", Mekan = "Test", KonserTarihi = concert.KonserTarihi.AddDays(-30), SanatciId = fixture.ArtistId
+        });
+        await db.SaveChangesAsync();
+        var pastConcert = await db.Konserler.SingleAsync(x => x.KonserAdi == "Önceki konser");
+
+        var tickets = Enumerable.Range(0, 6).Select(i => new Bilet { SeriNo = $"VOTE-{i:00000}", KonserId = fixture.ConcertId }).ToList();
+        var pastTickets = Enumerable.Range(0, 4).Select(i => new Bilet { SeriNo = $"PAST-{i:00000}", KonserId = pastConcert.Id }).ToList();
+        db.Biletler.AddRange(tickets);
+        db.Biletler.AddRange(pastTickets);
+        await db.SaveChangesAsync();
+
+        db.Oylar.AddRange(
+            new Oy { BiletId = tickets[0].Id, KonserId = fixture.ConcertId, SarkiId = fixture.SongOneId },
+            new Oy { BiletId = tickets[1].Id, KonserId = fixture.ConcertId, SarkiId = fixture.SongOneId },
+            new Oy { BiletId = tickets[2].Id, KonserId = fixture.ConcertId, SarkiId = fixture.SongTwoId },
+            new Oy { BiletId = tickets[3].Id, KonserId = fixture.ConcertId, SarkiId = fixture.SongTwoId },
+            new Oy { BiletId = tickets[4].Id, KonserId = fixture.ConcertId, SarkiId = fixture.SongThreeId },
+            new Oy { BiletId = pastTickets[0].Id, KonserId = pastConcert.Id, SarkiId = fixture.SongOneId },
+            new Oy { BiletId = pastTickets[1].Id, KonserId = pastConcert.Id, SarkiId = fixture.SongTwoId },
+            new Oy { BiletId = pastTickets[2].Id, KonserId = pastConcert.Id, SarkiId = fixture.SongTwoId },
+            new Oy { BiletId = pastTickets[3].Id, KonserId = pastConcert.Id, SarkiId = fixture.SongTwoId });
+        await db.SaveChangesAsync();
+
+        var manager = new SetlistYoneticisi(db);
+        var exactLimit = manager.DinamikSetlistGetir(concert);
+        Assert(exactLimit.Count == 1 && exactLimit[0].Id == fixture.SongTwoId, "Eşit güncel oyda geçmişte daha çok oy alan şarkı limit içinde seçilmeliydi.");
+        concert.EsitOylarinTamaminiDahilEt = true;
+        var expanded = manager.DinamikSetlistGetir(concert);
+        Assert(expanded.Select(x => x.Id).SequenceEqual([fixture.SongTwoId, fixture.SongOneId]), "Açık seçenekte cutoff değerindeki tüm 2 oylu şarkılar geçmiş oy sırasıyla eklenmeliydi; 1 oylu şarkı dışarıda kalmalıydı.");
+
+        manager.SarkiTercihiniKaydet(fixture.ConcertId, fixture.SongTwoId, dahil: false);
+        var afterExclusion = manager.DinamikSetlistGetir(concert);
+        Assert(afterExclusion.Count == 1 && afterExclusion[0].Id == fixture.SongOneId, "Sanatçının elediği şarkı setlistten çıkarılmalı ve sonraki uygun şarkı yerini almalıydı.");
+        var candidates = manager.SetlistAdaylariniGetir(concert);
+        Assert(candidates.Single(x => x.Sarki.Id == fixture.SongTwoId).Dahil == false, "Sanatçının eleme tercihi tekrar yüklenince de korunmalıydı.");
+    }
+}
+
 static Task ConcertSetlistLimitIsBounded()
 {
     var concert = new Konser { KonserAdi = "Sınır testi", Mekan = "Test", KonserTarihi = DateTime.Today };
@@ -204,6 +256,39 @@ static Task ConcertSetlistLimitIsBounded()
     AssertThrows<ArgumentOutOfRangeException>(() => concert.MaxSetlistSarkiSayisi = 0);
     AssertThrows<ArgumentOutOfRangeException>(() => concert.MaxSetlistSarkiSayisi = 51);
     return Task.CompletedTask;
+}
+
+static async Task ArtistCanCreateConcert()
+{
+    await using var fixture = await Fixture.CreateAsync();
+    await using (var db = fixture.NewContext())
+    {
+        var concert = await new KonserYonetimServisi(db).KonserOlusturAsync(
+            fixture.ArtistId, "  Yaz konseri  ", "  İstanbul Park  ", DateTime.Today.AddDays(90));
+        Assert(concert.Id > 0, "Yeni konser veritabanında kimlik almalıydı.");
+        Assert(concert.KonserAdi == "Yaz konseri" && concert.Mekan == "İstanbul Park", "Ad ve mekan boşluklardan arındırılmalıydı.");
+        Assert(concert.MaxSetlistSarkiSayisi == 15, "Yeni konser varsayılan 15 şarkı limitiyle başlamalıydı.");
+    }
+
+    await using var verify = fixture.NewContext();
+    var saved = await verify.Konserler.SingleAsync(x => x.KonserAdi == "Yaz konseri");
+    Assert(saved.SanatciId == fixture.ArtistId && saved.KonserTarihi.Date == DateTime.Today.AddDays(90),
+        "Konser doğru sanatçıya ve seçilen tarihe kaydedilmeliydi.");
+}
+
+static async Task ConcertCreationValidatesInputs()
+{
+    await using var fixture = await Fixture.CreateAsync();
+    await using var db = fixture.NewContext();
+    var service = new KonserYonetimServisi(db);
+    var future = DateTime.Today.AddDays(10);
+    await AssertThrowsAsync<InvalidOperationException>(() => service.KonserOlusturAsync(fixture.ArtistId, " ", "Salon", future));
+    await AssertThrowsAsync<InvalidOperationException>(() => service.KonserOlusturAsync(fixture.ArtistId, "Konser", " ", future));
+    await AssertThrowsAsync<InvalidOperationException>(() => service.KonserOlusturAsync(fixture.ArtistId, "Konser", "Salon", DateTime.Today.AddDays(-1)));
+    await AssertThrowsAsync<InvalidOperationException>(() => service.KonserOlusturAsync(fixture.ArtistId, "Konser", "Salon", future, 0));
+    await AssertThrowsAsync<InvalidOperationException>(() => service.KonserOlusturAsync(fixture.ArtistId, "Konser", "Salon", future, 51));
+    await AssertThrowsAsync<InvalidOperationException>(() => service.KonserOlusturAsync(0, "Konser", "Salon", future));
+    Assert(await db.Konserler.CountAsync() == 1, "Geçersiz konser girişleri hiçbir kayıt oluşturmamalıydı.");
 }
 
 static Task VotingSelectionIsBounded()
@@ -356,7 +441,7 @@ static async Task ApplicationStartupBacksUpBeforeReopen()
         var options = new DbContextOptionsBuilder<KonserDbContext>().UseSqlite($"Data Source={databasePath}").Options;
         await using var db = new KonserDbContext(options);
         Assert(await db.Sanatcilar.CountAsync() == 10, "Gerçek açılış akışı seed sanatçılarını oluşturmalıydı.");
-        Assert(await GetDatabaseSchemaVersionAsync(db) == 1, "Gerçek açılış şema sürümünü yazmalıydı.");
+        Assert(await GetDatabaseSchemaVersionAsync(db) == 2, "Gerçek açılış şema sürümünü yazmalıydı.");
 
         await using var backup = new SqliteConnection(new SqliteConnectionStringBuilder
         {
@@ -743,6 +828,29 @@ static async Task FirstLoginRequiresPasswordChange()
     Assert(updated.SifreDogrula(newPassword) && !updated.IlkGirisSifreDegisimiZorunlu, "Yeni şifre kullanılmalı ve ilk giriş zorunluluğu kalkmalıydı.");
 }
 
+static async Task NewGroupCanSignInWithDefaultPassword()
+{
+    await using var fixture = await Fixture.CreateAsync();
+    int newGroupId;
+    await using (var setup = fixture.NewContext())
+    {
+        var group = new Sanatci { Ad = "Yeni test grubu", Tur = "Alternatif Rock", YeniGrupMu = true };
+        group.SifreBelirle("Grup123");
+        setup.Sanatcilar.Add(group);
+        await setup.SaveChangesAsync();
+        newGroupId = group.Id;
+
+        // Startup seeding must not mistake the generic password of a user-created
+        // group for one of the published demo-account credentials.
+        KonserDbContext.Seed(setup);
+        Assert(!group.IlkGirisSifreDegisimiZorunlu, "Yeni grup açılış seed'i tarafından şifre değiştirmeye zorlanmamalıydı.");
+    }
+
+    await using var loginDb = fixture.NewContext();
+    var login = await new SanatciGirisServisi(loginDb).GirisDogrulaAsync(newGroupId, "Grup123");
+    Assert(login.Basarili && !login.IlkGirisSifreDegisimiZorunlu, "Yeni grup varsayılan şifresiyle doğrudan yönetim paneline girebilmeliydi.");
+}
+
 static async Task ArtistLoginLockoutSchemaMigrates()
 {
     await using var fixture = await Fixture.CreateAsync();
@@ -754,21 +862,38 @@ static async Task ArtistLoginLockoutSchemaMigrates()
     db.EnsureSchemaUpdates();
     var columns = await GetTableColumnsAsync(db, "Sanatcilar");
     Assert(columns.Contains("BasarisizGirisSayisi") && columns.Contains("GirisKilidiBitisUtc") && columns.Contains("IlkGirisSifreDegisimiZorunlu"), "Açılış yükseltmesi giriş kilidi ve ilk şifre değişimi alanlarını geri eklemeliydi.");
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 1, "Yükseltme tamamlanınca şema sürümü kaydedilmeliydi.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 2, "Yükseltme tamamlanınca şema sürümü kaydedilmeliydi.");
+}
+
+static async Task SchemaVersionOneAddsSetlistPreferences()
+{
+    await using var fixture = await Fixture.CreateAsync();
+    await using var db = fixture.NewContext();
+    await db.Database.ExecuteSqlRawAsync("DROP TABLE KonserSarkiTercihleri");
+    await db.Database.ExecuteSqlRawAsync("ALTER TABLE Konserler DROP COLUMN EsitOylarinTamaminiDahilEt");
+    await db.Database.ExecuteSqlRawAsync("PRAGMA user_version = 1");
+    db.EnsureSchemaUpdates();
+
+    var concert = await db.Konserler.SingleAsync(x => x.Id == fixture.ConcertId);
+    Assert(!concert.EsitOylarinTamaminiDahilEt && concert.MaxSetlistSarkiSayisi == 2,
+        "Var olan konser ayarları korunmalı, yeni eşit oy tercihi kapalı başlamalıydı.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 2, "Eski sürüm 1 veritabanı sürüm 2'ye çıkarılmalıydı.");
+    Assert((await GetTableColumnsAsync(db, "KonserSarkiTercihleri")).Contains("SetlisttenCikar"),
+        "Şarkı eleme tercih tablosu açılışta eklenmeliydi.");
 }
 
 static async Task SchemaMigrationVersionIsTrackedAndIdempotent()
 {
     await using var fixture = await Fixture.CreateAsync();
     await using var db = fixture.NewContext();
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 1, "İlk şema yükseltmesi sürüm 1 olarak kaydedilmeliydi.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 2, "İlk şema yükseltmesi sürüm 2 olarak kaydedilmeliydi.");
     var columnsBefore = await GetTableColumnsAsync(db, "Sanatcilar");
     await db.Database.ExecuteSqlRawAsync("PRAGMA user_version = 0");
     db.EnsureSchemaUpdates();
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 1, "Eski sürüm tekrar yükseltilince sürüm 1 olarak işaretlenmeliydi.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 2, "Eski sürüm tekrar yükseltilince sürüm 2 olarak işaretlenmeliydi.");
     Assert((await GetTableColumnsAsync(db, "Sanatcilar")).SetEquals(columnsBefore), "Tekrarlanan yükseltme şema alanlarını değiştirmemeliydi.");
     db.EnsureSchemaUpdates();
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 1, "Güncel şema sürümünde yeniden çağrı idempotent kalmalıydı.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 2, "Güncel şema sürümünde yeniden çağrı idempotent kalmalıydı.");
 }
 
 static async Task FutureSchemaVersionIsRejectedWithoutMutation()
