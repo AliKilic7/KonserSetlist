@@ -266,15 +266,21 @@ internal static class UiTheme
         tabs.AppearancePage.Header.Options.UseBackColor = true;
         tabs.AppearancePage.Header.Options.UseForeColor = true;
         tabs.AppearancePage.Header.Options.UseFont = true;
+        tabs.AppearancePage.Header.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Center;
+        tabs.AppearancePage.Header.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Center;
+        tabs.AppearancePage.Header.Options.UseTextOptions = true;
         tabs.AppearancePage.HeaderActive.BackColor = Color.FromArgb(83, 57, 130);
         tabs.AppearancePage.HeaderActive.ForeColor = Color.White;
         tabs.AppearancePage.HeaderActive.Font = new Font("Segoe UI", 10F, FontStyle.Bold, GraphicsUnit.Point);
         tabs.AppearancePage.HeaderActive.Options.UseBackColor = true;
         tabs.AppearancePage.HeaderActive.Options.UseForeColor = true;
         tabs.AppearancePage.HeaderActive.Options.UseFont = true;
-        // Fixed header widths create comfortable horizontal breathing room around each caption.
+        tabs.AppearancePage.HeaderActive.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Center;
+        tabs.AppearancePage.HeaderActive.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Center;
+        tabs.AppearancePage.HeaderActive.Options.UseTextOptions = true;
+        // Fixed, 8pt-grid widths leave consistent space around each centered caption.
         tabs.HeaderAutoFill = DevExpress.Utils.DefaultBoolean.False;
-        tabs.TabPageWidth = 192;
+        tabs.TabPageWidth = 208;
         tabs.AppearancePage.PageClient.BackColor = Background;
         tabs.AppearancePage.PageClient.Options.UseBackColor = true;
 
