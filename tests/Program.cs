@@ -168,8 +168,11 @@ static Task VotingWindowUsesInclusiveStartAndExclusiveEnd()
         OylamaBaslangicUtc = now, OylamaBitisUtc = now.AddHours(1)
     };
     Assert(OylamaZamanPenceresi.MesajGetir(concert, now) is null, "Başlangıç anında oy kabul edilmeliydi.");
+    Assert(OylamaZamanPenceresi.DurumOzetGetir(concert, now).Contains("Oylama açık"), "Sanatçı paneli açık oylama durumunu göstermeliydi.");
+    Assert(OylamaZamanPenceresi.DurumOzetGetir(concert, now.AddMinutes(-1)).Contains("açılacak"), "Başlangıçtan önce panel açılış zamanını göstermeliydi.");
     Assert(OylamaZamanPenceresi.MesajGetir(concert, now.AddHours(1))?.Contains("sona erdi") == true,
         "Bitiş anında oy reddedilmeliydi.");
+    Assert(OylamaZamanPenceresi.DurumOzetGetir(concert, now.AddHours(1)).Contains("sona erdi"), "Bitiş sonrasında panel oylamanın kapandığını göstermeliydi.");
     concert.OylamaBaslangicUtc = null;
     concert.OylamaBitisUtc = null;
     Assert(OylamaZamanPenceresi.MesajGetir(concert, now) is null, "Plan tanımlanmamış eski konserler açık kalmalıydı.");

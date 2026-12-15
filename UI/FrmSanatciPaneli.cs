@@ -407,9 +407,10 @@ public partial class FrmSanatciPaneli : XtraForm
             toplamOyDegeri.Text = $"{candidates.Sum(x => x.Oy):N0}";
             setlistSayisiDegeri.Text = $"{setlist.Count} / {concert.MaxSetlistSarkiSayisi}";
             var setlistRanks = setlist.Select((song, index) => (song.Id, Rank: index + 1)).ToDictionary(x => x.Id, x => x.Rank);
+            var votingStatus = OylamaZamanPenceresi.DurumOzetGetir(concert, DateTime.UtcNow);
             setlistSure.Text = _setlistFinalized
-                ? $"KESİNLEŞMİŞ SETLİST · {setlist.Count} şarkı · Toplam süre: {SetlistSureHesaplayici.Formatla(SetlistSureHesaplayici.ToplamSaniye(setlist))} · Oylama ve sıra kilitlendi."
-                : $"Setlist {setlist.Count}/{concert.MaxSetlistSarkiSayisi} şarkı · Toplam süre: {SetlistSureHesaplayici.Formatla(SetlistSureHesaplayici.ToplamSaniye(setlist))} · İndirmeden önce aday listesindeki işaretleri kaldırarak şarkı eleyebilirsiniz.";
+                ? $"KESİNLEŞMİŞ SETLİST · {setlist.Count} şarkı · Toplam süre: {SetlistSureHesaplayici.Formatla(SetlistSureHesaplayici.ToplamSaniye(setlist))} · {votingStatus} Setlist sırası kilitlendi."
+                : $"Setlist {setlist.Count}/{concert.MaxSetlistSarkiSayisi} şarkı · Toplam süre: {SetlistSureHesaplayici.Formatla(SetlistSureHesaplayici.ToplamSaniye(setlist))} · {votingStatus} · İndirmeden önce aday listesindeki işaretleri kaldırarak şarkı eleyebilirsiniz.";
             var rows = candidates.Select(x => new SetlistGridRow(
                 x.Sarki.Id, x.Sarki.Ad, x.Sarki.Tur, x.Sarki is CoverSarki ? "Cover" : "Orijinal",
                 x.Sarki.SureFormatliGetir(), x.Oy, x.GecmisOy,
