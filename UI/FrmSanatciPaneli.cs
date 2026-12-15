@@ -420,6 +420,7 @@ public partial class FrmSanatciPaneli : XtraForm
                 _latestSetlistRows = [];
                 setlistKesinlestir.Enabled = false;
                 biletDurumu.Text = "";
+                oylamaDurumLabel.Text = "Konser seçilmedi.";
                 oyKullanimDegeri.Text = toplamOyDegeri.Text = setlistSayisiDegeri.Text = "—";
                 return;
             }
@@ -435,9 +436,10 @@ public partial class FrmSanatciPaneli : XtraForm
             setlistSayisiDegeri.Text = $"{setlist.Count} / {concert.MaxSetlistSarkiSayisi}";
             var setlistRanks = setlist.Select((song, index) => (song.Id, Rank: index + 1)).ToDictionary(x => x.Id, x => x.Rank);
             var votingStatus = OylamaZamanPenceresi.DurumOzetGetir(concert, DateTime.UtcNow);
+            oylamaDurumLabel.Text = votingStatus;
             setlistSure.Text = _setlistFinalized
-                ? $"KESİNLEŞMİŞ SETLİST · {setlist.Count} şarkı · Toplam süre: {SetlistSureHesaplayici.Formatla(SetlistSureHesaplayici.ToplamSaniye(setlist))} · {votingStatus} Setlist sırası kilitlendi."
-                : $"Setlist {setlist.Count}/{concert.MaxSetlistSarkiSayisi} şarkı · Toplam süre: {SetlistSureHesaplayici.Formatla(SetlistSureHesaplayici.ToplamSaniye(setlist))} · {votingStatus} · İndirmeden önce aday listesindeki işaretleri kaldırarak şarkı eleyebilirsiniz.";
+                ? $"KESİNLEŞMİŞ SETLİST · {setlist.Count} şarkı · Toplam süre: {SetlistSureHesaplayici.Formatla(SetlistSureHesaplayici.ToplamSaniye(setlist))} · Setlist sırası kilitlendi."
+                : $"Setlist {setlist.Count}/{concert.MaxSetlistSarkiSayisi} şarkı · Toplam süre: {SetlistSureHesaplayici.Formatla(SetlistSureHesaplayici.ToplamSaniye(setlist))} · İndirmeden önce aday listesindeki işaretleri kaldırarak şarkı eleyebilirsiniz.";
             var rows = candidates.Select(x => new SetlistGridRow(
                 x.Sarki.Id, x.Sarki.Ad, x.Sarki.Tur, x.Sarki is CoverSarki ? "Cover" : "Orijinal",
                 x.Sarki.SureFormatliGetir(), x.Oy, x.GecmisOy,

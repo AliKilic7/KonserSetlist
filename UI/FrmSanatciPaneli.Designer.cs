@@ -17,6 +17,7 @@ partial class FrmSanatciPaneli
     private XtraTabControl tabs = null!;
     private MemoEdit output = null!;
     private LabelControl setlistSure = null!;
+    private LabelControl oylamaDurumLabel = null!;
     private LabelControl biletDurumu = null!;
     private CheckEdit esitOylarinTamaminiDahilEt = null!;
     private CheckEdit oylamaAcik = null!;
@@ -149,6 +150,18 @@ partial class FrmSanatciPaneli
         oylamaSaatleriKaydet.Enabled = false;
         oylamaSaatleriVazgec = MakeButton("Vazgeç", new Point(688, 96), 96);
         oylamaSaatleriVazgec.Enabled = false;
+        oylamaDurumLabel = new LabelControl
+        {
+            Text = "Oylama durumu",
+            Location = new Point(792, 96),
+            Size = new Size(280, 40),
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Appearance = { Font = new Font("Segoe UI", 9F), ForeColor = Color.FromArgb(210, 213, 230) }
+        };
+        oylamaDurumLabel.Appearance.Options.UseFont = true;
+        oylamaDurumLabel.Appearance.Options.UseForeColor = true;
+        oylamaDurumLabel.Appearance.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Center;
+        oylamaDurumLabel.Appearance.Options.UseTextOptions = true;
         var oyKullanimKarti = CreateMetricCard("OY KULLANAN BİLET", out oyKullanimDegeri, new Point(20, 61), 145);
         var toplamOyKarti = CreateMetricCard("TOPLAM OY", out toplamOyDegeri, new Point(175, 61), 145);
         var setlistKarti = CreateMetricCard("SETLİST", out setlistSayisiDegeri, new Point(330, 61), 170);
@@ -215,7 +228,7 @@ partial class FrmSanatciPaneli
         oylamaAcik.Location = new Point(520, 48);
         setlistKesinlestir.Location = new Point(840, 48);
         setlistMetrics.Controls.AddRange([oyKullanimKarti, toplamOyKarti, setlistKarti, esitOylarinTamaminiDahilEt, oylamaAcik,
-            setlistKesinlestir, oylamaBaslangicDuzenle, oylamaBitisDuzenle, oylamaSaatleriKaydet, oylamaSaatleriVazgec]);
+            setlistKesinlestir, oylamaBaslangicDuzenle, oylamaBitisDuzenle, oylamaSaatleriKaydet, oylamaSaatleriVazgec, oylamaDurumLabel]);
 
         var setlistLayout = new PanelControl
         {

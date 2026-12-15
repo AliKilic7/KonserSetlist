@@ -583,11 +583,13 @@ static Task ArtistPanelSupportsVotingWindowEdits()
     Assert(designer.Contains("oylamaSaatleriKaydet = MakeButton(\"Saatleri kaydet\"", StringComparison.Ordinal) &&
            designer.Contains("oylamaSaatleriVazgec = MakeButton(\"Vazgeç\"", StringComparison.Ordinal) &&
            designer.Contains("oylamaBaslangicDuzenle", StringComparison.Ordinal) &&
-           designer.Contains("oylamaBitisDuzenle", StringComparison.Ordinal),
+           designer.Contains("oylamaBitisDuzenle", StringComparison.Ordinal) &&
+           designer.Contains("oylamaDurumLabel", StringComparison.Ordinal),
         "Seçili konser başlangıç ve bitiş saatlerini düzenleme, kaydetme ve geri alma alanlarını göstermeliydi.");
     Assert(form.Contains("OylamaZamanlariniGuncelleAsync", StringComparison.Ordinal) &&
            form.Contains("private void OylamaSaatleriVazgec()", StringComparison.Ordinal) &&
-           form.Contains("!_scheduleDirty", StringComparison.Ordinal),
+           form.Contains("!_scheduleDirty", StringComparison.Ordinal) &&
+           form.Contains("oylamaDurumLabel.Text = votingStatus", StringComparison.Ordinal),
         "Saat kaydetme/geri alma eylemleri bağlı olmalı ve bekleyen değişiklik yenilemede kaybolmamalıydı.");
     return Task.CompletedTask;
 }
