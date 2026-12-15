@@ -316,11 +316,18 @@ public class KonserDbContext(DbContextOptions<KonserDbContext> options) : DbCont
     }
 
     public static int GecmisKonserBiletleriniSifirla(KonserDbContext db)
+        => GecmisKonserBiletleriniSifirla(db, konserId: null);
+
+    internal static int GecmisKonserBiletleriniSifirla(KonserDbContext db, int konserId)
+        => GecmisKonserBiletleriniSifirla(db, (int?)konserId);
+
+    private static int GecmisKonserBiletleriniSifirla(KonserDbContext db, int? konserId)
     {
-        var expired = db.Biletler
+        var query = db.Biletler
             .Include(x => x.Konser)
-            .Where(x => !x.GecersizMi && x.Konser != null && x.Konser.KonserTarihi.Date < DateTime.Today)
-            .ToList();
+            .Where(x => !x.GecersizMi && x.Konser != null && x.Konser.KonserTarihi.Date < DateTime.Today);
+        if (konserId is int id) query = query.Where(ticket => ticket.KonserId == id);
+        var expired = query.ToList();
         if (expired.Count == 0) return 0;
 
         var used = db.Biletler.AsNoTracking().Select(x => x.SeriNo).ToHashSet(StringComparer.OrdinalIgnoreCase);

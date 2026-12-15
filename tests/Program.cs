@@ -44,6 +44,7 @@ var checks = new (string Name, Func<Task> Run)[]
     ("seyirci oylama ekranında konser adı ve detayları ayrı okunaklı hiyerarşide gösterilir", AudienceVoteScreenHasClearHierarchy),
     ("demo seed her gruba 3 konser ve konser başına 100 bilet verir, tekrar çalışınca çoğaltmaz", DemoSeedIsCompleteAndIdempotent),
     ("demo bilet seed'i gerçek konserlere sahte bilet eklemez", DemoSeedLeavesRealConcertsWithoutTickets),
+    ("süresi geçen oylanmamış demo konser yeni seri numaralarıyla yenilenir", ExpiredDemoConcertRenewsWithoutVoteHistory),
     ("uygulama açılış yedeği tutarlı SQLite kopyası oluşturur ve saklama sınırını uygular", DatabaseBackupIsConsistentAndRotates),
     ("veritabanı yedeği dışa aktarılır, doğrulanır ve var olan yedek güvenli biçimde yenilenir", DatabaseBackupCanBeExportedSafely),
     ("giriş ekranındaki yedek düğmesi doğrulanmış dışa aktarma akışına bağlıdır", BackupExportIsAvailableFromHome),
@@ -731,6 +732,10 @@ static Task DemoSeedIsCompleteAndIdempotent()
             var concertIds = db.Konserler.Select(x => x.Id).ToArray();
             Assert(concertIds.Length == 31, $"31 konser bekleniyordu, {concertIds.Length} bulundu.");
             Assert(concertIds.All(id => db.Biletler.Count(x => x.KonserId == id) == 100), "Her demo konserde tam 100 bilet bulunmalıydı.");
+            var rollingDemoDates = db.Konserler.Where(concert => concert.KonserAdi.Contains(" Demo Konseri "))
+                .Select(concert => concert.KonserTarihi).ToArray();
+            Assert(rollingDemoDates.Length == 30 && rollingDemoDates.All(date => date.Date > DateTime.Today && date.DayOfWeek == DayOfWeek.Saturday),
+                "Her sanatçının üç zaman aşımına uğramayan demo konseri gelecekteki Cumartesiye planlanmalıydı.");
             Assert(db.Sarkilar.Count() == 438, $"Seed katalogunda 438 tekrarsız şarkı bekleniyordu, {db.Sarkilar.Count()} bulundu.");
             using var durationStream = typeof(OyKullanmaServisi).Assembly
                 .GetManifestResourceStream("KonserSetlist.DataAccess.SarkiSureleri.json");
@@ -796,6 +801,57 @@ static Task DemoSeedLeavesRealConcertsWithoutTickets()
         catch (IOException) { }
     }
     return Task.CompletedTask;
+}
+
+static async Task ExpiredDemoConcertRenewsWithoutVoteHistory()
+{
+    var directory = Path.Combine(Path.GetTempPath(), "KonserSetlist-Checks", Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(directory);
+    try
+    {
+        var options = new DbContextOptionsBuilder<KonserDbContext>()
+            .UseSqlite($"Data Source={Path.Combine(directory, "demo-renewal.db")}")
+            .Options;
+        using var db = new KonserDbContext(options);
+        db.Database.EnsureCreated();
+        db.EnsureSchemaUpdates();
+        KonserDbContext.Seed(db);
+
+        var renewableConcert = db.Konserler.Single(concert => concert.KonserAdi == "Çilekeş Demo Konseri 1");
+        renewableConcert.KonserTarihi = DateTime.Today.AddDays(-1);
+        db.SaveChanges();
+        var oldSerials = db.Biletler.Where(ticket => ticket.KonserId == renewableConcert.Id)
+            .Select(ticket => ticket.SeriNo).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Assert(oldSerials.Count == 100, "Süre sonunda yenilenecek demo biletleri mevcut olmalıydı.");
+
+        var protectedConcert = db.Konserler.Single(concert => concert.KonserAdi == "Çilekeş Demo Konseri 2");
+        protectedConcert.KonserTarihi = DateTime.Today.AddDays(-1);
+        var protectedTicket = db.Biletler.First(ticket => ticket.KonserId == protectedConcert.Id);
+        protectedTicket.OyKullanildiMi = true;
+        db.Oylar.Add(new Oy { BiletId = protectedTicket.Id, KonserId = protectedConcert.Id, SarkiId = db.Sarkilar.First(song => song.SanatciId == protectedConcert.SanatciId).Id });
+        db.SaveChanges();
+
+        KonserDbContext.Seed(db);
+
+        var renewedConcert = db.Konserler.Single(concert => concert.Id == renewableConcert.Id);
+        Assert(renewedConcert.KonserTarihi.Date > DateTime.Today && renewedConcert.KonserTarihi.DayOfWeek == DayOfWeek.Saturday,
+            "Oy geçmişi olmayan demo konser ileri tarihli Cumartesiye taşınmalıydı.");
+        var renewedTickets = db.Biletler.Where(ticket => ticket.KonserId == renewableConcert.Id).ToList();
+        var activeTickets = renewedTickets.Where(ticket => !ticket.GecersizMi).ToList();
+        Assert(renewedTickets.Count == 200 && activeTickets.Count == 100,
+            "Eski biletler arşivlenmeli ve 100 yeni aktif demo bileti eklenmeliydi.");
+        Assert(activeTickets.All(ticket => !oldSerials.Contains(ticket.SeriNo)) &&
+               renewedTickets.Count(ticket => ticket.GecersizMi && oldSerials.Contains(ticket.OncekiSeriNo)) == 100,
+            "Yenilenen demo seri numaraları eski numaralardan farklı olmalı ve eski numaralar arşivde kalmalıydı.");
+        Assert(db.Konserler.Single(concert => concert.Id == protectedConcert.Id).KonserTarihi.Date < DateTime.Today &&
+               db.Biletler.Count(ticket => ticket.KonserId == protectedConcert.Id && !ticket.GecersizMi) == 100,
+            "Oy geçmişi bulunan demo konser tarih/oy ilişkisi korunmalı, otomatik yenilenmemeliydi.");
+    }
+    finally
+    {
+        try { Directory.Delete(directory, recursive: true); }
+        catch (IOException) { }
+    }
 }
 
 static Task DatabaseBackupIsConsistentAndRotates()
