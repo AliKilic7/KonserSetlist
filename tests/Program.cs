@@ -29,6 +29,8 @@ var checks = new (string Name, Func<Task> Run)[]
     ("uygulama başlangıcı DirectX çizimini ve WXI vektör temasını etkinleştirir", UiStartupUsesModernRendering),
     ("yarı saydam kartlar yüksek DPI ekranlarda köşe ölçüsünü ve çizgi kalınlığını ölçekler", GlassCardsScaleWithDpi),
     ("setlist AI açıklama alanı kullanılmadığında grid için yer bırakır", AiSetlistOutputStartsCollapsed),
+    ("sanatçı paneli ana pencerenin içerik alanına sığacak minimum ölçü kullanır", ArtistPanelFitsMainWindow),
+    ("seyirci oylama ekranında konser adı ve detayları ayrı okunaklı hiyerarşide gösterilir", AudienceVoteScreenHasClearHierarchy),
     ("demo seed her gruba 3 konser ve konser başına 100 bilet verir, tekrar çalışınca çoğaltmaz", DemoSeedIsCompleteAndIdempotent),
     ("uygulama açılış yedeği tutarlı SQLite kopyası oluşturur ve saklama sınırını uygular", DatabaseBackupIsConsistentAndRotates),
     ("veritabanı dizini ortam değişkeniyle yalıtılmış test ve taşınabilir kurulum destekler", DatabaseDirectoryCanBeConfigured),
@@ -364,6 +366,30 @@ static Task AiSetlistOutputStartsCollapsed()
     Assert(Regex.IsMatch(designer, @"output\s*=\s*new MemoEdit[^;]*;\s*output\.Properties\.ReadOnly\s*=\s*true;\s*output\.Properties\.ScrollBars\s*=\s*ScrollBars\.Vertical;\s*output\.Visible\s*=\s*false;", RegexOptions.CultureInvariant) &&
            form.Contains("output.Visible = true", StringComparison.Ordinal),
         "AI açıklaması yalnızca hazır olduğunda görünmeli; ilk açılışta setlist gridini sıkıştırmamalıydı.");
+    return Task.CompletedTask;
+}
+
+static Task ArtistPanelFitsMainWindow()
+{
+    var designer = File.ReadAllText(Path.Combine(FindProjectRoot(), "UI", "FrmSanatciPaneli.Designer.cs"));
+    var mainDesigner = File.ReadAllText(Path.Combine(FindProjectRoot(), "UI", "FrmGiris.Designer.cs"));
+    Assert(designer.Contains("MinimumSize = new Size(1100, 600)", StringComparison.Ordinal) &&
+           mainDesigner.Contains("MinimumSize = new Size(1140, 700)", StringComparison.Ordinal) &&
+           mainDesigner.Contains("Height = 54", StringComparison.Ordinal),
+        "Dock edilen sanatçı ekranının minimum yüksekliği ana pencere ve navigasyon alanından küçük olmalıydı.");
+    return Task.CompletedTask;
+}
+
+static Task AudienceVoteScreenHasClearHierarchy()
+{
+    var designer = File.ReadAllText(Path.Combine(FindProjectRoot(), "UI", "FrmSeyirciOylama.Designer.cs"));
+    var form = File.ReadAllText(Path.Combine(FindProjectRoot(), "UI", "FrmSeyirciOylama.cs"));
+    Assert(designer.Contains("konserBaslik = new LabelControl", StringComparison.Ordinal) &&
+           designer.Contains("Font = new Font(\"Segoe UI\", 18F, FontStyle.Bold)", StringComparison.Ordinal) &&
+           designer.Contains("konserDetay = new LabelControl", StringComparison.Ordinal) &&
+           form.Contains("konserBaslik.Text = _konser.KonserAdi", StringComparison.Ordinal) &&
+           form.Contains("konserDetay.Text =", StringComparison.Ordinal),
+        "Konser adı, sanatçı/mekan ve seçim limiti ayrı başlık katmanlarında görünmeliydi.");
     return Task.CompletedTask;
 }
 

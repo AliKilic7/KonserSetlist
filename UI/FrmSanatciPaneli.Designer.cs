@@ -32,7 +32,9 @@ partial class FrmSanatciPaneli
         Text = "Sanatçı Yönetim Paneli";
         Width = 1240;
         Height = 900;
-        MinimumSize = new Size(1160, 820);
+        // This XtraForm is embedded in FrmGiris beneath its 54px navigation bar.
+        // Keep its minimum within the parent viewport at the app's minimum size.
+        MinimumSize = new Size(1100, 600);
         AutoScaleMode = AutoScaleMode.Font;
         Padding = new Padding(0, 48, 0, 0);
         StartPosition = FormStartPosition.CenterParent;
