@@ -25,8 +25,9 @@ partial class FrmSanatciPaneli
     private TextEdit yeniKonserAdi = null!, yeniKonserMekani = null!;
     private DateEdit yeniKonserTarihi = null!;
     private DateEdit yeniOylamaBaslangic = null!, yeniOylamaBitis = null!;
+    private DateEdit oylamaBaslangicDuzenle = null!, oylamaBitisDuzenle = null!;
     private SpinEdit yeniKonserLimiti = null!;
-    private SimpleButton konserOlustur = null!;
+    private SimpleButton konserOlustur = null!, oylamaSaatleriKaydet = null!;
     private SimpleButton setlistKesinlestir = null!;
     private SimpleButton yenile = null!, limitKaydet = null!, limitVazgec = null!, ekle = null!, duzenle = null!, sil = null!, optimize = null!, cover = null!, pdf = null!, excel = null!, sifreDegistir = null!, biletCsvAktar = null!, biletCsvSablon = null!, biletIptalCsv = null!;
 
@@ -136,6 +137,16 @@ partial class FrmSanatciPaneli
         setlistKesinlestir = MakeButton("Setlisti kesinleştir", new Point(840, 48), 188, Color.FromArgb(191, 48, 111));
         setlistKesinlestir.Enabled = false;
         setlistKesinlestir.ToolTip = "Oylamayı kapatır ve sıralamayı bu konser için kalıcı olarak sabitler.";
+        oylamaBaslangicDuzenle = CreateVotingDateEdit("Başlangıç (yerel saat)");
+        oylamaBaslangicDuzenle.Location = new Point(16, 96);
+        oylamaBaslangicDuzenle.Size = new Size(240, 32);
+        oylamaBaslangicDuzenle.Enabled = false;
+        oylamaBitisDuzenle = CreateVotingDateEdit("Bitiş (yerel saat)");
+        oylamaBitisDuzenle.Location = new Point(272, 96);
+        oylamaBitisDuzenle.Size = new Size(240, 32);
+        oylamaBitisDuzenle.Enabled = false;
+        oylamaSaatleriKaydet = MakeButton("Saatleri kaydet", new Point(528, 96), 150, Color.FromArgb(73, 59, 128));
+        oylamaSaatleriKaydet.Enabled = false;
         var oyKullanimKarti = CreateMetricCard("OY KULLANAN BİLET", out oyKullanimDegeri, new Point(20, 61), 145);
         var toplamOyKarti = CreateMetricCard("TOPLAM OY", out toplamOyDegeri, new Point(175, 61), 145);
         var setlistKarti = CreateMetricCard("SETLİST", out setlistSayisiDegeri, new Point(330, 61), 170);
@@ -189,7 +200,7 @@ partial class FrmSanatciPaneli
         var setlistMetrics = new PanelControl
         {
             Dock = DockStyle.Top,
-            Height = 96,
+            Height = 144,
             BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
             Padding = new Padding(8),
             Appearance = { BackColor = Color.Transparent }
@@ -199,8 +210,10 @@ partial class FrmSanatciPaneli
         toplamOyKarti.Location = new Point(176, 8);
         setlistKarti.Location = new Point(336, 8);
         esitOylarinTamaminiDahilEt.Location = new Point(520, 16);
-        oylamaAcik.Location = new Point(520, 52);
-        setlistMetrics.Controls.AddRange([oyKullanimKarti, toplamOyKarti, setlistKarti, esitOylarinTamaminiDahilEt, oylamaAcik, setlistKesinlestir]);
+        oylamaAcik.Location = new Point(520, 48);
+        setlistKesinlestir.Location = new Point(840, 48);
+        setlistMetrics.Controls.AddRange([oyKullanimKarti, toplamOyKarti, setlistKarti, esitOylarinTamaminiDahilEt, oylamaAcik,
+            setlistKesinlestir, oylamaBaslangicDuzenle, oylamaBitisDuzenle, oylamaSaatleriKaydet]);
 
         var setlistLayout = new PanelControl
         {

@@ -28,6 +28,7 @@ var checks = new (string Name, Func<Task> Run)[]
     ("boş setlist kesinleştirme işlemi oylamayı açık bırakır", EmptySetlistFinalizationRollsBack),
     ("konser setlist limiti 1 ile 50 arasında tutulur", ConcertSetlistLimitIsBounded),
     ("sanatçı kendi hesabına yeni konser planlayabilir", ArtistCanCreateConcert),
+    ("sanatçı mevcut konserin oylama saatlerini düzenleyip kaldırabilir", ArtistCanUpdateVotingWindow),
     ("konser planlama geçersiz alanları ve başka sanatçıyı reddeder", ConcertCreationValidatesInputs),
     ("seyirci seçimi yalnızca 1 ile konser limiti arasındaysa gönderilebilir", VotingSelectionIsBounded),
     ("UI kaynakları standart WinForms görsel kontrollerine veya eski layout panellerine dönmez", UiUsesDevExpressControls),
@@ -421,6 +422,44 @@ static async Task ArtistCanCreateConcert()
     Assert(saved.SanatciId == fixture.ArtistId && saved.KonserTarihi.Date == DateTime.Today.AddDays(90),
         "Konser doğru sanatçıya ve seçilen tarihe kaydedilmeliydi.");
     Assert(saved.OylamaBaslangicUtc.HasValue && saved.OylamaBitisUtc.HasValue, "Planlanan oylama aralığı veritabanında korunmalıydı.");
+}
+
+static async Task ArtistCanUpdateVotingWindow()
+{
+    await using var fixture = await Fixture.CreateAsync();
+    var start = DateTime.UtcNow.AddDays(2);
+    var end = start.AddHours(3);
+    await using (var db = fixture.NewContext())
+    {
+        var service = new KonserYonetimServisi(db);
+        await service.OylamaZamanlariniGuncelleAsync(fixture.ArtistId, fixture.ConcertId, start, end);
+        await AssertThrowsAsync<InvalidOperationException>(() =>
+            service.OylamaZamanlariniGuncelleAsync(fixture.ArtistId + 999, fixture.ConcertId, start, end));
+    }
+
+    await using (var verify = fixture.NewContext())
+    {
+        var concert = await verify.Konserler.SingleAsync(x => x.Id == fixture.ConcertId);
+        Assert(concert.OylamaBaslangicUtc == start && concert.OylamaBitisUtc == end,
+            "Mevcut konserin oylama saatleri güncellenmeliydi.");
+        await new KonserYonetimServisi(verify).OylamaZamanlariniGuncelleAsync(fixture.ArtistId, fixture.ConcertId, null, null);
+        concert = await verify.Konserler.AsNoTracking().SingleAsync(x => x.Id == fixture.ConcertId);
+        Assert(concert.OylamaBaslangicUtc is null && concert.OylamaBitisUtc is null, "İki alan boş bırakıldığında plan kaldırılabilmeliydi.");
+    }
+
+    await using (var finalized = fixture.NewContext())
+    {
+        finalized.KesinlesmisSetlistSarkilari.Add(new KonserSetlistSarki
+        {
+            KonserId = fixture.ConcertId,
+            SarkiId = fixture.SongOneId,
+            Sira = 1,
+            OySayisi = 0
+        });
+        await finalized.SaveChangesAsync();
+        await AssertThrowsAsync<InvalidOperationException>(() => new KonserYonetimServisi(finalized)
+            .OylamaZamanlariniGuncelleAsync(fixture.ArtistId, fixture.ConcertId, start, end));
+    }
 }
 
 static async Task ConcertCreationValidatesInputs()

@@ -7,6 +7,7 @@ public partial class FrmSanatciPaneli : XtraForm
     private readonly System.Windows.Forms.Timer _refreshTimer = new() { Interval = 5000 };
     private bool _settingControls;
     private bool _limitDirty;
+    private bool _scheduleDirty;
     private bool _aiRequestRunning;
     private bool _setlistFinalized;
     private int? _loadedConcertId;
@@ -26,7 +27,7 @@ public partial class FrmSanatciPaneli : XtraForm
         _refreshTimer.Tick += (_, _) =>
         {
             if (!IsDisposed && Visible && WindowState != FormWindowState.Minimized &&
-                tabs.SelectedTabPageIndex == 0 && !_limitDirty && !_aiRequestRunning)
+                tabs.SelectedTabPageIndex == 0 && !_limitDirty && !_scheduleDirty && !_aiRequestRunning)
                 Yenile(sessiz: true);
         };
         Shown += (_, _) => _refreshTimer.Start();
@@ -57,6 +58,9 @@ public partial class FrmSanatciPaneli : XtraForm
         };
         limitKaydet.Click += (_, _) => LimitKaydet();
         limitVazgec.Click += (_, _) => LimitVazgec();
+        oylamaBaslangicDuzenle.EditValueChanged += (_, _) => OylamaSaatleriDegisti();
+        oylamaBitisDuzenle.EditValueChanged += (_, _) => OylamaSaatleriDegisti();
+        oylamaSaatleriKaydet.Click += async (_, _) => await OylamaSaatleriKaydetAsync();
         esitOylarinTamaminiDahilEt.CheckedChanged += (_, _) => EsitOyTercihiDegisti();
         oylamaAcik.CheckedChanged += (_, _) => OylamaAcikligiDegisti();
         setlistKesinlestir.Click += async (_, _) => await SetlistKesinlestirAsync();
@@ -67,9 +71,9 @@ public partial class FrmSanatciPaneli : XtraForm
         };
         yenile.Click += (_, _) =>
         {
-            if (_limitDirty)
+            if (_limitDirty || _scheduleDirty)
             {
-                XtraMessageBox.Show("Kaydedilmemiş şarkı limiti değişikliği var. Yenilemeden önce Kaydet veya Vazgeç'i seçin.", "Kaydedilmemiş değişiklik");
+                XtraMessageBox.Show("Kaydedilmemiş konser ayarı var. Yenilemeden önce değişikliği kaydedin veya geri alın.", "Kaydedilmemiş değişiklik");
                 return;
             }
             Yenile();
@@ -116,6 +120,8 @@ public partial class FrmSanatciPaneli : XtraForm
     {
         try
         {
+            if (_limitDirty || _scheduleDirty)
+                throw new InvalidOperationException("Yeni konser oluşturmadan önce seçili konserin kaydedilmemiş ayarlarını sonuçlandırın.");
             var concertDate = yeniKonserTarihi.EditValue is DateTime date
                 ? date
                 : throw new InvalidOperationException("Konser tarihini seçin.");
@@ -152,12 +158,8 @@ public partial class FrmSanatciPaneli : XtraForm
     private void KonserSecimiDegisti()
     {
         if (_settingControls) return;
-        if (_limitDirty)
+        if (KonserDegisikliginiEngelle())
         {
-            _settingControls = true;
-            konserSec.EditValue = _loadedConcertId;
-            _settingControls = false;
-            XtraMessageBox.Show("Konser değiştirmeden önce şarkı limiti değişikliğini Kaydet veya Vazgeç ile sonuçlandırın.", "Kaydedilmemiş değişiklik");
             return;
         }
         _settingControls = true;
@@ -170,18 +172,55 @@ public partial class FrmSanatciPaneli : XtraForm
     private void BiletKonserSecimiDegisti()
     {
         if (_settingControls) return;
-        if (_limitDirty)
+        if (KonserDegisikliginiEngelle())
         {
-            _settingControls = true;
-            biletKonserSec.EditValue = _loadedConcertId;
-            _settingControls = false;
-            XtraMessageBox.Show("Konser değiştirmeden önce şarkı limiti değişikliğini Kaydet veya Vazgeç ile sonuçlandırın.", "Kaydedilmemiş değişiklik");
             return;
         }
         _settingControls = true;
         konserSec.EditValue = biletKonserSec.EditValue;
         _settingControls = false;
         Yenile();
+    }
+
+    private bool KonserDegisikliginiEngelle()
+    {
+        if (!_limitDirty && !_scheduleDirty) return false;
+
+        _settingControls = true;
+        konserSec.EditValue = _loadedConcertId;
+        biletKonserSec.EditValue = _loadedConcertId;
+        _settingControls = false;
+        var changed = _limitDirty && _scheduleDirty
+            ? "şarkı limiti ve oylama saatleri"
+            : _limitDirty ? "şarkı limiti" : "oylama saatleri";
+        XtraMessageBox.Show($"Konser değiştirmeden önce kaydedilmemiş {changed} değişikliğini Kaydet veya Vazgeç ile sonuçlandırın.",
+            "Kaydedilmemiş değişiklik");
+        return true;
+    }
+
+    private void OylamaSaatleriDegisti()
+    {
+        if (_settingControls || _loadedConcertId is null) return;
+        _scheduleDirty = true;
+        oylamaSaatleriKaydet.Enabled = !_setlistFinalized;
+    }
+
+    private async Task OylamaSaatleriKaydetAsync()
+    {
+        if (!_scheduleDirty || _loadedConcertId is null || _setlistFinalized) return;
+        try
+        {
+            await using var db = new KonserDbContext(_options);
+            await new KonserYonetimServisi(db).OylamaZamanlariniGuncelleAsync(
+                _sanatciId,
+                _loadedConcertId.Value,
+                LocalDateEditToUtc(oylamaBaslangicDuzenle),
+                LocalDateEditToUtc(oylamaBitisDuzenle));
+            _scheduleDirty = false;
+            Yenile(sessiz: true);
+            XtraMessageBox.Show("Oylama saatleri kaydedildi. İki alanı da boş bırakırsan zaman planı kaldırılır.", "Saatler güncellendi");
+        }
+        catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Oylama saatleri kaydedilemedi"); }
     }
 
     private void LimitKaydet()
@@ -194,6 +233,9 @@ public partial class FrmSanatciPaneli : XtraForm
                 ?? throw new InvalidOperationException("Seçili konser bulunamadı veya bu sanatçıya ait değil.");
             concert.MaxSetlistSarkiSayisi = Convert.ToInt32(limit.Value);
             db.SaveChanges();
+            _limitDirty = false;
+            limitKaydet.Enabled = false;
+            limitVazgec.Enabled = false;
             XtraMessageBox.Show("Setlist şarkı limiti kaydedildi.", "Kaydedildi");
             Yenile();
         }
@@ -302,6 +344,13 @@ public partial class FrmSanatciPaneli : XtraForm
     private async void SifreDegistir(){try{using var dialog=new SifreDegistirmeDialog();var owner=Application.OpenForms.OfType<FrmGiris>().FirstOrDefault();if(dialog.ShowDialog(owner)!=DialogResult.OK)return;await using var db=new KonserDbContext(_options);var changed=await new SanatciSifreDegistirmeServisi(db).SifreDegistirAsync(_sanatciId,dialog.EskiSifre,dialog.YeniSifre,dialog.TekrarSifre);if(!changed.Basarili){XtraMessageBox.Show(changed.Mesaj,"Şifre değiştirilemedi");return;}Program.BiletPdfGuncelle(_options);XtraMessageBox.Show("Şifreniz değiştirildi ve bilet PDF'si yenilendi.","İşlem tamamlandı");}catch(Exception ex){XtraMessageBox.Show(ex.Message,"Şifre değiştirilemedi");}}
     private void Yenile(bool sessiz = false)
     {
+        if ((_limitDirty || _scheduleDirty) && konserSec.EditValue is not null &&
+            Convert.ToInt32(konserSec.EditValue) == _loadedConcertId)
+        {
+            if (!sessiz)
+                XtraMessageBox.Show("Kaydedilmemiş konser ayarları var. Yenilemeden önce Kaydet veya Vazgeç'i seçin.", "Kaydedilmemiş değişiklik");
+            return;
+        }
         try
         {
             var focusedRowId = view.GetFocusedRowCellValue("Id") is object value ? Convert.ToInt32(value) : (int?)null;
@@ -319,6 +368,7 @@ public partial class FrmSanatciPaneli : XtraForm
             _loadedConcertId = concert?.Id;
             _setlistFinalized = concert is not null && db.KesinlesmisSetlistSarkilari.Any(x => x.KonserId == concert.Id);
             _limitDirty = false;
+            _scheduleDirty = false;
             limit.Enabled = concert is not null && !_setlistFinalized;
             limitKaydet.Enabled = false;
             limitVazgec.Enabled = false;
@@ -328,6 +378,11 @@ public partial class FrmSanatciPaneli : XtraForm
             esitOylarinTamaminiDahilEt.Checked = concert?.EsitOylarinTamaminiDahilEt ?? false;
             oylamaAcik.Enabled = concert is not null && !_setlistFinalized;
             oylamaAcik.Checked = !_setlistFinalized && (concert?.OylamaAcikMi ?? false);
+            oylamaBaslangicDuzenle.Enabled = concert is not null && !_setlistFinalized;
+            oylamaBitisDuzenle.Enabled = concert is not null && !_setlistFinalized;
+            oylamaSaatleriKaydet.Enabled = false;
+            oylamaBaslangicDuzenle.EditValue = UtcToLocalDateEditValue(concert?.OylamaBaslangicUtc);
+            oylamaBitisDuzenle.EditValue = UtcToLocalDateEditValue(concert?.OylamaBitisUtc);
             setlistKesinlestir.Visible = concert is not null && !_setlistFinalized;
             setlistKesinlestir.Enabled = concert is not null && !_setlistFinalized;
             _settingControls = false;
@@ -393,6 +448,10 @@ public partial class FrmSanatciPaneli : XtraForm
             else XtraMessageBox.Show(ex.Message, "Setlist yenilenemedi");
         }
     }
+
+    private static DateTime? UtcToLocalDateEditValue(DateTime? utc) => utc is { } value
+        ? DateTime.SpecifyKind(value, DateTimeKind.Utc).ToLocalTime()
+        : null;
     private static void GridBasliklariniDuzenle(GridView gridView, bool oySayisiVar)
     {
         gridView.Columns["Id"].Visible = false;
@@ -544,7 +603,7 @@ public partial class FrmSanatciPaneli : XtraForm
         try
         {
             if (_loadedConcertId is null) { XtraMessageBox.Show("Önce konser seçin.", "Konser seçilmedi"); return; }
-            if (_limitDirty) { XtraMessageBox.Show("Önce şarkı limitini kaydedin veya değişikliği iptal edin.", "Kaydedilmemiş değişiklik"); return; }
+            if (_limitDirty || _scheduleDirty) { XtraMessageBox.Show("Dışa aktarmadan önce kaydedilmemiş konser ayarlarını sonuçlandırın.", "Kaydedilmemiş değişiklik"); return; }
             using var dialog = new SaveFileDialog { Filter = toPdf ? "PDF (*.pdf)|*.pdf" : "Excel (*.xlsx)|*.xlsx", FileName = "setlist" };
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
             var candidates = grid.DataSource;
