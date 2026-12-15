@@ -74,6 +74,11 @@ public partial class FrmSeyirciGiris : XtraForm
                 XtraMessageBox.Show("Bu konserin tarihi geçti. Bu bilet seri numarası artık oy vermek için kullanılamaz.", "Bilet süresi doldu");
                 return;
             }
+            if (ticket.Konser is { OylamaAcikMi: false })
+            {
+                XtraMessageBox.Show("Bu konser için oylama şu anda kapalı. Lütfen sanatçının oylamayı açmasını bekleyin.", "Oylama kapalı");
+                return;
+            }
             if (ticket.OyKullanildiMi)
             {
                 XtraMessageBox.Show("Bu biletle daha önce oy kullanılmış.", "Oy hakkı kullanıldı");

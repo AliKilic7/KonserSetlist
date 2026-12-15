@@ -4,7 +4,7 @@ using KonserSetlist.Entities;
 namespace KonserSetlist.DataAccess;
 public class KonserDbContext(DbContextOptions<KonserDbContext> options) : DbContext(options)
 {
-    private const int CurrentSchemaVersion = 2;
+    private const int CurrentSchemaVersion = 3;
     public DbSet<Sanatci> Sanatcilar => Set<Sanatci>(); public DbSet<Konser> Konserler => Set<Konser>(); public DbSet<Sarki> Sarkilar => Set<Sarki>(); public DbSet<Bilet> Biletler => Set<Bilet>(); public DbSet<Oy> Oylar => Set<Oy>(); public DbSet<KonserSarkiTercihi> KonserSarkiTercihleri => Set<KonserSarkiTercihi>();
     public void EnsureSchemaUpdates()
     {
@@ -86,6 +86,20 @@ public class KonserDbContext(DbContextOptions<KonserDbContext> options) : DbCont
                     create.ExecuteNonQuery();
                 }
                 WriteSchemaVersion(connection, 2);
+            }
+
+            if (schemaVersion < 3)
+            {
+                var concertColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                using (var check = connection.CreateCommand())
+                {
+                    check.CommandText = "PRAGMA table_info('Konserler')";
+                    using var reader = check.ExecuteReader();
+                    while (reader.Read()) concertColumns.Add(reader.GetString(1));
+                }
+                if (!concertColumns.Contains("OylamaAcikMi"))
+                    AddColumn(connection, "ALTER TABLE Konserler ADD COLUMN OylamaAcikMi INTEGER NOT NULL DEFAULT 1");
+                WriteSchemaVersion(connection, 3);
             }
         }
         finally { if (!wasOpen) connection.Close(); }

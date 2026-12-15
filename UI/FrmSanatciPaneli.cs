@@ -57,6 +57,7 @@ public partial class FrmSanatciPaneli : XtraForm
         limitKaydet.Click += (_, _) => LimitKaydet();
         limitVazgec.Click += (_, _) => LimitVazgec();
         esitOylarinTamaminiDahilEt.CheckedChanged += (_, _) => EsitOyTercihiDegisti();
+        oylamaAcik.CheckedChanged += (_, _) => OylamaAcikligiDegisti();
         view.CellValueChanged += (_, e) =>
         {
             if (_settingControls || e.Column.FieldName != nameof(SetlistGridRow.Dahil) || _loadedConcertId is null) return;
@@ -229,6 +230,30 @@ public partial class FrmSanatciPaneli : XtraForm
         catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Eşit oy seçeneği kaydedilemedi"); }
     }
 
+    private void OylamaAcikligiDegisti()
+    {
+        if (_settingControls || _loadedConcertId is null) return;
+        try
+        {
+            using var db = new KonserDbContext(_options);
+            var concert = db.Konserler.SingleOrDefault(x => x.Id == _loadedConcertId && x.SanatciId == _sanatciId)
+                ?? throw new InvalidOperationException("Seçili konser bulunamadı.");
+            concert.OylamaAcikMi = oylamaAcik.Checked;
+            db.SaveChanges();
+            Yenile(sessiz: true);
+            XtraMessageBox.Show(concert.OylamaAcikMi
+                ? "Seyirci oylaması açıldı. Daha önce oy kullanan biletler tekrar kullanılamaz."
+                : "Seyirci oylaması kapatıldı. Yeni oylar kaydedilmeyecek.", "Oylama durumu güncellendi");
+        }
+        catch (Exception ex)
+        {
+            _settingControls = true;
+            oylamaAcik.Checked = !oylamaAcik.Checked;
+            _settingControls = false;
+            XtraMessageBox.Show(ex.Message, "Oylama durumu değiştirilemedi");
+        }
+    }
+
     private void SarkiDahilTercihiniKaydet()
     {
         try
@@ -269,6 +294,8 @@ public partial class FrmSanatciPaneli : XtraForm
             else limit.Value = 15;
             esitOylarinTamaminiDahilEt.Enabled = concert is not null;
             esitOylarinTamaminiDahilEt.Checked = concert?.EsitOylarinTamaminiDahilEt ?? false;
+            oylamaAcik.Enabled = concert is not null;
+            oylamaAcik.Checked = concert?.OylamaAcikMi ?? false;
             _settingControls = false;
 
             if (concert is null)

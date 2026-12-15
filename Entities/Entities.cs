@@ -111,6 +111,7 @@ public class Konser : IEntity
     public int Id { get; set; } public string KonserAdi { get; set; } = ""; public string Mekan { get; set; } = "";
     public DateTime KonserTarihi { get; set; } public int MaxSetlistSarkiSayisi { get => _maxSetlistSarkiSayisi; set => _maxSetlistSarkiSayisi = value is < 1 or > 50 ? throw new ArgumentOutOfRangeException(nameof(value), "Limit 1–50 arasında olmalı.") : value; }
     public bool EsitOylarinTamaminiDahilEt { get; set; }
+    public bool OylamaAcikMi { get; set; } = true;
     public int SanatciId { get; set; } public virtual Sanatci? Sanatci { get; set; }
 }
 public class Bilet : IEntity

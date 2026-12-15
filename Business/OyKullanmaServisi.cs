@@ -24,6 +24,7 @@ public sealed class OyKullanmaServisi(KonserDbContext db)
                 ?? throw new InvalidOperationException("Biletin konser kaydı bulunamadı.");
 
             ValidateTicket(ticket, concert);
+            OylamaAcikliginiDogrula(concert);
             if (DateTime.Today > concert.KonserTarihi.Date)
                 throw new InvalidOperationException("Bu konserin tarihi geçti; bilet artık kullanılamaz.");
             if (songIds.Length > concert.MaxSetlistSarkiSayisi)
@@ -39,12 +40,13 @@ public sealed class OyKullanmaServisi(KonserDbContext db)
             // This conditional update is the one-time claim. A second request cannot
             // claim the same ticket, even if it read the unused state a moment earlier.
             var claimed = await db.Biletler
-                .Where(x => x.Id == biletId && !x.OyKullanildiMi && !x.GecersizMi)
+                .Where(x => x.Id == biletId && !x.OyKullanildiMi && !x.GecersizMi && x.Konser != null && x.Konser.OylamaAcikMi)
                 .ExecuteUpdateAsync(update => update.SetProperty(x => x.OyKullanildiMi, true), cancellationToken);
             if (claimed != 1)
             {
                 var latest = await db.Biletler.AsNoTracking().SingleAsync(x => x.Id == biletId, cancellationToken);
                 ValidateTicket(latest, concert);
+                OylamaAcikliginiDogrula(await db.Konserler.AsNoTracking().SingleAsync(x => x.Id == latest.KonserId, cancellationToken));
                 throw new InvalidOperationException("Bu biletle daha önce oy kullanılmış.");
             }
 
@@ -75,5 +77,11 @@ public sealed class OyKullanmaServisi(KonserDbContext db)
             throw new InvalidOperationException("Bu konserin tarihi geçti; bilet artık kullanılamaz.");
         if (ticket.OyKullanildiMi)
             throw new InvalidOperationException("Bu biletle daha önce oy kullanılmış.");
+    }
+
+    private static void OylamaAcikliginiDogrula(Konser concert)
+    {
+        if (!concert.OylamaAcikMi)
+            throw new InvalidOperationException("Bu konser için oylama şu anda kapalı. Sanatçı oylamayı yeniden açtığında tekrar deneyebilirsiniz.");
     }
 }

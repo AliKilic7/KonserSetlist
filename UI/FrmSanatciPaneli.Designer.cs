@@ -19,6 +19,7 @@ partial class FrmSanatciPaneli
     private LabelControl setlistSure = null!;
     private LabelControl biletDurumu = null!;
     private CheckEdit esitOylarinTamaminiDahilEt = null!;
+    private CheckEdit oylamaAcik = null!;
     private LookUpEdit biletKonserSec = null!;
     private LabelControl oyKullanimDegeri = null!, toplamOyDegeri = null!, setlistSayisiDegeri = null!;
     private TextEdit yeniKonserAdi = null!, yeniKonserMekani = null!;
@@ -93,6 +94,16 @@ partial class FrmSanatciPaneli
         esitOylarinTamaminiDahilEt.Properties.Appearance.ForeColor = Color.White;
         esitOylarinTamaminiDahilEt.Properties.Appearance.Options.UseForeColor = true;
         esitOylarinTamaminiDahilEt.ToolTip = "Açıkken, şarkı limiti sonundaki eşit oy alan tüm şarkılar setliste eklenir. Setlist limiti aşabilir; eşitlik geçmiş konser oylarıyla sıralanır.";
+        oylamaAcik = new CheckEdit
+        {
+            Text = "Oylama açık",
+            Location = new Point(840, 64),
+            Size = new Size(180, 32),
+            Enabled = false
+        };
+        oylamaAcik.Properties.Appearance.ForeColor = Color.White;
+        oylamaAcik.Properties.Appearance.Options.UseForeColor = true;
+        oylamaAcik.ToolTip = "Kapalıyken seyirciler yeni oy gönderemez. Daha önce oy kullanan bilet tekrar kullanılamaz.";
         var oyKullanimKarti = CreateMetricCard("OY KULLANAN BİLET", out oyKullanimDegeri, new Point(20, 61), 145);
         var toplamOyKarti = CreateMetricCard("TOPLAM OY", out toplamOyDegeri, new Point(175, 61), 145);
         var setlistKarti = CreateMetricCard("SETLİST", out setlistSayisiDegeri, new Point(330, 61), 170);
@@ -156,7 +167,7 @@ partial class FrmSanatciPaneli
         toplamOyKarti.Location = new Point(176, 8);
         setlistKarti.Location = new Point(336, 8);
         esitOylarinTamaminiDahilEt.Location = new Point(520, 16);
-        setlistMetrics.Controls.AddRange([oyKullanimKarti, toplamOyKarti, setlistKarti, esitOylarinTamaminiDahilEt]);
+        setlistMetrics.Controls.AddRange([oyKullanimKarti, toplamOyKarti, setlistKarti, esitOylarinTamaminiDahilEt, oylamaAcik]);
 
         var setlistLayout = new PanelControl
         {

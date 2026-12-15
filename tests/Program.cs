@@ -14,6 +14,7 @@ var checks = new (string Name, Func<Task> Run)[]
 {
     ("tek oy işlemi birden fazla seçimi kaydeder ve bileti kilitler", VoteSavesAndLocks),
     ("süresi geçen konser için oy reddedilir", ExpiredConcertRejectsVote),
+    ("sanatçı kapattığında oy reddedilir ve bilet kullanılmadan kalır", ClosedVotingRejectsWithoutConsumingTicket),
     ("geçersiz bilet için oy reddedilir", InvalidTicketRejectsVote),
     ("başka gruba ait şarkı için oy reddedilir", ForeignSongRejectsVote),
     ("boş seçim ve şarkı limiti üstü oy reddedilir", EmptyAndOverLimitVotesAreRejected),
@@ -55,7 +56,7 @@ var checks = new (string Name, Func<Task> Run)[]
     ("yeni oluşturulan grup varsayılan şifresiyle ekstra ilk giriş penceresi olmadan girebilir", NewGroupCanSignInWithDefaultPassword),
     ("eşzamanlı yanlış grup girişleri de kalıcı kilit sınırını aşamaz", ConcurrentArtistLoginFailuresStillLock),
     ("eski veritabanına grup giriş kilidi alanları eklenir", ArtistLoginLockoutSchemaMigrates),
-    ("şema sürüm 1 mevcut konser verilerini koruyarak eşit oy ve eleme tercihlerini ekler", SchemaVersionOneAddsSetlistPreferences),
+    ("şema sürüm 1 mevcut konser verilerini koruyarak tercih ve oylama ayarlarını ekler", SchemaVersionOneAddsSetlistPreferences),
     ("şema yükseltmesi sürüm numarasını kaydeder ve tekrar çalıştırılabilir", SchemaMigrationVersionIsTrackedAndIdempotent),
     ("bilinmeyen ileri şema sürümü veritabanına dokunmadan reddedilir", FutureSchemaVersionIsRejectedWithoutMutation),
     ("eski makine kapsamlı parola kopyası açılışta kullanıcı kapsamına taşınır", LegacyPasswordCopyMigratesToUserScope),
@@ -125,6 +126,28 @@ static async Task ExpiredConcertRejectsVote()
     await AssertThrowsAsync<InvalidOperationException>(() => VoteAsync(fixture, fixture.TicketId, [fixture.SongOneId]));
     await using var db = fixture.NewContext();
     Assert(await db.Oylar.CountAsync() == 0, "Tarihi geçmiş konsere oy yazılmamalıydı.");
+}
+
+static async Task ClosedVotingRejectsWithoutConsumingTicket()
+{
+    await using var fixture = await Fixture.CreateAsync();
+    await using (var setup = fixture.NewContext())
+    {
+        var concert = await setup.Konserler.SingleAsync(x => x.Id == fixture.ConcertId);
+        concert.OylamaAcikMi = false;
+        await setup.SaveChangesAsync();
+    }
+
+    await AssertThrowsAsync<InvalidOperationException>(() => VoteAsync(fixture, fixture.TicketId, [fixture.SongOneId]));
+    await using (var verify = fixture.NewContext())
+    {
+        Assert(!await verify.Biletler.Where(x => x.Id == fixture.TicketId).Select(x => x.OyKullanildiMi).SingleAsync(), "Kapalı oylama bileti tüketmemeliydi.");
+        Assert(!await verify.Oylar.AnyAsync(x => x.BiletId == fixture.TicketId), "Kapalı oylamada oy kaydı oluşmamalıydı.");
+        var concert = await verify.Konserler.SingleAsync(x => x.Id == fixture.ConcertId);
+        concert.OylamaAcikMi = true;
+        await verify.SaveChangesAsync();
+    }
+    await VoteAsync(fixture, fixture.TicketId, [fixture.SongOneId]);
 }
 
 static async Task InvalidTicketRejectsVote()
@@ -540,7 +563,7 @@ static async Task ApplicationStartupBacksUpBeforeReopen()
         var options = new DbContextOptionsBuilder<KonserDbContext>().UseSqlite($"Data Source={databasePath}").Options;
         await using var db = new KonserDbContext(options);
         Assert(await db.Sanatcilar.CountAsync() == 10, "Gerçek açılış akışı seed sanatçılarını oluşturmalıydı.");
-        Assert(await GetDatabaseSchemaVersionAsync(db) == 2, "Gerçek açılış şema sürümünü yazmalıydı.");
+        Assert(await GetDatabaseSchemaVersionAsync(db) == 3, "Gerçek açılış şema sürümünü yazmalıydı.");
 
         await using var backup = new SqliteConnection(new SqliteConnectionStringBuilder
         {
@@ -961,7 +984,7 @@ static async Task ArtistLoginLockoutSchemaMigrates()
     db.EnsureSchemaUpdates();
     var columns = await GetTableColumnsAsync(db, "Sanatcilar");
     Assert(columns.Contains("BasarisizGirisSayisi") && columns.Contains("GirisKilidiBitisUtc") && columns.Contains("IlkGirisSifreDegisimiZorunlu"), "Açılış yükseltmesi giriş kilidi ve ilk şifre değişimi alanlarını geri eklemeliydi.");
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 2, "Yükseltme tamamlanınca şema sürümü kaydedilmeliydi.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 3, "Yükseltme tamamlanınca şema sürümü kaydedilmeliydi.");
 }
 
 static async Task SchemaVersionOneAddsSetlistPreferences()
@@ -974,9 +997,9 @@ static async Task SchemaVersionOneAddsSetlistPreferences()
     db.EnsureSchemaUpdates();
 
     var concert = await db.Konserler.SingleAsync(x => x.Id == fixture.ConcertId);
-    Assert(!concert.EsitOylarinTamaminiDahilEt && concert.MaxSetlistSarkiSayisi == 2,
-        "Var olan konser ayarları korunmalı, yeni eşit oy tercihi kapalı başlamalıydı.");
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 2, "Eski sürüm 1 veritabanı sürüm 2'ye çıkarılmalıydı.");
+    Assert(!concert.EsitOylarinTamaminiDahilEt && concert.MaxSetlistSarkiSayisi == 2 && concert.OylamaAcikMi,
+        "Var olan konser ayarları korunmalı, yeni eşit oy tercihi kapalı ve eski konser oylaması açık başlamalıydı.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 3, "Eski sürüm 1 veritabanı sürüm 3'e çıkarılmalıydı.");
     Assert((await GetTableColumnsAsync(db, "KonserSarkiTercihleri")).Contains("SetlisttenCikar"),
         "Şarkı eleme tercih tablosu açılışta eklenmeliydi.");
 }
@@ -985,14 +1008,14 @@ static async Task SchemaMigrationVersionIsTrackedAndIdempotent()
 {
     await using var fixture = await Fixture.CreateAsync();
     await using var db = fixture.NewContext();
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 2, "İlk şema yükseltmesi sürüm 2 olarak kaydedilmeliydi.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 3, "İlk şema yükseltmesi sürüm 3 olarak kaydedilmeliydi.");
     var columnsBefore = await GetTableColumnsAsync(db, "Sanatcilar");
     await db.Database.ExecuteSqlRawAsync("PRAGMA user_version = 0");
     db.EnsureSchemaUpdates();
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 2, "Eski sürüm tekrar yükseltilince sürüm 2 olarak işaretlenmeliydi.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 3, "Eski sürüm tekrar yükseltilince sürüm 3 olarak işaretlenmeliydi.");
     Assert((await GetTableColumnsAsync(db, "Sanatcilar")).SetEquals(columnsBefore), "Tekrarlanan yükseltme şema alanlarını değiştirmemeliydi.");
     db.EnsureSchemaUpdates();
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 2, "Güncel şema sürümünde yeniden çağrı idempotent kalmalıydı.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 3, "Güncel şema sürümünde yeniden çağrı idempotent kalmalıydı.");
 }
 
 static async Task FutureSchemaVersionIsRejectedWithoutMutation()
