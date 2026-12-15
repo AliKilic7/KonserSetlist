@@ -24,10 +24,21 @@ public sealed class BiletIptalCsvServisi(KonserDbContext db)
     public async Task<BiletIptalSonucu> CsvdenUygulaAsync(
         int sanatciId, int konserId, string csv, CancellationToken cancellationToken = default)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var tickets = await BulAsync(sanatciId, konserId, csv, cancellationToken);
         var toInvalidate = tickets.Where(ticket => !ticket.GecersizMi).ToList();
         foreach (var ticket in toInvalidate) ticket.GecersizMi = true;
-        if (toInvalidate.Count > 0) await db.SaveChangesAsync(cancellationToken);
+        db.BiletIslemKayitlari.Add(new Entities.BiletIslemKaydi
+        {
+            SanatciId = sanatciId,
+            KonserId = konserId,
+            IslemTuru = Entities.BiletIslemTuru.Iptal,
+            EslesenBiletSayisi = tickets.Count,
+            DegisenBiletSayisi = toInvalidate.Count,
+            IslemTarihiUtc = DateTime.UtcNow
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return new BiletIptalSonucu(toInvalidate.Count, tickets.Count - toInvalidate.Count);
     }
 

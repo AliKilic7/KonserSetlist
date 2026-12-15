@@ -49,6 +49,11 @@ public partial class FrmSanatciPaneli : XtraForm
 
         konserSec.EditValueChanged += (_, _) => KonserSecimiDegisti();
         biletKonserSec.EditValueChanged += (_, _) => BiletKonserSecimiDegisti();
+        biletGecmisYenile.Click += (_, _) => BiletIslemGecmisiniYukle();
+        tabs.SelectedPageChanged += (_, _) =>
+        {
+            if (tabs.SelectedTabPage.Text == "Bilet işlem geçmişi") BiletIslemGecmisiniYukle();
+        };
         limit.EditValueChanged += (_, _) =>
         {
             if (_settingControls || _loadedConcertId is null) return;
@@ -476,6 +481,52 @@ public partial class FrmSanatciPaneli : XtraForm
             _settingControls = false;
             if (sessiz) System.Diagnostics.Trace.TraceWarning($"Otomatik setlist yenilemesi başarısız: {ex}");
             else XtraMessageBox.Show(ex.Message, "Setlist yenilenemedi");
+        }
+    }
+
+    private void BiletIslemGecmisiniYukle()
+    {
+        try
+        {
+            if (biletKonserSec.EditValue is null)
+            {
+                biletIslemGrid.DataSource = Array.Empty<object>();
+                return;
+            }
+
+            var concertId = Convert.ToInt32(biletKonserSec.EditValue);
+            using var db = new KonserDbContext(_options);
+            var records = db.BiletIslemKayitlari.AsNoTracking()
+                .Where(record => record.SanatciId == _sanatciId && record.KonserId == concertId)
+                .OrderByDescending(record => record.IslemTarihiUtc)
+                .ThenByDescending(record => record.Id)
+                .Take(100)
+                .Select(record => new
+                {
+                    record.IslemTarihiUtc,
+                    record.IslemTuru,
+                    record.EslesenBiletSayisi,
+                    record.DegisenBiletSayisi
+                })
+                .ToList()
+                .Select(record => new
+                {
+                    IslemZamani = DateTime.SpecifyKind(record.IslemTarihiUtc, DateTimeKind.Utc).ToLocalTime().ToString("dd.MM.yyyy HH:mm"),
+                    Islem = record.IslemTuru == KonserSetlist.Entities.BiletIslemTuru.Aktarim ? "CSV aktarımı" : "İptal / iade",
+                    EslesenBiletSayisi = record.EslesenBiletSayisi,
+                    DegisenBiletSayisi = record.DegisenBiletSayisi
+                })
+                .ToList();
+            biletIslemGrid.DataSource = records;
+            if (biletIslemView.Columns["IslemZamani"] is { } timestamp) timestamp.Caption = "İşlem zamanı";
+            if (biletIslemView.Columns["Islem"] is { } action) action.Caption = "İşlem";
+            if (biletIslemView.Columns["EslesenBiletSayisi"] is { } matched) matched.Caption = "Eşleşen";
+            if (biletIslemView.Columns["DegisenBiletSayisi"] is { } changed) changed.Caption = "Yeni işlem gören";
+            biletIslemView.BestFitColumns();
+        }
+        catch (Exception ex)
+        {
+            XtraMessageBox.Show(ex.Message, "Bilet işlem geçmişi yüklenemedi");
         }
     }
 

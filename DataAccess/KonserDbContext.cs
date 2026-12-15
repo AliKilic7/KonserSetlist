@@ -4,8 +4,8 @@ using KonserSetlist.Entities;
 namespace KonserSetlist.DataAccess;
 public class KonserDbContext(DbContextOptions<KonserDbContext> options) : DbContext(options)
 {
-    private const int CurrentSchemaVersion = 5;
-    public DbSet<Sanatci> Sanatcilar => Set<Sanatci>(); public DbSet<Konser> Konserler => Set<Konser>(); public DbSet<Sarki> Sarkilar => Set<Sarki>(); public DbSet<Bilet> Biletler => Set<Bilet>(); public DbSet<Oy> Oylar => Set<Oy>(); public DbSet<KonserSarkiTercihi> KonserSarkiTercihleri => Set<KonserSarkiTercihi>(); public DbSet<KonserSetlistSarki> KesinlesmisSetlistSarkilari => Set<KonserSetlistSarki>();
+    private const int CurrentSchemaVersion = 6;
+    public DbSet<Sanatci> Sanatcilar => Set<Sanatci>(); public DbSet<Konser> Konserler => Set<Konser>(); public DbSet<Sarki> Sarkilar => Set<Sarki>(); public DbSet<Bilet> Biletler => Set<Bilet>(); public DbSet<Oy> Oylar => Set<Oy>(); public DbSet<KonserSarkiTercihi> KonserSarkiTercihleri => Set<KonserSarkiTercihi>(); public DbSet<KonserSetlistSarki> KesinlesmisSetlistSarkilari => Set<KonserSetlistSarki>(); public DbSet<BiletIslemKaydi> BiletIslemKayitlari => Set<BiletIslemKaydi>();
     public void EnsureSchemaUpdates()
     {
         var connection = Database.GetDbConnection();
@@ -137,6 +137,27 @@ public class KonserDbContext(DbContextOptions<KonserDbContext> options) : DbCont
                     AddColumn(connection, "ALTER TABLE Konserler ADD COLUMN OylamaBitisUtc TEXT NULL");
                 WriteSchemaVersion(connection, 5);
             }
+
+            if (schemaVersion < 6)
+            {
+                using var create = connection.CreateCommand();
+                create.CommandText = """
+                    CREATE TABLE IF NOT EXISTS BiletIslemKayitlari (
+                        Id INTEGER NOT NULL CONSTRAINT PK_BiletIslemKayitlari PRIMARY KEY AUTOINCREMENT,
+                        SanatciId INTEGER NOT NULL,
+                        KonserId INTEGER NOT NULL,
+                        IslemTuru INTEGER NOT NULL,
+                        EslesenBiletSayisi INTEGER NOT NULL,
+                        DegisenBiletSayisi INTEGER NOT NULL,
+                        IslemTarihiUtc TEXT NOT NULL,
+                        CONSTRAINT FK_BiletIslemKayitlari_Sanatcilar_SanatciId FOREIGN KEY (SanatciId) REFERENCES Sanatcilar (Id) ON DELETE RESTRICT,
+                        CONSTRAINT FK_BiletIslemKayitlari_Konserler_KonserId FOREIGN KEY (KonserId) REFERENCES Konserler (Id) ON DELETE RESTRICT
+                    );
+                    CREATE INDEX IF NOT EXISTS IX_BiletIslemKayitlari_KonserId_IslemTarihiUtc ON BiletIslemKayitlari(KonserId, IslemTarihiUtc);
+                    """;
+                create.ExecuteNonQuery();
+                WriteSchemaVersion(connection, 6);
+            }
         }
         finally { if (!wasOpen) connection.Close(); }
     }
@@ -244,6 +265,9 @@ public class KonserDbContext(DbContextOptions<KonserDbContext> options) : DbCont
         b.Entity<KonserSetlistSarki>().HasIndex(x => new { x.KonserId, x.SarkiId }).IsUnique();
         b.Entity<KonserSetlistSarki>().HasOne(x => x.Konser).WithMany().HasForeignKey(x => x.KonserId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<KonserSetlistSarki>().HasOne(x => x.Sarki).WithMany().HasForeignKey(x => x.SarkiId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<BiletIslemKaydi>().HasOne<Sanatci>().WithMany().HasForeignKey(x => x.SanatciId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<BiletIslemKaydi>().HasOne<Konser>().WithMany().HasForeignKey(x => x.KonserId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<BiletIslemKaydi>().HasIndex(x => new { x.KonserId, x.IslemTarihiUtc });
         b.Entity<Sanatci>().HasMany(x => x.Sarkilar).WithOne(x => x.Sanatci).HasForeignKey(x => x.SanatciId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<Sanatci>().HasMany<Konser>().WithOne(x => x.Sanatci).HasForeignKey(x => x.SanatciId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<Sarki>().Property(x => x.Ad).HasMaxLength(160); b.Entity<Bilet>().Property(x => x.SeriNo).HasMaxLength(40).IsRequired();

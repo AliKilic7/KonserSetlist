@@ -34,6 +34,7 @@ var checks = new (string Name, Func<Task> Run)[]
     ("UI kaynakları standart WinForms görsel kontrollerine veya eski layout panellerine dönmez", UiUsesDevExpressControls),
     ("giriş ekranları yeniden boyutlandırıldığında iki sütunlu kompozisyonu ortalar", AuthScreensUseResponsiveCenteredLayouts),
     ("UI editörleri net odak çerçevesi ve tutarlı DevExpress SVG ikonları kullanır", UiThemeAndSvgIconsAreConsistent),
+    ("sanatçı paneli bilet aktarım ve iptal geçmişini seri numarası saklamadan gösterir", ArtistPanelShowsTicketAudit),
     ("sanatçı paneli mevcut konserin oylama planını düzenleyip geri alabilir", ArtistPanelSupportsVotingWindowEdits),
     ("uygulama başlangıcı DirectX çizimini ve WXI vektör temasını etkinleştirir", UiStartupUsesModernRendering),
     ("ikinci uygulama açılışı mevcut pencereye döner ve PDF bakım komutu çalışır", ApplicationEnforcesSingleInstance),
@@ -72,6 +73,7 @@ var checks = new (string Name, Func<Task> Run)[]
     ("şema yükseltmesi sürüm numarasını kaydeder ve tekrar çalıştırılabilir", SchemaMigrationVersionIsTrackedAndIdempotent),
     ("şema sürüm 3 var olan oyları koruyarak kesinleşmiş setlist tablosunu ekler", SchemaVersionThreeAddsFinalizedSetlists),
     ("şema sürüm 4 mevcut konserleri koruyarak planlı oylama saatlerini ekler", SchemaVersionFourAddsVotingWindow),
+    ("şema sürüm 5 bilet aktarım geçmişini mevcut veriyi koruyarak ekler", SchemaVersionFiveAddsTicketAudit),
     ("bilinmeyen ileri şema sürümü veritabanına dokunmadan reddedilir", FutureSchemaVersionIsRejectedWithoutMutation),
     ("eski makine kapsamlı parola kopyası açılışta kullanıcı kapsamına taşınır", LegacyPasswordCopyMigratesToUserScope),
     ("SQLite aynı bilete aynı şarkının ikinci oyunu engeller", DatabaseRejectsDuplicateVote),
@@ -598,6 +600,26 @@ static Task ArtistPanelSupportsVotingWindowEdits()
     return Task.CompletedTask;
 }
 
+static Task ArtistPanelShowsTicketAudit()
+{
+    var root = FindProjectRoot();
+    var designer = File.ReadAllText(Path.Combine(root, "UI", "FrmSanatciPaneli.Designer.cs"));
+    var form = File.ReadAllText(Path.Combine(root, "UI", "FrmSanatciPaneli.cs"));
+    var entity = File.ReadAllText(Path.Combine(root, "Entities", "BiletIslemKaydi.cs"));
+    Assert(designer.Contains("Bilet işlem geçmişi", StringComparison.Ordinal) &&
+           designer.Contains("biletIslemGrid = new GridControl", StringComparison.Ordinal),
+        "Sanatçı paneli ayrı ve DevExpress tabanlı işlem geçmişi göstermeliydi.");
+    Assert(form.Contains("BiletIslemKayitlari.AsNoTracking()", StringComparison.Ordinal) &&
+           form.Contains("Take(100)", StringComparison.Ordinal) &&
+           form.Contains("record.SanatciId == _sanatciId && record.KonserId == concertId", StringComparison.Ordinal),
+        "Geçmiş yalnızca oturum açmış sanatçı ve seçili konser için son 100 kaydı göstermeliydi.");
+    Assert(!entity.Contains("SeriNo", StringComparison.Ordinal) &&
+           entity.Contains("EslesenBiletSayisi", StringComparison.Ordinal) &&
+           entity.Contains("DegisenBiletSayisi", StringComparison.Ordinal),
+        "Denetim kaydı seri numarası listesi yerine yalnızca işlem sayılarını saklamalıydı.");
+    return Task.CompletedTask;
+}
+
 static Task UiStartupUsesModernRendering()
 {
     var program = File.ReadAllText(Path.Combine(FindProjectRoot(), "Program.cs"));
@@ -933,7 +955,7 @@ static async Task ApplicationStartupBacksUpBeforeReopen()
         var options = new DbContextOptionsBuilder<KonserDbContext>().UseSqlite($"Data Source={databasePath}").Options;
         await using var db = new KonserDbContext(options);
         Assert(await db.Sanatcilar.CountAsync() == 10, "Gerçek açılış akışı seed sanatçılarını oluşturmalıydı.");
-        Assert(await GetDatabaseSchemaVersionAsync(db) == 5, "Gerçek açılış şema sürümünü yazmalıydı.");
+        Assert(await GetDatabaseSchemaVersionAsync(db) == 6, "Gerçek açılış şema sürümünü yazmalıydı.");
 
         await using var backup = new SqliteConnection(new SqliteConnectionStringBuilder
         {
@@ -988,6 +1010,10 @@ static async Task TicketCsvImportsToSelectedConcert()
     var tickets = await db.Biletler.AsNoTracking().Where(x => x.SeriNo.StartsWith("REAL-"))
         .OrderBy(x => x.SeriNo).ToListAsync();
     Assert(tickets.Count == 2 && tickets.All(x => x.KonserId == fixture.ConcertId), "Seriler büyük harfe normalize edilip seçili konsere bağlanmalıydı.");
+    var audit = await db.BiletIslemKayitlari.SingleAsync();
+    Assert(audit.SanatciId == fixture.ArtistId && audit.KonserId == fixture.ConcertId && audit.IslemTuru == BiletIslemTuru.Aktarim &&
+        audit.EslesenBiletSayisi == 2 && audit.DegisenBiletSayisi == 2,
+        "Bilet yazımıyla aynı transaction içinde yalnızca özet aktarım kaydı oluşturulmalıydı.");
     Assert(BiletCsvAktarimServisi.CsvSablonu.StartsWith("SeriNo\r\n", StringComparison.Ordinal), "İndirilebilir şablon SeriNo başlığını içermeliydi.");
 }
 
@@ -1073,6 +1099,7 @@ static async Task TicketCsvRejectsDuplicatesAtomically()
     await AssertThrowsAsync<InvalidOperationException>(() => importer.CsvdenAktarAsync(
         fixture.ArtistId, fixture.ConcertId, "SeriNo\nNEW-2027-000003,OTHER\n"));
     Assert(await db.Biletler.CountAsync() == before, "Hatalı ya da tekrarlı dosyadan hiçbir bilet eklenmemeliydi.");
+    Assert(await db.BiletIslemKayitlari.CountAsync() == 0, "Reddedilen aktarım başarılı işlem kaydı bırakmamalıydı.");
 }
 
 static async Task TicketCsvRejectsArchivedSerial()
@@ -1159,11 +1186,17 @@ static async Task TicketCancellationPreservesVoteHistory()
         "İptal edilen bilet geçersiz olarak işaretlenmeliydi.");
     Assert(await db.Oylar.CountAsync(vote => vote.BiletId == ticket.Id) == 1,
         "İptal edilen biletin önceki oy geçmişi korunmalıydı.");
+    var firstAudit = await db.BiletIslemKayitlari.SingleAsync();
+    Assert(firstAudit.IslemTuru == BiletIslemTuru.Iptal && firstAudit.EslesenBiletSayisi == 1 && firstAudit.DegisenBiletSayisi == 1,
+        "İptal olayı seri numarası toplamadan yalnızca işlem özetini kaydetmeliydi.");
 
     var repeated = await new BiletIptalCsvServisi(db).CsvdenUygulaAsync(
         fixture.ArtistId, fixture.ConcertId, "CANCEL-KEEP-HISTORY-1\n");
     Assert(repeated.IptalEdilenBiletSayisi == 0 && repeated.ZatenGecersizBiletSayisi == 1,
         "İkinci aktarım idempotent olmalı ve zaten iptal edilmiş bileti bildirmeliydi.");
+    var auditHistory = await db.BiletIslemKayitlari.OrderBy(x => x.Id).ToListAsync();
+    Assert(auditHistory.Count == 2 && auditHistory[1].EslesenBiletSayisi == 1 && auditHistory[1].DegisenBiletSayisi == 0,
+        "Tekrarlanan sağlayıcı dosyası yeni iptal işlemi olmasa da denetim izinde görünmeliydi.");
 }
 
 static async Task TicketCancellationRejectsInvalidFiles()
@@ -1189,6 +1222,7 @@ static async Task TicketCancellationRejectsInvalidFiles()
         fixture.ArtistId, foreignConcert.Id, "CANCEL-FOREIGN-0001\n"));
     Assert(!await db.Biletler.Where(ticket => ticket.SeriNo == "CANCEL-VALID-0001").Select(ticket => ticket.GecersizMi).SingleAsync(),
         "Hatalı dosyada geçerli eşleşmeler kısmen iptal edilmemeliydi.");
+    Assert(await db.BiletIslemKayitlari.CountAsync() == 0, "Reddedilen iptal dosyası başarılı işlem kaydı bırakmamalıydı.");
 }
 
 static async Task TicketCsvEnforcesSizeAndRowLimits()
@@ -1223,6 +1257,7 @@ static async Task ConcurrentTicketCsvImportsHaveSingleWinner()
     Assert(results.Count(x => !x.Success && !string.IsNullOrWhiteSpace(x.Error)) == 1, "Kaybeden aktarım kullanıcıya okunabilir hata vermeliydi.");
     await using var verify = fixture.NewContext();
     Assert(await verify.Biletler.CountAsync(x => x.SeriNo.StartsWith("RACE-")) == 2, "Kazanan dosyanın tamamı kaydolmalı, diğeri hiç yazmamalıydı.");
+    Assert(await verify.BiletIslemKayitlari.CountAsync() == 1, "Yalnızca başarılı yarışın işlem özeti saklanmalıydı.");
 }
 
 static async Task ConcertTicketSummaryCountsActiveUsage()
@@ -1354,7 +1389,7 @@ static async Task ArtistLoginLockoutSchemaMigrates()
     db.EnsureSchemaUpdates();
     var columns = await GetTableColumnsAsync(db, "Sanatcilar");
     Assert(columns.Contains("BasarisizGirisSayisi") && columns.Contains("GirisKilidiBitisUtc") && columns.Contains("IlkGirisSifreDegisimiZorunlu"), "Açılış yükseltmesi giriş kilidi ve ilk şifre değişimi alanlarını geri eklemeliydi.");
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 5, "Yükseltme tamamlanınca şema sürümü kaydedilmeliydi.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 6, "Yükseltme tamamlanınca şema sürümü kaydedilmeliydi.");
 }
 
 static async Task SchemaVersionOneAddsSetlistPreferences()
@@ -1369,7 +1404,7 @@ static async Task SchemaVersionOneAddsSetlistPreferences()
     var concert = await db.Konserler.SingleAsync(x => x.Id == fixture.ConcertId);
     Assert(!concert.EsitOylarinTamaminiDahilEt && concert.MaxSetlistSarkiSayisi == 2 && concert.OylamaAcikMi,
         "Var olan konser ayarları korunmalı, yeni eşit oy tercihi kapalı ve eski konser oylaması açık başlamalıydı.");
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 5, "Eski sürüm 1 veritabanı sürüm 5'e çıkarılmalıydı.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 6, "Eski sürüm 1 veritabanı sürüm 6'ya çıkarılmalıydı.");
     Assert((await GetTableColumnsAsync(db, "KonserSarkiTercihleri")).Contains("SetlisttenCikar"),
         "Şarkı eleme tercih tablosu açılışta eklenmeliydi.");
 }
@@ -1378,14 +1413,14 @@ static async Task SchemaMigrationVersionIsTrackedAndIdempotent()
 {
     await using var fixture = await Fixture.CreateAsync();
     await using var db = fixture.NewContext();
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 5, "İlk şema yükseltmesi sürüm 5 olarak kaydedilmeliydi.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 6, "İlk şema yükseltmesi sürüm 6 olarak kaydedilmeliydi.");
     var columnsBefore = await GetTableColumnsAsync(db, "Sanatcilar");
     await db.Database.ExecuteSqlRawAsync("PRAGMA user_version = 0");
     db.EnsureSchemaUpdates();
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 5, "Eski sürüm tekrar yükseltilince sürüm 5 olarak işaretlenmeliydi.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 6, "Eski sürüm tekrar yükseltilince sürüm 6 olarak işaretlenmeliydi.");
     Assert((await GetTableColumnsAsync(db, "Sanatcilar")).SetEquals(columnsBefore), "Tekrarlanan yükseltme şema alanlarını değiştirmemeliydi.");
     db.EnsureSchemaUpdates();
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 5, "Güncel şema sürümünde yeniden çağrı idempotent kalmalıydı.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 6, "Güncel şema sürümünde yeniden çağrı idempotent kalmalıydı.");
 }
 
 static async Task SchemaVersionThreeAddsFinalizedSetlists()
@@ -1397,7 +1432,7 @@ static async Task SchemaVersionThreeAddsFinalizedSetlists()
     await db.Database.ExecuteSqlRawAsync("PRAGMA user_version = 3");
 
     db.EnsureSchemaUpdates();
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 5, "Şema sürüm 3, 5'e yükseltilmeliydi.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 6, "Şema sürüm 3, 6'ya yükseltilmeliydi.");
     Assert((await GetTableColumnsAsync(db, "KesinlesmisSetlistSarkilari")).Contains("SarkiId"), "Kesinleşmiş setlist tablosu eklenmeliydi.");
     Assert(await db.Oylar.CountAsync(x => x.BiletId == fixture.TicketId) == 1, "Yükseltme oy geçmişini korumalıydı.");
 }
@@ -1414,11 +1449,41 @@ static async Task SchemaVersionFourAddsVotingWindow()
     db.EnsureSchemaUpdates();
     var columns = await GetTableColumnsAsync(db, "Konserler");
     Assert(columns.Contains("OylamaBaslangicUtc") && columns.Contains("OylamaBitisUtc"), "İki planlı saat alanı eklenmeliydi.");
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 5, "Şema sürüm 4, 5'e yükseltilmeliydi.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 6, "Şema sürüm 4, 6'ya yükseltilmeliydi.");
     var concertAfter = await db.Konserler.AsNoTracking().SingleAsync(x => x.Id == fixture.ConcertId);
     Assert(concertAfter.KonserAdi == concertBefore.KonserAdi && concertAfter.OylamaAcikMi == concertBefore.OylamaAcikMi
         && concertAfter.OylamaBaslangicUtc is null && concertAfter.OylamaBitisUtc is null,
         "Mevcut konser alanları korunmalı ve eski konserin zaman planı boş başlamalıydı.");
+}
+
+static async Task SchemaVersionFiveAddsTicketAudit()
+{
+    await using var fixture = await Fixture.CreateAsync();
+    await using var db = fixture.NewContext();
+    var concertName = await db.Konserler.Where(concert => concert.Id == fixture.ConcertId)
+        .Select(concert => concert.KonserAdi).SingleAsync();
+    await db.Database.ExecuteSqlRawAsync("DROP TABLE BiletIslemKayitlari");
+    await db.Database.ExecuteSqlRawAsync("PRAGMA user_version = 5");
+
+    db.EnsureSchemaUpdates();
+    var columns = await GetTableColumnsAsync(db, "BiletIslemKayitlari");
+    Assert(columns.Contains("IslemTuru") && columns.Contains("EslesenBiletSayisi") && columns.Contains("DegisenBiletSayisi") &&
+        columns.Contains("IslemTarihiUtc") && !columns.Contains("SeriNo"),
+        "Yeni tablo özet alanlarını içermeli ve seri numarası listesi saklamamalıydı.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 6, "Şema sürüm 5, sürüm 6'ya yükseltilmeliydi.");
+    Assert(await db.Konserler.Where(concert => concert.Id == fixture.ConcertId).Select(concert => concert.KonserAdi).SingleAsync() == concertName,
+        "Geçiş mevcut konser verisini korumalıydı.");
+
+    db.BiletIslemKayitlari.Add(new BiletIslemKaydi
+    {
+        SanatciId = fixture.ArtistId,
+        KonserId = fixture.ConcertId,
+        IslemTuru = BiletIslemTuru.Aktarim,
+        EslesenBiletSayisi = 3,
+        DegisenBiletSayisi = 3
+    });
+    await db.SaveChangesAsync();
+    Assert(await db.BiletIslemKayitlari.CountAsync() == 1, "Yükseltilen veri tablosu yeni işlem özetlerini kaydetmeliydi.");
 }
 
 static async Task FutureSchemaVersionIsRejectedWithoutMutation()

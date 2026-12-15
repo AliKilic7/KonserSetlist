@@ -25,6 +25,15 @@ public sealed class BiletCsvAktarimServisi(KonserDbContext db)
         {
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
             db.Biletler.AddRange(normalized.Select(x => new Bilet { SeriNo = x.Serial, KonserId = konserId }));
+            db.BiletIslemKayitlari.Add(new BiletIslemKaydi
+            {
+                SanatciId = sanatciId,
+                KonserId = konserId,
+                IslemTuru = BiletIslemTuru.Aktarim,
+                EslesenBiletSayisi = normalized.Count,
+                DegisenBiletSayisi = normalized.Count,
+                IslemTarihiUtc = DateTime.UtcNow
+            });
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return normalized.Count;

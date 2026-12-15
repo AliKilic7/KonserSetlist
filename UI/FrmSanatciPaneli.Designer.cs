@@ -14,6 +14,8 @@ partial class FrmSanatciPaneli
     private GridView view = null!;
     private GridControl repertuvarGrid = null!;
     private GridView repertuvarView = null!;
+    private GridControl biletIslemGrid = null!;
+    private GridView biletIslemView = null!;
     private XtraTabControl tabs = null!;
     private MemoEdit output = null!;
     private LabelControl setlistSure = null!;
@@ -29,6 +31,7 @@ partial class FrmSanatciPaneli
     private DateEdit oylamaBaslangicDuzenle = null!, oylamaBitisDuzenle = null!;
     private SpinEdit yeniKonserLimiti = null!;
     private SimpleButton konserOlustur = null!, oylamaSaatleriKaydet = null!, oylamaSaatleriVazgec = null!;
+    private SimpleButton biletGecmisYenile = null!;
     private SimpleButton setlistKesinlestir = null!;
     private SimpleButton yenile = null!, limitKaydet = null!, limitVazgec = null!, ekle = null!, duzenle = null!, sil = null!, optimize = null!, cover = null!, pdf = null!, excel = null!, sifreDegistir = null!, biletCsvAktar = null!, biletCsvSablon = null!, biletIptalCsv = null!;
 
@@ -86,8 +89,9 @@ partial class FrmSanatciPaneli
         var setlistPage = new XtraTabPage { Text = "Canlı setlist" };
         var repertuvarPage = new XtraTabPage { Text = "Repertuvar" };
         var biletPage = new XtraTabPage { Text = "Bilet aktarım kapısı" };
+        var biletGecmisPage = new XtraTabPage { Text = "Bilet işlem geçmişi" };
         var concertPage = new XtraTabPage { Text = "Konser planla" };
-        tabs.TabPages.AddRange([setlistPage, repertuvarPage, biletPage, concertPage]);
+        tabs.TabPages.AddRange([setlistPage, repertuvarPage, biletPage, biletGecmisPage, concertPage]);
 
         konserSec = new LookUpEdit { Location = new Point(20, 18), Width = 270 };
         konserSec.Properties.DisplayMember = "KonserAdi";
@@ -318,6 +322,54 @@ partial class FrmSanatciPaneli
         ticketBackdrop.Controls.Add(ticketCard);
         biletPage.Controls.Add(ticketBackdrop);
 
+        var historyBackdrop = new KonserArkaPlanPanel { Dock = DockStyle.Fill, Padding = new Padding(24) };
+        var historyCard = new GlassCardPanel { Dock = DockStyle.Fill, Padding = new Padding(24) };
+        var historyTitle = new LabelControl
+        {
+            Text = "BİLET İŞLEM GEÇMİŞİ",
+            Dock = DockStyle.Top,
+            Height = 48,
+            Appearance = { Font = new Font("Segoe UI", 18F, FontStyle.Bold), ForeColor = Color.White }
+        };
+        historyTitle.Appearance.Options.UseFont = true;
+        historyTitle.Appearance.Options.UseForeColor = true;
+        var historyInstructions = new LabelControl
+        {
+            Text = "Seçili konser için son 100 CSV aktarımını ve iptal/iade işlemini görüntüle. Seri numaraları bu geçmişte saklanmaz.",
+            Dock = DockStyle.Top,
+            Height = 40,
+            Appearance = { Font = new Font("Segoe UI", 10F), ForeColor = Color.FromArgb(210, 213, 230) }
+        };
+        historyInstructions.Appearance.Options.UseFont = true;
+        historyInstructions.Appearance.Options.UseForeColor = true;
+        var historyToolbar = new PanelControl
+        {
+            Dock = DockStyle.Top,
+            Height = 56,
+            Padding = new Padding(0, 8, 0, 8),
+            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+            Appearance = { BackColor = Color.Transparent }
+        };
+        historyToolbar.Appearance.Options.UseBackColor = true;
+        biletGecmisYenile = MakeButton("Geçmişi yenile", Point.Empty, 152, Color.FromArgb(73, 59, 128));
+        biletGecmisYenile.Dock = DockStyle.Right;
+        historyToolbar.Controls.Add(biletGecmisYenile);
+        biletIslemGrid = new GridControl { Name = "biletIslemGrid", Dock = DockStyle.Fill, MinimumSize = new Size(0, 220) };
+        biletIslemView = new GridView();
+        biletIslemGrid.MainView = biletIslemView;
+        biletIslemGrid.ViewCollection.Add(biletIslemView);
+        biletIslemView.OptionsView.ShowGroupPanel = false;
+        biletIslemView.OptionsView.EnableAppearanceEvenRow = true;
+        biletIslemView.OptionsView.ShowIndicator = false;
+        biletIslemView.OptionsView.ColumnAutoWidth = true;
+        biletIslemView.OptionsBehavior.Editable = false;
+        historyCard.Controls.Add(biletIslemGrid);
+        historyCard.Controls.Add(historyToolbar);
+        historyCard.Controls.Add(historyInstructions);
+        historyCard.Controls.Add(historyTitle);
+        historyBackdrop.Controls.Add(historyCard);
+        biletGecmisPage.Controls.Add(historyBackdrop);
+
         var concertBackdrop = new KonserArkaPlanPanel { Dock = DockStyle.Fill, Padding = new Padding(24) };
         var concertCard = new GlassCardPanel { Dock = DockStyle.Fill, Padding = new Padding(24) };
         var concertHeading = new LabelControl
@@ -419,6 +471,7 @@ partial class FrmSanatciPaneli
         UiTheme.Apply(setlistPage);
         UiTheme.Apply(repertuvarPage);
         UiTheme.Apply(biletPage);
+        UiTheme.Apply(biletGecmisPage);
         UiTheme.Apply(concertPage);
         Controls.Add(tabs);
         Controls.Add(headerStrip);
