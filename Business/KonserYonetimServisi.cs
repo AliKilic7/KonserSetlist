@@ -13,7 +13,9 @@ public sealed class KonserYonetimServisi(KonserDbContext db)
         string mekan,
         DateTime konserTarihi,
         int maxSetlistSarkiSayisi = 15,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        DateTime? oylamaBaslangicUtc = null,
+        DateTime? oylamaBitisUtc = null)
     {
         if (string.IsNullOrWhiteSpace(konserAdi))
             throw new InvalidOperationException("Konser adı boş bırakılamaz.");
@@ -23,6 +25,10 @@ public sealed class KonserYonetimServisi(KonserDbContext db)
             throw new InvalidOperationException("Yeni konser tarihi bugün veya daha ileri bir tarih olmalıdır.");
         if (maxSetlistSarkiSayisi is < 1 or > 50)
             throw new InvalidOperationException("Setlist limiti 1 ile 50 arasında olmalıdır.");
+        if (oylamaBaslangicUtc.HasValue != oylamaBitisUtc.HasValue)
+            throw new InvalidOperationException("Planlı oylama için başlangıç ve bitiş saatlerinin ikisini de girin.");
+        if (oylamaBaslangicUtc is { } start && oylamaBitisUtc is { } end && end <= start)
+            throw new InvalidOperationException("Oylama bitiş saati başlangıç saatinden sonra olmalıdır.");
 
         var artistExists = await db.Sanatcilar.AnyAsync(x => x.Id == sanatciId, cancellationToken);
         if (!artistExists)
@@ -34,7 +40,9 @@ public sealed class KonserYonetimServisi(KonserDbContext db)
             KonserAdi = konserAdi.Trim(),
             Mekan = mekan.Trim(),
             KonserTarihi = konserTarihi.Date,
-            MaxSetlistSarkiSayisi = maxSetlistSarkiSayisi
+            MaxSetlistSarkiSayisi = maxSetlistSarkiSayisi,
+            OylamaBaslangicUtc = oylamaBaslangicUtc,
+            OylamaBitisUtc = oylamaBitisUtc
         };
 
         db.Konserler.Add(concert);

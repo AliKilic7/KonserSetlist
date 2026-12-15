@@ -4,7 +4,7 @@ using KonserSetlist.Entities;
 namespace KonserSetlist.DataAccess;
 public class KonserDbContext(DbContextOptions<KonserDbContext> options) : DbContext(options)
 {
-    private const int CurrentSchemaVersion = 4;
+    private const int CurrentSchemaVersion = 5;
     public DbSet<Sanatci> Sanatcilar => Set<Sanatci>(); public DbSet<Konser> Konserler => Set<Konser>(); public DbSet<Sarki> Sarkilar => Set<Sarki>(); public DbSet<Bilet> Biletler => Set<Bilet>(); public DbSet<Oy> Oylar => Set<Oy>(); public DbSet<KonserSarkiTercihi> KonserSarkiTercihleri => Set<KonserSarkiTercihi>(); public DbSet<KonserSetlistSarki> KesinlesmisSetlistSarkilari => Set<KonserSetlistSarki>();
     public void EnsureSchemaUpdates()
     {
@@ -120,6 +120,22 @@ public class KonserDbContext(DbContextOptions<KonserDbContext> options) : DbCont
                     """;
                 create.ExecuteNonQuery();
                 WriteSchemaVersion(connection, 4);
+            }
+
+            if (schemaVersion < 5)
+            {
+                var concertColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                using (var check = connection.CreateCommand())
+                {
+                    check.CommandText = "PRAGMA table_info('Konserler')";
+                    using var reader = check.ExecuteReader();
+                    while (reader.Read()) concertColumns.Add(reader.GetString(1));
+                }
+                if (!concertColumns.Contains("OylamaBaslangicUtc"))
+                    AddColumn(connection, "ALTER TABLE Konserler ADD COLUMN OylamaBaslangicUtc TEXT NULL");
+                if (!concertColumns.Contains("OylamaBitisUtc"))
+                    AddColumn(connection, "ALTER TABLE Konserler ADD COLUMN OylamaBitisUtc TEXT NULL");
+                WriteSchemaVersion(connection, 5);
             }
         }
         finally { if (!wasOpen) connection.Close(); }

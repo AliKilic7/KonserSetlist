@@ -24,7 +24,7 @@ public sealed class OyKullanmaServisi(KonserDbContext db)
                 ?? throw new InvalidOperationException("Biletin konser kaydı bulunamadı.");
 
             ValidateTicket(ticket, concert);
-            OylamaAcikliginiDogrula(concert);
+            OylamaZamanPenceresiniDogrula(concert, DateTime.UtcNow);
             if (DateTime.Today > concert.KonserTarihi.Date)
                 throw new InvalidOperationException("Bu konserin tarihi geçti; bilet artık kullanılamaz.");
             if (songIds.Length > concert.MaxSetlistSarkiSayisi)
@@ -39,14 +39,17 @@ public sealed class OyKullanmaServisi(KonserDbContext db)
 
             // This conditional update is the one-time claim. A second request cannot
             // claim the same ticket, even if it read the unused state a moment earlier.
+            var claimTimeUtc = DateTime.UtcNow;
             var claimed = await db.Biletler
-                .Where(x => x.Id == biletId && !x.OyKullanildiMi && !x.GecersizMi && x.Konser != null && x.Konser.OylamaAcikMi)
+                .Where(x => x.Id == biletId && !x.OyKullanildiMi && !x.GecersizMi && x.Konser != null && x.Konser.OylamaAcikMi
+                    && (x.Konser.OylamaBaslangicUtc == null || x.Konser.OylamaBaslangicUtc <= claimTimeUtc)
+                    && (x.Konser.OylamaBitisUtc == null || x.Konser.OylamaBitisUtc > claimTimeUtc))
                 .ExecuteUpdateAsync(update => update.SetProperty(x => x.OyKullanildiMi, true), cancellationToken);
             if (claimed != 1)
             {
                 var latest = await db.Biletler.AsNoTracking().SingleAsync(x => x.Id == biletId, cancellationToken);
                 ValidateTicket(latest, concert);
-                OylamaAcikliginiDogrula(await db.Konserler.AsNoTracking().SingleAsync(x => x.Id == latest.KonserId, cancellationToken));
+                OylamaZamanPenceresiniDogrula(await db.Konserler.AsNoTracking().SingleAsync(x => x.Id == latest.KonserId, cancellationToken), DateTime.UtcNow);
                 throw new InvalidOperationException("Bu biletle daha önce oy kullanılmış.");
             }
 
@@ -79,9 +82,9 @@ public sealed class OyKullanmaServisi(KonserDbContext db)
             throw new InvalidOperationException("Bu biletle daha önce oy kullanılmış.");
     }
 
-    private static void OylamaAcikliginiDogrula(Konser concert)
+    private static void OylamaZamanPenceresiniDogrula(Konser concert, DateTime utcNow)
     {
-        if (!concert.OylamaAcikMi)
-            throw new InvalidOperationException("Bu konser için oylama şu anda kapalı. Sanatçı oylamayı yeniden açtığında tekrar deneyebilirsiniz.");
+        var message = OylamaZamanPenceresi.MesajGetir(concert, utcNow);
+        if (message is not null) throw new InvalidOperationException(message);
     }
 }

@@ -15,6 +15,8 @@ var checks = new (string Name, Func<Task> Run)[]
     ("tek oy işlemi birden fazla seçimi kaydeder ve bileti kilitler", VoteSavesAndLocks),
     ("süresi geçen konser için oy reddedilir", ExpiredConcertRejectsVote),
     ("sanatçı kapattığında oy reddedilir ve bilet kullanılmadan kalır", ClosedVotingRejectsWithoutConsumingTicket),
+    ("planlı oylama başlangıç dahil bitiş hariç aralıkta oy kabul eder", VotingWindowUsesInclusiveStartAndExclusiveEnd),
+    ("oylama saatinden önce veya sonra oy reddedilir, bilet tüketilmez", ScheduledVotingRejectsOutsideWindowWithoutConsumingTicket),
     ("geçersiz bilet için oy reddedilir", InvalidTicketRejectsVote),
     ("başka gruba ait şarkı için oy reddedilir", ForeignSongRejectsVote),
     ("boş seçim ve şarkı limiti üstü oy reddedilir", EmptyAndOverLimitVotesAreRejected),
@@ -63,6 +65,7 @@ var checks = new (string Name, Func<Task> Run)[]
     ("şema sürüm 1 mevcut konser verilerini koruyarak tercih ve oylama ayarlarını ekler", SchemaVersionOneAddsSetlistPreferences),
     ("şema yükseltmesi sürüm numarasını kaydeder ve tekrar çalıştırılabilir", SchemaMigrationVersionIsTrackedAndIdempotent),
     ("şema sürüm 3 var olan oyları koruyarak kesinleşmiş setlist tablosunu ekler", SchemaVersionThreeAddsFinalizedSetlists),
+    ("şema sürüm 4 mevcut konserleri koruyarak planlı oylama saatlerini ekler", SchemaVersionFourAddsVotingWindow),
     ("bilinmeyen ileri şema sürümü veritabanına dokunmadan reddedilir", FutureSchemaVersionIsRejectedWithoutMutation),
     ("eski makine kapsamlı parola kopyası açılışta kullanıcı kapsamına taşınır", LegacyPasswordCopyMigratesToUserScope),
     ("SQLite aynı bilete aynı şarkının ikinci oyunu engeller", DatabaseRejectsDuplicateVote),
@@ -153,6 +156,53 @@ static async Task ClosedVotingRejectsWithoutConsumingTicket()
         await verify.SaveChangesAsync();
     }
     await VoteAsync(fixture, fixture.TicketId, [fixture.SongOneId]);
+}
+
+static Task VotingWindowUsesInclusiveStartAndExclusiveEnd()
+{
+    var now = new DateTime(2026, 12, 15, 18, 0, 0, DateTimeKind.Utc);
+    var concert = new Konser
+    {
+        KonserAdi = "Zaman penceresi testi", Mekan = "Test", KonserTarihi = DateTime.Today,
+        OylamaBaslangicUtc = now, OylamaBitisUtc = now.AddHours(1)
+    };
+    Assert(OylamaZamanPenceresi.MesajGetir(concert, now) is null, "Başlangıç anında oy kabul edilmeliydi.");
+    Assert(OylamaZamanPenceresi.MesajGetir(concert, now.AddHours(1))?.Contains("sona erdi") == true,
+        "Bitiş anında oy reddedilmeliydi.");
+    concert.OylamaBaslangicUtc = null;
+    concert.OylamaBitisUtc = null;
+    Assert(OylamaZamanPenceresi.MesajGetir(concert, now) is null, "Plan tanımlanmamış eski konserler açık kalmalıydı.");
+    return Task.CompletedTask;
+}
+
+static async Task ScheduledVotingRejectsOutsideWindowWithoutConsumingTicket()
+{
+    await using var fixture = await Fixture.CreateAsync();
+    await using (var setup = fixture.NewContext())
+    {
+        var concert = await setup.Konserler.SingleAsync(x => x.Id == fixture.ConcertId);
+        concert.OylamaBaslangicUtc = DateTime.UtcNow.AddMinutes(5);
+        concert.OylamaBitisUtc = DateTime.UtcNow.AddHours(1);
+        await setup.SaveChangesAsync();
+    }
+
+    await AssertThrowsAsync<InvalidOperationException>(() => VoteAsync(fixture, fixture.TicketId, [fixture.SongOneId]));
+    await using (var verify = fixture.NewContext())
+    {
+        Assert(!await verify.Biletler.Where(x => x.Id == fixture.TicketId).Select(x => x.OyKullanildiMi).SingleAsync(),
+            "Başlangıçtan önce bilet tüketilmemeliydi.");
+        Assert(!await verify.Oylar.AnyAsync(x => x.BiletId == fixture.TicketId), "Başlangıçtan önce oy kaydı oluşmamalıydı.");
+        var concert = await verify.Konserler.SingleAsync(x => x.Id == fixture.ConcertId);
+        concert.OylamaBaslangicUtc = DateTime.UtcNow.AddHours(-2);
+        concert.OylamaBitisUtc = DateTime.UtcNow.AddSeconds(-1);
+        await verify.SaveChangesAsync();
+    }
+
+    await AssertThrowsAsync<InvalidOperationException>(() => VoteAsync(fixture, fixture.TicketId, [fixture.SongOneId]));
+    await using var final = fixture.NewContext();
+    Assert(!await final.Biletler.Where(x => x.Id == fixture.TicketId).Select(x => x.OyKullanildiMi).SingleAsync(),
+        "Bitişten sonra bilet tüketilmemeliydi.");
+    Assert(!await final.Oylar.AnyAsync(x => x.BiletId == fixture.TicketId), "Bitişten sonra oy kaydı oluşmamalıydı.");
 }
 
 static async Task InvalidTicketRejectsVote()
@@ -354,17 +404,23 @@ static async Task ArtistCanCreateConcert()
     await using var fixture = await Fixture.CreateAsync();
     await using (var db = fixture.NewContext())
     {
+        var votingStart = DateTime.UtcNow.AddDays(20);
+        var votingEnd = votingStart.AddHours(6);
         var concert = await new KonserYonetimServisi(db).KonserOlusturAsync(
-            fixture.ArtistId, "  Yaz konseri  ", "  İstanbul Park  ", DateTime.Today.AddDays(90));
+            fixture.ArtistId, "  Yaz konseri  ", "  İstanbul Park  ", DateTime.Today.AddDays(90),
+            oylamaBaslangicUtc: votingStart, oylamaBitisUtc: votingEnd);
         Assert(concert.Id > 0, "Yeni konser veritabanında kimlik almalıydı.");
         Assert(concert.KonserAdi == "Yaz konseri" && concert.Mekan == "İstanbul Park", "Ad ve mekan boşluklardan arındırılmalıydı.");
         Assert(concert.MaxSetlistSarkiSayisi == 15, "Yeni konser varsayılan 15 şarkı limitiyle başlamalıydı.");
+        Assert(concert.OylamaBaslangicUtc == votingStart && concert.OylamaBitisUtc == votingEnd,
+            "Planlı başlangıç ve bitiş UTC olarak saklanmalıydı.");
     }
 
     await using var verify = fixture.NewContext();
     var saved = await verify.Konserler.SingleAsync(x => x.KonserAdi == "Yaz konseri");
     Assert(saved.SanatciId == fixture.ArtistId && saved.KonserTarihi.Date == DateTime.Today.AddDays(90),
         "Konser doğru sanatçıya ve seçilen tarihe kaydedilmeliydi.");
+    Assert(saved.OylamaBaslangicUtc.HasValue && saved.OylamaBitisUtc.HasValue, "Planlanan oylama aralığı veritabanında korunmalıydı.");
 }
 
 static async Task ConcertCreationValidatesInputs()
@@ -378,6 +434,10 @@ static async Task ConcertCreationValidatesInputs()
     await AssertThrowsAsync<InvalidOperationException>(() => service.KonserOlusturAsync(fixture.ArtistId, "Konser", "Salon", DateTime.Today.AddDays(-1)));
     await AssertThrowsAsync<InvalidOperationException>(() => service.KonserOlusturAsync(fixture.ArtistId, "Konser", "Salon", future, 0));
     await AssertThrowsAsync<InvalidOperationException>(() => service.KonserOlusturAsync(fixture.ArtistId, "Konser", "Salon", future, 51));
+    await AssertThrowsAsync<InvalidOperationException>(() => service.KonserOlusturAsync(
+        fixture.ArtistId, "Konser", "Salon", future, oylamaBaslangicUtc: DateTime.UtcNow));
+    await AssertThrowsAsync<InvalidOperationException>(() => service.KonserOlusturAsync(
+        fixture.ArtistId, "Konser", "Salon", future, oylamaBaslangicUtc: future.AddHours(2), oylamaBitisUtc: future.AddHours(1)));
     await AssertThrowsAsync<InvalidOperationException>(() => service.KonserOlusturAsync(0, "Konser", "Salon", future));
     Assert(await db.Konserler.CountAsync() == 1, "Geçersiz konser girişleri hiçbir kayıt oluşturmamalıydı.");
 }
@@ -670,7 +730,7 @@ static async Task ApplicationStartupBacksUpBeforeReopen()
         var options = new DbContextOptionsBuilder<KonserDbContext>().UseSqlite($"Data Source={databasePath}").Options;
         await using var db = new KonserDbContext(options);
         Assert(await db.Sanatcilar.CountAsync() == 10, "Gerçek açılış akışı seed sanatçılarını oluşturmalıydı.");
-        Assert(await GetDatabaseSchemaVersionAsync(db) == 4, "Gerçek açılış şema sürümünü yazmalıydı.");
+        Assert(await GetDatabaseSchemaVersionAsync(db) == 5, "Gerçek açılış şema sürümünü yazmalıydı.");
 
         await using var backup = new SqliteConnection(new SqliteConnectionStringBuilder
         {
@@ -1091,7 +1151,7 @@ static async Task ArtistLoginLockoutSchemaMigrates()
     db.EnsureSchemaUpdates();
     var columns = await GetTableColumnsAsync(db, "Sanatcilar");
     Assert(columns.Contains("BasarisizGirisSayisi") && columns.Contains("GirisKilidiBitisUtc") && columns.Contains("IlkGirisSifreDegisimiZorunlu"), "Açılış yükseltmesi giriş kilidi ve ilk şifre değişimi alanlarını geri eklemeliydi.");
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 4, "Yükseltme tamamlanınca şema sürümü kaydedilmeliydi.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 5, "Yükseltme tamamlanınca şema sürümü kaydedilmeliydi.");
 }
 
 static async Task SchemaVersionOneAddsSetlistPreferences()
@@ -1106,7 +1166,7 @@ static async Task SchemaVersionOneAddsSetlistPreferences()
     var concert = await db.Konserler.SingleAsync(x => x.Id == fixture.ConcertId);
     Assert(!concert.EsitOylarinTamaminiDahilEt && concert.MaxSetlistSarkiSayisi == 2 && concert.OylamaAcikMi,
         "Var olan konser ayarları korunmalı, yeni eşit oy tercihi kapalı ve eski konser oylaması açık başlamalıydı.");
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 4, "Eski sürüm 1 veritabanı sürüm 4'e çıkarılmalıydı.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 5, "Eski sürüm 1 veritabanı sürüm 5'e çıkarılmalıydı.");
     Assert((await GetTableColumnsAsync(db, "KonserSarkiTercihleri")).Contains("SetlisttenCikar"),
         "Şarkı eleme tercih tablosu açılışta eklenmeliydi.");
 }
@@ -1115,14 +1175,14 @@ static async Task SchemaMigrationVersionIsTrackedAndIdempotent()
 {
     await using var fixture = await Fixture.CreateAsync();
     await using var db = fixture.NewContext();
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 4, "İlk şema yükseltmesi sürüm 4 olarak kaydedilmeliydi.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 5, "İlk şema yükseltmesi sürüm 5 olarak kaydedilmeliydi.");
     var columnsBefore = await GetTableColumnsAsync(db, "Sanatcilar");
     await db.Database.ExecuteSqlRawAsync("PRAGMA user_version = 0");
     db.EnsureSchemaUpdates();
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 4, "Eski sürüm tekrar yükseltilince sürüm 4 olarak işaretlenmeliydi.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 5, "Eski sürüm tekrar yükseltilince sürüm 5 olarak işaretlenmeliydi.");
     Assert((await GetTableColumnsAsync(db, "Sanatcilar")).SetEquals(columnsBefore), "Tekrarlanan yükseltme şema alanlarını değiştirmemeliydi.");
     db.EnsureSchemaUpdates();
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 4, "Güncel şema sürümünde yeniden çağrı idempotent kalmalıydı.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 5, "Güncel şema sürümünde yeniden çağrı idempotent kalmalıydı.");
 }
 
 static async Task SchemaVersionThreeAddsFinalizedSetlists()
@@ -1134,9 +1194,28 @@ static async Task SchemaVersionThreeAddsFinalizedSetlists()
     await db.Database.ExecuteSqlRawAsync("PRAGMA user_version = 3");
 
     db.EnsureSchemaUpdates();
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 4, "Şema sürüm 3, 4'e yükseltilmeliydi.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 5, "Şema sürüm 3, 5'e yükseltilmeliydi.");
     Assert((await GetTableColumnsAsync(db, "KesinlesmisSetlistSarkilari")).Contains("SarkiId"), "Kesinleşmiş setlist tablosu eklenmeliydi.");
     Assert(await db.Oylar.CountAsync(x => x.BiletId == fixture.TicketId) == 1, "Yükseltme oy geçmişini korumalıydı.");
+}
+
+static async Task SchemaVersionFourAddsVotingWindow()
+{
+    await using var fixture = await Fixture.CreateAsync();
+    await using var db = fixture.NewContext();
+    var concertBefore = await db.Konserler.AsNoTracking().SingleAsync(x => x.Id == fixture.ConcertId);
+    await db.Database.ExecuteSqlRawAsync("ALTER TABLE Konserler DROP COLUMN OylamaBaslangicUtc");
+    await db.Database.ExecuteSqlRawAsync("ALTER TABLE Konserler DROP COLUMN OylamaBitisUtc");
+    await db.Database.ExecuteSqlRawAsync("PRAGMA user_version = 4");
+
+    db.EnsureSchemaUpdates();
+    var columns = await GetTableColumnsAsync(db, "Konserler");
+    Assert(columns.Contains("OylamaBaslangicUtc") && columns.Contains("OylamaBitisUtc"), "İki planlı saat alanı eklenmeliydi.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 5, "Şema sürüm 4, 5'e yükseltilmeliydi.");
+    var concertAfter = await db.Konserler.AsNoTracking().SingleAsync(x => x.Id == fixture.ConcertId);
+    Assert(concertAfter.KonserAdi == concertBefore.KonserAdi && concertAfter.OylamaAcikMi == concertBefore.OylamaAcikMi
+        && concertAfter.OylamaBaslangicUtc is null && concertAfter.OylamaBitisUtc is null,
+        "Mevcut konser alanları korunmalı ve eski konserin zaman planı boş başlamalıydı.");
 }
 
 static async Task FutureSchemaVersionIsRejectedWithoutMutation()

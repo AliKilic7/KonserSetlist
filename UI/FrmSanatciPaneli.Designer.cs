@@ -24,6 +24,7 @@ partial class FrmSanatciPaneli
     private LabelControl oyKullanimDegeri = null!, toplamOyDegeri = null!, setlistSayisiDegeri = null!;
     private TextEdit yeniKonserAdi = null!, yeniKonserMekani = null!;
     private DateEdit yeniKonserTarihi = null!;
+    private DateEdit yeniOylamaBaslangic = null!, yeniOylamaBitis = null!;
     private SpinEdit yeniKonserLimiti = null!;
     private SimpleButton konserOlustur = null!;
     private SimpleButton setlistKesinlestir = null!;
@@ -302,7 +303,7 @@ partial class FrmSanatciPaneli
         concertHeading.Appearance.Options.UseForeColor = true;
         var concertInstructions = new LabelControl
         {
-            Text = "Etkinlik bilgilerini kaydet. Biletleri daha sonra Bilet aktarım kapısı sekmesinden CSV ile ekleyebilirsin.",
+            Text = "Etkinlik bilgilerini kaydet. Oylama saatleri isteğe bağlıdır; girilirse bu bilgisayarın yerel saatine göre uygulanır. Biletleri sonra CSV ile ekleyebilirsin.",
             Dock = DockStyle.Top,
             Height = 40,
             Appearance = { Font = new Font("Segoe UI", 10F), ForeColor = Color.FromArgb(210, 213, 230) }
@@ -318,6 +319,8 @@ partial class FrmSanatciPaneli
         yeniKonserTarihi.Properties.Mask.EditMask = "dd.MM.yyyy";
         yeniKonserTarihi.Properties.DisplayFormat.FormatString = "dd.MM.yyyy";
         yeniKonserTarihi.Properties.EditFormat.FormatString = "dd.MM.yyyy";
+        yeniOylamaBaslangic = CreateVotingDateEdit("Başlangıç (yerel saat)");
+        yeniOylamaBitis = CreateVotingDateEdit("Bitiş (yerel saat)");
         yeniKonserLimiti = new SpinEdit { EditValue = 15 };
         yeniKonserLimiti.Properties.MinValue = 1;
         yeniKonserLimiti.Properties.MaxValue = 50;
@@ -327,10 +330,12 @@ partial class FrmSanatciPaneli
         var concertLayout = new LayoutControl { Dock = DockStyle.Fill };
         concertLayout.Root.Padding = new DevExpress.XtraLayout.Utils.Padding(0);
         concertLayout.Root.GroupBordersVisible = false;
-        concertLayout.Controls.AddRange([yeniKonserAdi, yeniKonserMekani, yeniKonserTarihi, yeniKonserLimiti, konserOlustur]);
+        concertLayout.Controls.AddRange([yeniKonserAdi, yeniKonserMekani, yeniKonserTarihi, yeniOylamaBaslangic, yeniOylamaBitis, yeniKonserLimiti, konserOlustur]);
         AddConcertLayoutItem(concertLayout.Root, "Konser adı", yeniKonserAdi);
         AddConcertLayoutItem(concertLayout.Root, "Mekan", yeniKonserMekani);
         AddConcertLayoutItem(concertLayout.Root, "Tarih", yeniKonserTarihi);
+        AddConcertLayoutItem(concertLayout.Root, "Oylama başlangıcı · isteğe bağlı", yeniOylamaBaslangic);
+        AddConcertLayoutItem(concertLayout.Root, "Oylama bitişi · isteğe bağlı", yeniOylamaBitis);
         AddConcertLayoutItem(concertLayout.Root, "Setlist şarkı limiti · 1–50", yeniKonserLimiti);
         AddConcertLayoutItem(concertLayout.Root, string.Empty, konserOlustur, textVisible: false);
         concertCard.Controls.Add(concertLayout);
@@ -391,6 +396,18 @@ partial class FrmSanatciPaneli
         Controls.Add(headerStrip);
         headerStrip.BringToFront();
         backdrop.SendToBack();
+    }
+
+    private static DateEdit CreateVotingDateEdit(string prompt)
+    {
+        var edit = new DateEdit();
+        edit.Properties.NullValuePrompt = prompt;
+        edit.Properties.AllowNullInput = DevExpress.Utils.DefaultBoolean.True;
+        edit.Properties.Mask.EditMask = "dd.MM.yyyy HH:mm";
+        edit.Properties.Mask.UseMaskAsDisplayFormat = true;
+        edit.Properties.DisplayFormat.FormatString = "dd.MM.yyyy HH:mm";
+        edit.Properties.EditFormat.FormatString = "dd.MM.yyyy HH:mm";
+        return edit;
     }
 
     private static void AddConcertLayoutItem(LayoutControlGroup root, string caption, Control control, bool textVisible = true)

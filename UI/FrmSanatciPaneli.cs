@@ -125,12 +125,16 @@ public partial class FrmSanatciPaneli : XtraForm
                 yeniKonserAdi.Text,
                 yeniKonserMekani.Text,
                 concertDate,
-                Convert.ToInt32(yeniKonserLimiti.Value));
+                Convert.ToInt32(yeniKonserLimiti.Value),
+                oylamaBaslangicUtc: LocalDateEditToUtc(yeniOylamaBaslangic),
+                oylamaBitisUtc: LocalDateEditToUtc(yeniOylamaBitis));
 
             KonserSecenekleriniYukle(concert.Id);
             yeniKonserAdi.Text = string.Empty;
             yeniKonserMekani.Text = string.Empty;
             yeniKonserTarihi.EditValue = DateTime.Today.AddDays(30);
+            yeniOylamaBaslangic.EditValue = null;
+            yeniOylamaBitis.EditValue = null;
             yeniKonserLimiti.Value = 15;
             tabs.SelectedTabPageIndex = 0;
             Yenile();
@@ -140,6 +144,10 @@ public partial class FrmSanatciPaneli : XtraForm
         }
         catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Konser oluşturulamadı"); }
     }
+
+    private static DateTime? LocalDateEditToUtc(DateEdit edit) => edit.EditValue is DateTime local
+        ? DateTime.SpecifyKind(local, DateTimeKind.Local).ToUniversalTime()
+        : null;
 
     private void KonserSecimiDegisti()
     {
