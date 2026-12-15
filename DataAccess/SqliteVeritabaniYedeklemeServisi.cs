@@ -3,7 +3,7 @@ using System.IO;
 
 namespace KonserSetlist.DataAccess;
 
-/// <summary>Creates a consistent SQLite snapshot before startup schema updates and keeps a small rolling history.</summary>
+/// <summary>Creates validated SQLite snapshots and keeps the rolling startup backup history.</summary>
 public static class SqliteVeritabaniYedeklemeServisi
 {
     public static string? YedekOlustur(string veritabaniYolu, string yedekKlasoru, int saklanacakYedekSayisi = 7)
@@ -18,36 +18,7 @@ public static class SqliteVeritabaniYedeklemeServisi
         var backupPath = Path.Combine(yedekKlasoru, fileName);
         try
         {
-            using (var source = new SqliteConnection(new SqliteConnectionStringBuilder
-                   {
-                       DataSource = Path.GetFullPath(veritabaniYolu),
-                       Pooling = false
-                   }.ToString()))
-            using (var destination = new SqliteConnection(new SqliteConnectionStringBuilder
-                   {
-                       DataSource = Path.GetFullPath(backupPath),
-                       Pooling = false
-                   }.ToString()))
-            {
-                source.Open();
-                source.BackupDatabase(destination);
-            }
-
-            using (var destination = new SqliteConnection(new SqliteConnectionStringBuilder
-                   {
-                       DataSource = Path.GetFullPath(backupPath),
-                       Mode = SqliteOpenMode.ReadOnly,
-                       Pooling = false
-                   }.ToString()))
-            {
-                destination.Open();
-                using var command = destination.CreateCommand();
-                command.CommandText = "PRAGMA integrity_check";
-                var integrity = Convert.ToString(command.ExecuteScalar());
-                if (!string.Equals(integrity, "ok", StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException($"SQLite yedek bütünlük kontrolü başarısız: {integrity}");
-            }
-
+            CreateAndValidateBackup(veritabaniYolu, backupPath);
             foreach (var oldBackup in Directory.EnumerateFiles(yedekKlasoru, "konser-setlist-*.db")
                          .Select(path => new FileInfo(path))
                          .OrderByDescending(file => file.LastWriteTimeUtc)
@@ -62,5 +33,65 @@ public static class SqliteVeritabaniYedeklemeServisi
             catch (IOException) { }
             throw new IOException($"SQLite yedeği oluşturulamadı. Kaynak: '{Path.GetFullPath(veritabaniYolu)}'; hedef: '{Path.GetFullPath(backupPath)}'.", ex);
         }
+    }
+
+    public static string YedegiDisariAktar(string veritabaniYolu, string hedefDosyaYolu)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(veritabaniYolu);
+        ArgumentException.ThrowIfNullOrWhiteSpace(hedefDosyaYolu);
+        var sourcePath = Path.GetFullPath(veritabaniYolu);
+        var destinationPath = Path.GetFullPath(hedefDosyaYolu);
+        if (!File.Exists(sourcePath))
+            throw new FileNotFoundException("Dışa aktarılacak uygulama veritabanı bulunamadı.", sourcePath);
+        if (string.Equals(sourcePath, destinationPath, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Yedek dosyası uygulamanın açık veritabanının üzerine yazamaz.");
+
+        var destinationDirectory = Path.GetDirectoryName(destinationPath)
+            ?? throw new InvalidOperationException("Yedek dosyasının klasörü belirlenemedi.");
+        Directory.CreateDirectory(destinationDirectory);
+        var temporaryPath = Path.Combine(destinationDirectory, $".konser-setlist-backup-{Guid.NewGuid():N}.tmp");
+        try
+        {
+            CreateAndValidateBackup(sourcePath, temporaryPath);
+            File.Move(temporaryPath, destinationPath, overwrite: true);
+            return destinationPath;
+        }
+        catch (Exception ex)
+        {
+            try { if (File.Exists(temporaryPath)) File.Delete(temporaryPath); }
+            catch (IOException) { }
+            throw new IOException($"Veritabanı yedeği dışa aktarılamadı: '{destinationPath}'.", ex);
+        }
+    }
+
+    private static void CreateAndValidateBackup(string sourcePath, string destinationPath)
+    {
+        using (var source = new SqliteConnection(new SqliteConnectionStringBuilder
+               {
+                   DataSource = Path.GetFullPath(sourcePath),
+                   Pooling = false
+               }.ToString()))
+        using (var destination = new SqliteConnection(new SqliteConnectionStringBuilder
+               {
+                   DataSource = Path.GetFullPath(destinationPath),
+                   Pooling = false
+               }.ToString()))
+        {
+            source.Open();
+            source.BackupDatabase(destination);
+        }
+
+        using var validation = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = Path.GetFullPath(destinationPath),
+            Mode = SqliteOpenMode.ReadOnly,
+            Pooling = false
+        }.ToString());
+        validation.Open();
+        using var command = validation.CreateCommand();
+        command.CommandText = "PRAGMA integrity_check";
+        var integrity = Convert.ToString(command.ExecuteScalar());
+        if (!string.Equals(integrity, "ok", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException($"SQLite yedek bütünlük kontrolü başarısız: {integrity}");
     }
 }

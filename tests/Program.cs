@@ -43,6 +43,8 @@ var checks = new (string Name, Func<Task> Run)[]
     ("seyirci oylama ekranında konser adı ve detayları ayrı okunaklı hiyerarşide gösterilir", AudienceVoteScreenHasClearHierarchy),
     ("demo seed her gruba 3 konser ve konser başına 100 bilet verir, tekrar çalışınca çoğaltmaz", DemoSeedIsCompleteAndIdempotent),
     ("uygulama açılış yedeği tutarlı SQLite kopyası oluşturur ve saklama sınırını uygular", DatabaseBackupIsConsistentAndRotates),
+    ("veritabanı yedeği dışa aktarılır, doğrulanır ve var olan yedek güvenli biçimde yenilenir", DatabaseBackupCanBeExportedSafely),
+    ("giriş ekranındaki yedek düğmesi doğrulanmış dışa aktarma akışına bağlıdır", BackupExportIsAvailableFromHome),
     ("veritabanı dizini ortam değişkeniyle yalıtılmış test ve taşınabilir kurulum destekler", DatabaseDirectoryCanBeConfigured),
     ("uygulama gerçek başlangıç akışında şema kurup sonraki açılışta yedek alır", ApplicationStartupBacksUpBeforeReopen),
     ("eski varsayılan şifre ilk giriş zorunluluğu ve PDF kopyasıyla yükseltilir", DefaultPasswordCopyIsRestoredAndForced),
@@ -792,6 +794,74 @@ static Task DatabaseBackupIsConsistentAndRotates()
         try { Directory.Delete(directory, recursive: true); }
         catch (IOException) { }
     }
+    return Task.CompletedTask;
+}
+
+static Task DatabaseBackupCanBeExportedSafely()
+{
+    var directory = Path.Combine(Path.GetTempPath(), "KonserSetlist-Checks", Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(directory);
+    try
+    {
+        var databasePath = Path.Combine(directory, "konser-setlist.db");
+        var backupPath = Path.Combine(directory, "external", "konser-setlist-export.db");
+        using (var source = new SqliteConnection($"Data Source={databasePath};Pooling=False"))
+        {
+            source.Open();
+            using var command = source.CreateCommand();
+            command.CommandText = "CREATE TABLE ExportProbe (Value TEXT NOT NULL); INSERT INTO ExportProbe VALUES ('ilk durum');";
+            command.ExecuteNonQuery();
+        }
+
+        Assert(SqliteVeritabaniYedeklemeServisi.YedegiDisariAktar(databasePath, backupPath) == Path.GetFullPath(backupPath),
+            "Yedek seçilen tam yola aktarılmalıydı.");
+        Assert(ReadBackupProbe(backupPath) == "ilk durum", "Dışa aktarılan SQLite yedeğinde mevcut veri bulunmalıydı.");
+
+        using (var source = new SqliteConnection($"Data Source={databasePath};Pooling=False"))
+        {
+            source.Open();
+            using var command = source.CreateCommand();
+            command.CommandText = "UPDATE ExportProbe SET Value = 'güncel durum'";
+            command.ExecuteNonQuery();
+        }
+        SqliteVeritabaniYedeklemeServisi.YedegiDisariAktar(databasePath, backupPath);
+        Assert(ReadBackupProbe(backupPath) == "güncel durum", "Var olan yedek yeni tutarlı kopyayla değiştirilebilmeliydi.");
+        AssertThrows<InvalidOperationException>(() => SqliteVeritabaniYedeklemeServisi.YedegiDisariAktar(databasePath, databasePath));
+        Assert(ReadBackupProbe(databasePath) == "güncel durum", "Açık uygulama veritabanının üzerine yedek yazılmamalıydı.");
+    }
+    finally
+    {
+        try { Directory.Delete(directory, recursive: true); }
+        catch (IOException) { }
+    }
+    return Task.CompletedTask;
+}
+
+static string ReadBackupProbe(string databasePath)
+{
+    using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+    {
+        DataSource = databasePath,
+        Mode = SqliteOpenMode.ReadOnly,
+        Pooling = false
+    }.ToString());
+    connection.Open();
+    using var command = connection.CreateCommand();
+    command.CommandText = "SELECT Value FROM ExportProbe";
+    return Convert.ToString(command.ExecuteScalar()) ?? string.Empty;
+}
+
+static Task BackupExportIsAvailableFromHome()
+{
+    var uiDirectory = Path.Combine(FindProjectRoot(), "UI");
+    var designer = File.ReadAllText(Path.Combine(uiDirectory, "FrmGiris.Designer.cs"));
+    var form = File.ReadAllText(Path.Combine(uiDirectory, "FrmGiris.cs"));
+    Assert(designer.Contains("Text = \"Veritabanı yedeği\"", StringComparison.Ordinal) &&
+           designer.Contains("Dock = DockStyle.Right", StringComparison.Ordinal) &&
+           form.Contains("yedekDisariAktarBtn.Click", StringComparison.Ordinal) &&
+           form.Contains("YedegiDisariAktar", StringComparison.Ordinal) &&
+           form.Contains("bilet seri numaraları ve grup hesap bilgileri", StringComparison.Ordinal),
+        "Kullanıcı ana ekrandan yedeği indirebilmeli ve dosyanın içerdiği hassas veriyi görmeliydi.");
     return Task.CompletedTask;
 }
 

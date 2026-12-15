@@ -7,6 +7,7 @@ partial class FrmGiris
     private SimpleButton seyirciBtn = null!, sanatciBtn = null!;
     private PanelControl contentHost = null!, navBar = null!;
     private SimpleButton backBtn = null!, forwardBtn = null!;
+    private SimpleButton yedekDisariAktarBtn = null!;
     private KonserArkaPlanPanel homePage = null!;
     private PanelControl homeLayout = null!;
 
@@ -70,6 +71,19 @@ partial class FrmGiris
         navTitle.Appearance.Options.UseFont = true;
         navTitle.Appearance.Options.UseForeColor = true;
         navBar.Controls.AddRange([backBtn, forwardBtn, navTitle]);
+        yedekDisariAktarBtn = new SimpleButton
+        {
+            Text = "Veritabanı yedeği",
+            Dock = DockStyle.Right,
+            Width = 184,
+            Height = 40,
+            Margin = new Padding(8),
+            Appearance = { Font = new Font("Segoe UI", 9F, FontStyle.Bold), BackColor = Color.FromArgb(73, 59, 128), ForeColor = Color.White }
+        };
+        yedekDisariAktarBtn.Appearance.Options.UseFont = true;
+        yedekDisariAktarBtn.Appearance.Options.UseBackColor = true;
+        yedekDisariAktarBtn.Appearance.Options.UseForeColor = true;
+        navBar.Controls.Add(yedekDisariAktarBtn);
         Controls.Add(navBar);
 
         var brand = new LabelControl

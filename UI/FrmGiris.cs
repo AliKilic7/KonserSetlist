@@ -1,5 +1,6 @@
 using DevExpress.XtraEditors;
 using KonserSetlist.DataAccess;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace KonserSetlist.UI;
@@ -20,7 +21,45 @@ public partial class FrmGiris : XtraForm
         sanatciBtn.Click += (_, _) => NavigateToPage(new FrmSanatciGiris(_options));
         backBtn.Click += (_, _) => GoBack();
         forwardBtn.Click += (_, _) => GoForward();
+        yedekDisariAktarBtn.Click += async (_, _) => await VeritabaniYedeginiDisariAktarAsync();
         UpdateNavigationButtons();
+    }
+
+    private async Task VeritabaniYedeginiDisariAktarAsync()
+    {
+        if (KonserMesajKutusu.Show(
+                "Dışa aktarılan yedek bilet seri numaralarını ve sanatçı hesap bilgilerini içerir. Dosyayı yalnızca güvendiğiniz bir konuma kaydedip başkalarıyla paylaşmayın. Devam edilsin mi?",
+                "Yedek verisi hakkında",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning) != DialogResult.Yes)
+            return;
+
+        using var dialog = new SaveFileDialog
+        {
+            Title = "Veritabanı yedeğini kaydet",
+            Filter = "SQLite veritabanı yedeği (*.db)|*.db",
+            DefaultExt = "db",
+            AddExtension = true,
+            OverwritePrompt = true,
+            FileName = $"konser-setlist-yedek-{DateTime.Now:yyyyMMdd-HHmmss}.db"
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+
+        yedekDisariAktarBtn.Enabled = false;
+        try
+        {
+            await using var db = new KonserDbContext(_options);
+            var databasePath = new SqliteConnectionStringBuilder(db.Database.GetConnectionString()).DataSource;
+            var exportedPath = await Task.Run(() => SqliteVeritabaniYedeklemeServisi.YedegiDisariAktar(databasePath, dialog.FileName));
+            KonserMesajKutusu.Show(
+                $"Doğrulanmış veritabanı yedeği kaydedildi:\n{exportedPath}\n\nDosyada bilet seri numaraları ve grup hesap bilgileri bulunur. Güvenli konumda saklayın.",
+                "Yedek hazır");
+        }
+        catch (Exception ex)
+        {
+            KonserMesajKutusu.Show(ex.Message, "Yedek dışa aktarılamadı", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        finally { yedekDisariAktarBtn.Enabled = true; }
     }
 
     private void NavigateToPage(XtraForm page)
