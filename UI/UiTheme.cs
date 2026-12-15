@@ -169,17 +169,21 @@ internal static class UiTheme
 
     private static void StyleEditor(BaseEdit editor)
     {
-        editor.Properties.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
+        editor.Properties.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.Simple;
         editor.Properties.Appearance.Font = BodyFont;
         editor.Properties.Appearance.Options.UseFont = true;
         editor.Properties.Appearance.BackColor = Surface;
+        editor.Properties.Appearance.BorderColor = Color.FromArgb(72, 68, 108);
         editor.Properties.Appearance.ForeColor = Text;
         editor.Properties.Appearance.Options.UseBackColor = true;
+        editor.Properties.Appearance.Options.UseBorderColor = true;
         editor.Properties.Appearance.Options.UseForeColor = true;
         editor.Properties.AppearanceFocused.BackColor = Color.FromArgb(39, 35, 66);
+        editor.Properties.AppearanceFocused.BorderColor = Primary;
         editor.Properties.AppearanceFocused.ForeColor = Color.White;
         editor.Properties.AppearanceFocused.Font = BodyFont;
         editor.Properties.AppearanceFocused.Options.UseBackColor = true;
+        editor.Properties.AppearanceFocused.Options.UseBorderColor = true;
         editor.Properties.AppearanceFocused.Options.UseForeColor = true;
         editor.Properties.AppearanceFocused.Options.UseFont = true;
     }
@@ -258,12 +262,19 @@ internal static class UiTheme
 
         tabs.AppearancePage.Header.BackColor = Color.FromArgb(34, 31, 57);
         tabs.AppearancePage.Header.ForeColor = Color.FromArgb(212, 207, 230);
+        tabs.AppearancePage.Header.Font = new Font("Segoe UI", 10F, FontStyle.Bold, GraphicsUnit.Point);
         tabs.AppearancePage.Header.Options.UseBackColor = true;
         tabs.AppearancePage.Header.Options.UseForeColor = true;
+        tabs.AppearancePage.Header.Options.UseFont = true;
         tabs.AppearancePage.HeaderActive.BackColor = Color.FromArgb(83, 57, 130);
         tabs.AppearancePage.HeaderActive.ForeColor = Color.White;
+        tabs.AppearancePage.HeaderActive.Font = new Font("Segoe UI", 10F, FontStyle.Bold, GraphicsUnit.Point);
         tabs.AppearancePage.HeaderActive.Options.UseBackColor = true;
         tabs.AppearancePage.HeaderActive.Options.UseForeColor = true;
+        tabs.AppearancePage.HeaderActive.Options.UseFont = true;
+        // Fixed header widths create comfortable horizontal breathing room around each caption.
+        tabs.HeaderAutoFill = DevExpress.Utils.DefaultBoolean.False;
+        tabs.TabPageWidth = 192;
         tabs.AppearancePage.PageClient.BackColor = Background;
         tabs.AppearancePage.PageClient.Options.UseBackColor = true;
 

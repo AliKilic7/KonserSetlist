@@ -29,6 +29,8 @@ var checks = new (string Name, Func<Task> Run)[]
     ("konser planlama geçersiz alanları ve başka sanatçıyı reddeder", ConcertCreationValidatesInputs),
     ("seyirci seçimi yalnızca 1 ile konser limiti arasındaysa gönderilebilir", VotingSelectionIsBounded),
     ("UI kaynakları standart WinForms görsel kontrollerine veya eski layout panellerine dönmez", UiUsesDevExpressControls),
+    ("giriş ekranları yeniden boyutlandırıldığında iki sütunlu kompozisyonu ortalar", AuthScreensUseResponsiveCenteredLayouts),
+    ("UI editörleri net odak çerçevesi ve tutarlı DevExpress SVG ikonları kullanır", UiThemeAndSvgIconsAreConsistent),
     ("uygulama başlangıcı DirectX çizimini ve WXI vektör temasını etkinleştirir", UiStartupUsesModernRendering),
     ("yarı saydam kartlar yüksek DPI ekranlarda köşe ölçüsünü ve çizgi kalınlığını ölçekler", GlassCardsScaleWithDpi),
     ("setlist AI açıklama alanı kullanılmadığında grid için yer bırakır", AiSetlistOutputStartsCollapsed),
@@ -408,6 +410,53 @@ static Task UiUsesDevExpressControls()
             .Where(source => Regex.IsMatch(source, @"\bpartial\s+class\s+Frm", RegexOptions.CultureInvariant))
             .All(source => Regex.IsMatch(source, @"partial\s+class\s+Frm\w*\s*:\s*XtraForm\b", RegexOptions.CultureInvariant)),
         "Her ekran DevExpress XtraForm tabanlı olmalıydı.");
+    return Task.CompletedTask;
+}
+
+static Task AuthScreensUseResponsiveCenteredLayouts()
+{
+    var uiDirectory = Path.Combine(FindProjectRoot(), "UI");
+    var main = File.ReadAllText(Path.Combine(uiDirectory, "FrmGiris.Designer.cs"));
+    var artist = File.ReadAllText(Path.Combine(uiDirectory, "FrmSanatciGiris.Designer.cs"));
+    var audience = File.ReadAllText(Path.Combine(uiDirectory, "FrmSeyirciGiris.Designer.cs"));
+    foreach (var source in new[] { main, artist, audience })
+        Assert(source.Contains("ClientSize.Width - compositionWidth", StringComparison.Ordinal) &&
+               source.Contains(".Resize +=", StringComparison.Ordinal) &&
+               source.Contains("DeviceDpi / 96f", StringComparison.Ordinal),
+            "Her giriş düzeni kullanılabilir alana ve DPI ölçeğine göre yeniden ortalanmalıydı.");
+    Assert(main.Contains("Font = new Font(\"Segoe UI\", 26F, FontStyle.Bold)", StringComparison.Ordinal) &&
+           artist.Contains("Font = new Font(\"Segoe UI\", 26F, FontStyle.Bold)", StringComparison.Ordinal) &&
+           audience.Contains("Font = new Font(\"Segoe UI\", 26F, FontStyle.Bold)", StringComparison.Ordinal),
+        "Üç giriş ekranının kahraman başlığı 26pt kalın olmalıydı.");
+    return Task.CompletedTask;
+}
+
+static Task UiThemeAndSvgIconsAreConsistent()
+{
+    var uiDirectory = Path.Combine(FindProjectRoot(), "UI");
+    var theme = File.ReadAllText(Path.Combine(uiDirectory, "UiTheme.cs"));
+    var artist = File.ReadAllText(Path.Combine(uiDirectory, "FrmSanatciPaneli.Designer.cs"));
+    var main = File.ReadAllText(Path.Combine(uiDirectory, "FrmGiris.Designer.cs"));
+    Assert(theme.Contains("BorderStyles.Simple", StringComparison.Ordinal) &&
+           theme.Contains("Color.FromArgb(72, 68, 108)", StringComparison.Ordinal) &&
+           theme.Contains("AppearanceFocused.BorderColor = Primary", StringComparison.Ordinal) &&
+           theme.Contains("AppearancePage.HeaderActive.Font = new Font(\"Segoe UI\", 10F, FontStyle.Bold", StringComparison.Ordinal),
+        "Editör çerçeveleri ve sekme başlıkları ortak temaya uymalıydı.");
+    Assert(artist.Contains("Font = new Font(\"Segoe UI\", 8.5F, FontStyle.Bold)", StringComparison.Ordinal) &&
+           artist.Contains("Font = new Font(\"Segoe UI\", 16F, FontStyle.Bold)", StringComparison.Ordinal) &&
+           artist.Contains("new GlassCardPanel { Dock = DockStyle.Fill, Padding = new Padding(24) }", StringComparison.Ordinal),
+        "KPI kartları belirgin olmalı, CSV aktarımı cam kart içinde kalmalıydı.");
+    Assert(main.Contains("UiTheme.SetSvgIcon(seyirciBtn", StringComparison.Ordinal) &&
+           main.Contains("UiTheme.SetSvgIcon(sanatciBtn", StringComparison.Ordinal) &&
+           artist.Contains("UiTheme.SetSvgIcon(optimize", StringComparison.Ordinal) &&
+           artist.Contains("UiTheme.SetSvgIcon(pdf", StringComparison.Ordinal) &&
+           artist.Contains("UiTheme.SetSvgIcon(excel", StringComparison.Ordinal) &&
+           artist.Contains("UiTheme.SetSvgIcon(ekle", StringComparison.Ordinal) &&
+           artist.Contains("UiTheme.SetSvgIcon(cover", StringComparison.Ordinal) &&
+           artist.Contains("UiTheme.SetSvgIcon(biletCsvSablon", StringComparison.Ordinal) &&
+           artist.Contains("UiTheme.SetSvgIcon(biletCsvAktar", StringComparison.Ordinal) &&
+           artist.Contains("UiTheme.SetSvgIcon(biletIptalCsv", StringComparison.Ordinal),
+        "İstenen giriş ve sanatçı eylemleri için DevExpress SVG ikonları atanmalıydı.");
     return Task.CompletedTask;
 }
 

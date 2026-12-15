@@ -8,6 +8,7 @@ partial class FrmGiris
     private PanelControl contentHost = null!, navBar = null!;
     private SimpleButton backBtn = null!, forwardBtn = null!;
     private KonserArkaPlanPanel homePage = null!;
+    private PanelControl homeLayout = null!;
 
     private void InitializeComponent()
     {
@@ -22,6 +23,9 @@ partial class FrmGiris
 
         contentHost = new PanelControl { Dock = DockStyle.Fill, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
         homePage = new KonserArkaPlanPanel { Dock = DockStyle.Fill };
+        homeLayout = new PanelControl { Dock = DockStyle.Fill, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
+        homeLayout.Appearance.Options.UseBackColor = true;
+        homePage.Controls.Add(homeLayout);
         contentHost.Controls.Add(homePage);
         Controls.Add(contentHost);
 
@@ -71,7 +75,7 @@ partial class FrmGiris
         var brand = new LabelControl
         {
             Text = "CANLI MÜZİK · CANLI SETLİST",
-            Location = new Point(74, 110),
+            Location = Point.Empty,
             Size = new Size(480, 28),
             AutoSizeMode = LabelAutoSizeMode.None,
             Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.FromArgb(246, 167, 205) }
@@ -82,10 +86,10 @@ partial class FrmGiris
         var title = new LabelControl
         {
             Text = "BU GECE\nSAHNE SENİN.",
-            Location = new Point(70, 155),
+            Location = Point.Empty,
             Size = new Size(535, 150),
             AutoSizeMode = LabelAutoSizeMode.None,
-            Appearance = { Font = new Font("Segoe UI", 18F, FontStyle.Bold), ForeColor = Color.White }
+            Appearance = { Font = new Font("Segoe UI", 26F, FontStyle.Bold), ForeColor = Color.White }
         };
         title.Appearance.Options.UseForeColor = true;
         title.Appearance.Options.UseFont = true;
@@ -93,7 +97,7 @@ partial class FrmGiris
         var subtitle = new LabelControl
         {
             Text = "Şarkılarını seç.\nKonserin ritmine sen yön ver.",
-            Location = new Point(76, 326),
+            Location = Point.Empty,
             Size = new Size(460, 68),
             AutoSizeMode = LabelAutoSizeMode.None,
             Appearance = { Font = new Font("Segoe UI", 10F), ForeColor = Color.FromArgb(220, 225, 239) }
@@ -104,10 +108,10 @@ partial class FrmGiris
         var note = new LabelControl
         {
             Text = "HER OY, GECENİN AKIŞINI DEĞİŞTİRİR",
-            Location = new Point(78, 582),
+            Location = Point.Empty,
             Size = new Size(450, 22),
             AutoSizeMode = LabelAutoSizeMode.None,
-            Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.FromArgb(246, 167, 205) }
+            Appearance = { Font = new Font("Segoe UI", 9F, FontStyle.Regular), ForeColor = Color.FromArgb(246, 167, 205) }
         };
         note.Appearance.Options.UseForeColor = true;
         note.Appearance.Options.UseFont = true;
@@ -115,9 +119,8 @@ partial class FrmGiris
         var card = new GlassCardPanel
         {
             BackColor = Color.Transparent,
-            Location = new Point(652, 78),
-            Size = new Size(438, 520),
-            Anchor = AnchorStyles.Top | AnchorStyles.Right
+            Location = Point.Empty,
+            Size = new Size(438, 520)
         };
         var cardTitle = new LabelControl
         {
@@ -150,6 +153,8 @@ partial class FrmGiris
         seyirciBtn.Appearance.Options.UseBackColor = true;
         seyirciBtn.Appearance.Options.UseForeColor = true;
         seyirciBtn.Appearance.Options.UseFont = true;
+        UiTheme.SetSvgIcon(seyirciBtn, "svgimages/outlook%20inspired/employees.svg", new Size(28, 28), ImageLocation.MiddleLeft);
+        seyirciBtn.ImageOptions.ImageToTextAlignment = ImageAlignToText.LeftCenter;
 
         sanatciBtn = new SimpleButton
         {
@@ -161,6 +166,8 @@ partial class FrmGiris
         sanatciBtn.Appearance.Options.UseBackColor = true;
         sanatciBtn.Appearance.Options.UseForeColor = true;
         sanatciBtn.Appearance.Options.UseFont = true;
+        UiTheme.SetSvgIcon(sanatciBtn, "svgimages/business%20objects/bo_employee.svg", new Size(28, 28), ImageLocation.MiddleLeft);
+        sanatciBtn.ImageOptions.ImageToTextAlignment = ImageAlignToText.LeftCenter;
 
         var footnote = new LabelControl
         {
@@ -168,11 +175,27 @@ partial class FrmGiris
             Location = new Point(38, 425),
             Size = new Size(350, 48),
             AutoSizeMode = LabelAutoSizeMode.None,
-            Appearance = { Font = new Font("Segoe UI", 10F), ForeColor = Color.FromArgb(180, 188, 211) }
+            Appearance = { Font = new Font("Segoe UI", 9F), ForeColor = Color.FromArgb(180, 188, 211) }
         };
         footnote.Appearance.Options.UseForeColor = true;
         footnote.Appearance.Options.UseFont = true;
         card.Controls.AddRange([cardTitle, cardPrompt, seyirciBtn, sanatciBtn, footnote]);
-        homePage.Controls.AddRange([brand, title, subtitle, note, card]);
+        homeLayout.Controls.AddRange([brand, title, subtitle, note, card]);
+        void LayoutHomeComposition()
+        {
+            var scale = homeLayout.DeviceDpi / 96f;
+            var gap = (int)Math.Round(48 * scale);
+            var compositionWidth = title.Width + gap + card.Width;
+            var left = Math.Max((int)Math.Round(24 * scale), (homeLayout.ClientSize.Width - compositionWidth) / 2);
+            var cardTop = Math.Max((int)Math.Round(16 * scale), (homeLayout.ClientSize.Height - card.Height) / 2);
+            title.Location = new Point(left, cardTop + (int)Math.Round(82 * scale));
+            brand.Location = new Point(left + (int)Math.Round(4 * scale), cardTop + (int)Math.Round(32 * scale));
+            subtitle.Location = new Point(left + (int)Math.Round(6 * scale), cardTop + (int)Math.Round(258 * scale));
+            note.Location = new Point(left + (int)Math.Round(8 * scale), cardTop + (int)Math.Round(476 * scale));
+            card.Location = new Point(left + title.Width + gap, cardTop);
+        }
+        homeLayout.Resize += (_, _) => LayoutHomeComposition();
+        homeLayout.DpiChangedAfterParent += (_, _) => LayoutHomeComposition();
+        LayoutHomeComposition();
     }
 }

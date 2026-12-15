@@ -58,7 +58,7 @@ partial class FrmSeyirciOylama
         {
             Dock = DockStyle.Fill,
             AutoSizeMode = LabelAutoSizeMode.None,
-            Appearance = { Font = new Font("Segoe UI", 10F), ForeColor = Color.FromArgb(198, 201, 220) }
+            Appearance = { Font = new Font("Segoe UI", 9F), ForeColor = Color.FromArgb(198, 201, 220) }
         };
         konserDetay.Appearance.Options.UseFont = true;
         konserDetay.Appearance.Options.UseForeColor = true;

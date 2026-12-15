@@ -38,7 +38,7 @@ partial class FrmSanatciPaneli
         // Keep its minimum within the parent viewport at the app's minimum size.
         MinimumSize = new Size(1100, 600);
         AutoScaleMode = AutoScaleMode.Font;
-        Padding = new Padding(0, 48, 0, 0);
+        Padding = Padding.Empty;
         StartPosition = FormStartPosition.CenterParent;
         BackColor = Color.FromArgb(9, 12, 27);
 
@@ -48,15 +48,36 @@ partial class FrmSanatciPaneli
         sifreDegistir = new SimpleButton
         {
             Text = "Şifremi değiştir",
-            Location = new Point(915, 8),
-            Width = 160,
-            Height = 32,
-            Anchor = AnchorStyles.Top | AnchorStyles.Right,
+            Dock = DockStyle.Right,
+            Width = 180,
+            Height = 40,
             Appearance = { BackColor = Color.FromArgb(73, 59, 128), ForeColor = Color.White }
         };
         sifreDegistir.Appearance.Options.UseBackColor = true;
         sifreDegistir.Appearance.Options.UseForeColor = true;
-        Controls.Add(sifreDegistir);
+        var headerStrip = new PanelControl
+        {
+            Dock = DockStyle.Top,
+            Height = 56,
+            Padding = new Padding(16, 8, 16, 8),
+            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+            Appearance = { BackColor = Color.FromArgb(13, 17, 34) }
+        };
+        headerStrip.Appearance.Options.UseBackColor = true;
+        var headerTitle = new LabelControl
+        {
+            Text = "SANATÇI / GRUP YÖNETİMİ",
+            Dock = DockStyle.Left,
+            Width = 320,
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.FromArgb(225, 220, 242) }
+        };
+        headerTitle.Appearance.Options.UseFont = true;
+        headerTitle.Appearance.Options.UseForeColor = true;
+        headerTitle.Appearance.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Center;
+        headerTitle.Appearance.Options.UseTextOptions = true;
+        headerStrip.Controls.Add(sifreDegistir);
+        headerStrip.Controls.Add(headerTitle);
 
         tabs = new XtraTabControl { Dock = DockStyle.Fill };
         var setlistPage = new XtraTabPage { Text = "Canlı setlist" };
@@ -82,8 +103,14 @@ partial class FrmSanatciPaneli
         limitVazgec.Enabled = false;
         yenile = MakeButton("Yenile (5 sn)", new Point(596, 17), 84, Color.FromArgb(73, 59, 128));
         pdf = MakeButton("PDF dışa aktar", new Point(686, 17), 108);
+        UiTheme.SetSvgIcon(pdf, "svgimages/export/exporttopdf.svg", new Size(18, 18), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        pdf.ImageOptions.ImageToTextAlignment = DevExpress.XtraEditors.ImageAlignToText.LeftCenter;
         excel = MakeButton("Excel dışa aktar", new Point(800, 17), 112);
+        UiTheme.SetSvgIcon(excel, "svgimages/export/exporttoxlsx.svg", new Size(18, 18), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        excel.ImageOptions.ImageToTextAlignment = DevExpress.XtraEditors.ImageAlignToText.LeftCenter;
         optimize = MakeButton("AI ile sırala", new Point(918, 17), 166, Color.FromArgb(191, 48, 111));
+        UiTheme.SetSvgIcon(optimize, "svgimages/icon%20builder/business_idea.svg", new Size(20, 20), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        optimize.ImageOptions.ImageToTextAlignment = DevExpress.XtraEditors.ImageAlignToText.LeftCenter;
 
         esitOylarinTamaminiDahilEt = new CheckEdit
         {
@@ -229,8 +256,14 @@ partial class FrmSanatciPaneli
         biletKonserSec.Properties.NullText = "Önce konser seçin";
 
         biletCsvSablon = MakeButton("CSV şablonu indir", new Point(30, 260), 190, Color.FromArgb(73, 59, 128));
+        UiTheme.SetSvgIcon(biletCsvSablon, "svgimages/export/exporttocsv.svg", new Size(20, 20), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        biletCsvSablon.ImageOptions.ImageToTextAlignment = DevExpress.XtraEditors.ImageAlignToText.LeftCenter;
         biletCsvAktar = MakeButton("Bilet CSV dosyası yükle", new Point(238, 260), 230, Color.FromArgb(191, 48, 111));
+        UiTheme.SetSvgIcon(biletCsvAktar, "svgimages/scheduling/import.svg", new Size(20, 20), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        biletCsvAktar.ImageOptions.ImageToTextAlignment = DevExpress.XtraEditors.ImageAlignToText.LeftCenter;
         biletIptalCsv = MakeButton("İptal / iade CSV uygula", new Point(486, 260), 220, Color.FromArgb(112, 48, 65));
+        UiTheme.SetSvgIcon(biletIptalCsv, "svgimages/xaf/action_localizationimport.svg", new Size(20, 20), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        biletIptalCsv.ImageOptions.ImageToTextAlignment = DevExpress.XtraEditors.ImageAlignToText.LeftCenter;
         biletDurumu = new LabelControl
         {
             Location = new Point(30, 330),
@@ -246,11 +279,15 @@ partial class FrmSanatciPaneli
             Location = new Point(30, 382),
             Size = new Size(990, 50),
             AutoSizeMode = LabelAutoSizeMode.None,
-            Appearance = { Font = new Font("Segoe UI", 10F), ForeColor = Color.FromArgb(191, 183, 210) }
+            Appearance = { Font = new Font("Segoe UI", 9F), ForeColor = Color.FromArgb(191, 183, 210) }
         };
         ticketNote.Appearance.Options.UseForeColor = true;
         ticketNote.Appearance.Options.UseFont = true;
-        biletPage.Controls.AddRange([ticketTitle, ticketInstructions, ticketConcertLabel, biletKonserSec, biletCsvSablon, biletCsvAktar, biletIptalCsv, biletDurumu, ticketNote]);
+        var ticketBackdrop = new KonserArkaPlanPanel { Dock = DockStyle.Fill, Padding = new Padding(24) };
+        var ticketCard = new GlassCardPanel { Dock = DockStyle.Fill, Padding = new Padding(24) };
+        ticketCard.Controls.AddRange([ticketTitle, ticketInstructions, ticketConcertLabel, biletKonserSec, biletCsvSablon, biletCsvAktar, biletIptalCsv, biletDurumu, ticketNote]);
+        ticketBackdrop.Controls.Add(ticketCard);
+        biletPage.Controls.Add(ticketBackdrop);
 
         var concertBackdrop = new KonserArkaPlanPanel { Dock = DockStyle.Fill, Padding = new Padding(24) };
         var concertCard = new GlassCardPanel { Dock = DockStyle.Fill, Padding = new Padding(24) };
@@ -303,9 +340,13 @@ partial class FrmSanatciPaneli
         concertPage.Controls.Add(concertBackdrop);
 
         ekle = MakeButton("Şarkı / Cover ekle", Point.Empty, 170, Color.FromArgb(73, 59, 128));
+        UiTheme.SetSvgIcon(ekle, "svgimages/actions/new.svg", new Size(20, 20), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        ekle.ImageOptions.ImageToTextAlignment = DevExpress.XtraEditors.ImageAlignToText.LeftCenter;
         duzenle = MakeButton("Seçileni düzenle", Point.Empty, 130);
         sil = MakeButton("Seçileni sil", Point.Empty, 130);
         cover = MakeButton("AI cover önerisi al", Point.Empty, 170, Color.FromArgb(191, 48, 111));
+        UiTheme.SetSvgIcon(cover, "svgimages/icon%20builder/business_idea.svg", new Size(20, 20), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        cover.ImageOptions.ImageToTextAlignment = DevExpress.XtraEditors.ImageAlignToText.LeftCenter;
         repertuvarGrid = new GridControl { Name = "repertuvarGrid", Dock = DockStyle.Fill, MinimumSize = new Size(0, 240) };
         repertuvarView = new GridView();
         repertuvarGrid.MainView = repertuvarView;
@@ -347,6 +388,8 @@ partial class FrmSanatciPaneli
         UiTheme.Apply(biletPage);
         UiTheme.Apply(concertPage);
         Controls.Add(tabs);
+        Controls.Add(headerStrip);
+        headerStrip.BringToFront();
         backdrop.SendToBack();
     }
 
@@ -378,7 +421,7 @@ partial class FrmSanatciPaneli
         var card = new PanelControl
         {
             Location = location,
-            Size = new Size(width, 42),
+            Size = new Size(width, 52),
             BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
             Appearance = { BackColor = Color.FromArgb(31, 34, 56) }
         };
@@ -386,7 +429,7 @@ partial class FrmSanatciPaneli
         var accent = new PanelControl
         {
             Location = new Point(8, 8),
-            Size = new Size(3, 26),
+            Size = new Size(3, 36),
             BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
             Appearance = { BackColor = Color.FromArgb(191, 48, 111) }
         };
@@ -395,19 +438,19 @@ partial class FrmSanatciPaneli
         {
             Text = title,
             Location = new Point(19, 5),
-            Size = new Size(width - 25, 13),
+            Size = new Size(width - 25, 15),
             AutoSizeMode = LabelAutoSizeMode.None,
-            Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.FromArgb(178, 177, 200) }
+            Appearance = { Font = new Font("Segoe UI", 8.5F, FontStyle.Bold), ForeColor = Color.FromArgb(178, 177, 200) }
         };
         caption.Appearance.Options.UseFont = true;
         caption.Appearance.Options.UseForeColor = true;
         valueLabel = new LabelControl
         {
             Text = "—",
-            Location = new Point(19, 18),
-            Size = new Size(width - 25, 20),
+            Location = new Point(19, 21),
+            Size = new Size(width - 25, 26),
             AutoSizeMode = LabelAutoSizeMode.None,
-            Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.White }
+            Appearance = { Font = new Font("Segoe UI", 16F, FontStyle.Bold), ForeColor = Color.White }
         };
         valueLabel.Appearance.Options.UseFont = true;
         valueLabel.Appearance.Options.UseForeColor = true;

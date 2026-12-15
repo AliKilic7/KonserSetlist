@@ -6,6 +6,7 @@ partial class FrmSeyirciGiris
 {
     private TextEdit seriNo = null!;
     private SimpleButton girisBtn = null!, geriBtn = null!;
+    private PanelControl splitLayout = null!;
 
     private void InitializeComponent()
     {
@@ -18,29 +19,37 @@ partial class FrmSeyirciGiris
         BackColor = Color.FromArgb(9, 12, 27);
 
         var backdrop = new KonserArkaPlanPanel { Dock = DockStyle.Fill };
+        splitLayout = new PanelControl
+        {
+            Dock = DockStyle.Fill,
+            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+            Appearance = { BackColor = Color.Transparent }
+        };
+        splitLayout.Appearance.Options.UseBackColor = true;
+        backdrop.Controls.Add(splitLayout);
         Controls.Add(backdrop);
         var title = new LabelControl
         {
             Text = "GECENİN\nŞARKILARINI\nSEN SEÇ.",
-            Location = new Point(48, 125),
+            Location = Point.Empty,
             Size = new Size(370, 185),
             AutoSizeMode = LabelAutoSizeMode.None,
-            Appearance = { Font = new Font("Segoe UI", 18F, FontStyle.Bold), ForeColor = Color.White }
+            Appearance = { Font = new Font("Segoe UI", 26F, FontStyle.Bold), ForeColor = Color.White }
         };
         title.Appearance.Options.UseForeColor = true;
         title.Appearance.Options.UseFont = true;
         var info = new LabelControl
         {
             Text = "Biletini doğrula, favori parçalarına\noy ver ve setlistin parçası ol.",
-            Location = new Point(53, 335),
+            Location = Point.Empty,
             Size = new Size(370, 64),
             AutoSizeMode = LabelAutoSizeMode.None,
-            Appearance = { Font = new Font("Segoe UI", 10F), ForeColor = Color.FromArgb(219, 223, 238) }
+            Appearance = { Font = new Font("Segoe UI", 9F), ForeColor = Color.FromArgb(219, 223, 238) }
         };
         info.Appearance.Options.UseForeColor = true;
         info.Appearance.Options.UseFont = true;
 
-        var card = new GlassCardPanel { Location = new Point(448, 80), Size = new Size(368, 376), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+        var card = new GlassCardPanel { Location = Point.Empty, Size = new Size(368, 376) };
         var cardTitle = new LabelControl
         {
             Text = "Biletin hazır mı?",
@@ -72,7 +81,21 @@ partial class FrmSeyirciGiris
         geriBtn.ImageOptions.ImageToTextAlignment = DevExpress.XtraEditors.ImageAlignToText.LeftCenter;
         geriBtn.Appearance.Options.UseForeColor = true;
         card.Controls.AddRange([cardTitle, instruction, seriNo, girisBtn, geriBtn]);
-        backdrop.Controls.AddRange([title, info, card]);
+        splitLayout.Controls.AddRange([title, info, card]);
+        void LayoutAudienceLogin()
+        {
+            var scale = splitLayout.DeviceDpi / 96f;
+            var gap = (int)Math.Round(48 * scale);
+            var compositionWidth = title.Width + gap + card.Width;
+            var left = Math.Max((int)Math.Round(24 * scale), (splitLayout.ClientSize.Width - compositionWidth) / 2);
+            var cardTop = Math.Max((int)Math.Round(16 * scale), (splitLayout.ClientSize.Height - card.Height) / 2);
+            title.Location = new Point(left, cardTop + (int)Math.Round(32 * scale));
+            info.Location = new Point(left + (int)Math.Round(5 * scale), title.Bottom + (int)Math.Round(20 * scale));
+            card.Location = new Point(left + title.Width + gap, cardTop);
+        }
+        splitLayout.Resize += (_, _) => LayoutAudienceLogin();
+        splitLayout.DpiChangedAfterParent += (_, _) => LayoutAudienceLogin();
+        LayoutAudienceLogin();
         AcceptButton = girisBtn;
         CancelButton = geriBtn;
     }
