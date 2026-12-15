@@ -345,7 +345,17 @@ public partial class FrmSanatciPaneli : XtraForm
             var concert = db.Konserler.SingleOrDefault(x => x.Id == Convert.ToInt32(konserSec.EditValue) && x.SanatciId == _sanatciId)
                 ?? throw new InvalidOperationException("Seçili konser bulunamadı.");
             var songs = new SetlistYoneticisi(db).DinamikSetlistGetir(concert);
-            output.Text = await Program.AiServisi().SetlistOptimizeEtAsync(concert, songs);
+            var answer = await Program.AiServisi().SetlistOptimizeEtAsync(concert, songs);
+            if (answer.StartsWith("Gemini ", StringComparison.Ordinal))
+            {
+                output.Text = answer;
+                return;
+            }
+
+            var order = SetlistSahneSiraCozumleyici.Coz(answer, songs);
+            var songsById = songs.ToDictionary(song => song.Id);
+            output.Text = string.Join(Environment.NewLine + Environment.NewLine, order.Select((item, index) =>
+                $"{index + 1:00}. {songsById[item.SarkiId].Ad} · {songsById[item.SarkiId].SureFormatliGetir()}\n{item.GecisNedeni}"));
         }
         catch (Exception ex) { XtraMessageBox.Show(ex.Message, "AI hatası"); }
     });

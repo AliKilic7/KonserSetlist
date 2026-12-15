@@ -63,6 +63,7 @@ var checks = new (string Name, Func<Task> Run)[]
     ("geçmiş konser biletleri oy geçmişini koruyarak arşivlenir", ExpiredTicketsAreArchivedWithoutLosingVotes),
     ("bilet aramada yeni seri önce gelir ve eski seri yine açıklanabilir", CurrentSerialWinsOverArchivedSerial),
     ("Gemini anahtarı URL yerine başlıkta taşınır ve yanıt parçaları birleştirilir", GeminiKeyStaysOutOfUrlAndResponsePartsAreCombined),
+    ("AI sahne sırası kimlikleri doğrular ve seçili şarkıların tamamını bir kez döndürür", AiSetlistOrderIsValidated),
     ("Gemini anahtarı yokken ağ isteği gönderilmez", GeminiMissingKeyDoesNotCallApi),
     ("Gemini kullanım sınırı anlaşılır hata mesajı verir", GeminiRateLimitIsExplained),
     ("Gemini engellenen yanıtı neden bilgisiyle açıklar", GeminiBlockedResponseIsExplained),
@@ -328,11 +329,19 @@ static Task UiUsesDevExpressControls()
 static Task UiStartupUsesModernRendering()
 {
     var program = File.ReadAllText(Path.Combine(FindProjectRoot(), "Program.cs"));
+    var project = File.ReadAllText(Path.Combine(FindProjectRoot(), "KonserSetlist.csproj"));
+    var theme = File.ReadAllText(Path.Combine(FindProjectRoot(), "UI", "UiTheme.cs"));
     var directX = program.IndexOf("WindowsFormsSettings.ForceDirectXPaint()", StringComparison.Ordinal);
     var skin = program.IndexOf("UserLookAndFeel.Default.SetSkinStyle(\"WXI\")", StringComparison.Ordinal);
     var initialization = program.IndexOf("ApplicationConfiguration.Initialize()", StringComparison.Ordinal);
     Assert(directX >= 0 && skin >= 0 && initialization >= 0 && directX < initialization && skin < initialization,
         "DirectX ve WXI ayarları WinForms başlatılmadan önce uygulanmalıydı.");
+    Assert(project.Contains("<ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>", StringComparison.Ordinal),
+        "Farklı ölçekli ekranlarda net görüntü için PerMonitorV2 DPI modu etkin olmalıydı.");
+    Assert(theme.Contains("new(\"Segoe UI\", 10F", StringComparison.Ordinal) &&
+           theme.Contains("view.RowHeight = 40", StringComparison.Ordinal) &&
+           theme.Contains("view.ColumnPanelRowHeight = 44", StringComparison.Ordinal),
+        "Ortak tema okunabilir yazı tipini ve grid satır ölçülerini uygulamalıydı.");
     return Task.CompletedTask;
 }
 
@@ -1122,6 +1131,28 @@ static async Task GeminiKeyStaysOutOfUrlAndResponsePartsAreCombined()
     Assert(answer == "Birinci satır\nİkinci satır", "Yanıtın tüm metin parçaları birleştirilmeliydi.");
     Assert(requestUri is not null && !requestUri.Query.Contains("secret", StringComparison.Ordinal), "API anahtarı URL içinde olmamalıydı.");
     Assert(sentApiKey == "never-in-url-secret", "API anahtarı x-goog-api-key başlığında gönderilmeliydi.");
+}
+
+static Task AiSetlistOrderIsValidated()
+{
+    var songs = new List<Sarki>
+    {
+        new OrijinalSarki { Id = 101, Ad = "Açılış", SureSaniye = 180, SanatciId = 1 },
+        new CoverSarki { Id = 202, Ad = "Final", SureSaniye = 220, SanatciId = 1, OrijinalSanatci = "Örnek", DuzenlemeNotu = "Hızlı" }
+    };
+    const string valid = "```json\n{\"songs\":[{\"id\":202,\"reason\":\"Enerjiyi yükseltir\"},{\"id\":101,\"reason\":\"Finale güçlü giriş\"}]}\n```";
+    var ordered = SetlistSahneSiraCozumleyici.Coz(valid, songs);
+    Assert(ordered.Select(x => x.SarkiId).SequenceEqual([202, 101]), "AI sırası verilen şarkı kimliklerini seçtiği sırada döndürmeliydi.");
+    Assert(ordered.All(x => !string.IsNullOrWhiteSpace(x.GecisNedeni)), "Her sırada Türkçe geçiş gerekçesi bulunmalıydı.");
+
+    AssertThrows<InvalidOperationException>(() => SetlistSahneSiraCozumleyici.Coz(
+        "{\"songs\":[{\"id\":202,\"reason\":\"A\"}]}", songs));
+    AssertThrows<InvalidOperationException>(() => SetlistSahneSiraCozumleyici.Coz(
+        "{\"songs\":[{\"id\":202,\"reason\":\"A\"},{\"id\":202,\"reason\":\"B\"}]}", songs));
+    AssertThrows<InvalidOperationException>(() => SetlistSahneSiraCozumleyici.Coz(
+        "{\"songs\":[{\"id\":202,\"reason\":\"A\"},{\"id\":999,\"reason\":\"B\"}]}", songs));
+    AssertThrows<FormatException>(() => SetlistSahneSiraCozumleyici.Coz("not JSON", songs));
+    return Task.CompletedTask;
 }
 
 static async Task GeminiRateLimitIsExplained()

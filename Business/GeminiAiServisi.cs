@@ -19,11 +19,14 @@ public sealed class GeminiAiServisi(HttpClient http, string? apiKey, string mode
         if (secilenSarkilar.Count == 0)
             return Task.FromResult("Sıralanacak şarkı yok. Önce repertuvara şarkı ekleyin.");
         var liste = string.Join("\n", secilenSarkilar.Select((s, i) =>
-            $"{i + 1}. {s.Ad} ({s.SureFormatliGetir()}, {s.Tur}, {s.SahneBilgisiGetir()})"));
+            $"{i + 1}. id={s.Id} | {s.Ad} ({s.SureFormatliGetir()}, {s.Tur}, {s.SahneBilgisiGetir()})"));
         var prompt = $"Konser: {konser.KonserAdi}, {konser.Mekan}. " +
             "Aşağıdaki şarkıları konser enerjisi ve tempo geçişlerine göre ideal sahne sırasına diz. " +
-            "Güçlü bir açılış ve etkili bir kapanış/encore oluştur. Türkçe, numaralı liste ver ve " +
-            "her şarkının yanına önceki şarkıdan geçiş nedenini kısa şekilde yaz. Şarkı adlarını değiştirme.\n" + liste;
+            "Güçlü bir açılış ve etkili bir kapanış/encore oluştur. Yanıtta yalnız JSON kullan: " +
+            "{\"songs\":[{\"id\":123,\"reason\":\"Türkçe kısa sahne geçişi açıklaması\"}]}. " +
+            "Verilen her şarkı kimliğini tam bir kez kullan; yeni kimlik veya şarkı ekleme. " +
+            "İlk açıklama açılış etkisini, diğer açıklamalar önceki parçadan geçişi ve son açıklama kapanışı anlatsın. " +
+            "Şarkı adlarını ve kimliklerini değiştirme.\n" + liste;
         return SorAsync(prompt);
     }
 

@@ -31,7 +31,7 @@ partial class FrmSeyirciGiris
         title.Appearance.Options.UseFont = true;
         var info = new LabelControl
         {
-            Text = "Biletini doğrula, favori parçalarına\nov ver ve setlistin parçası ol.",
+            Text = "Biletini doğrula, favori parçalarına\noy ver ve setlistin parçası ol.",
             Location = new Point(53, 335),
             Size = new Size(370, 64),
             AutoSizeMode = LabelAutoSizeMode.None,

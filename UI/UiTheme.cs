@@ -1,4 +1,5 @@
 using System.Drawing.Drawing2D;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using DevExpress.Images;
 using DevExpress.LookAndFeel;
@@ -18,25 +19,37 @@ internal static class UiTheme
     private static readonly Color Primary = Color.FromArgb(191, 48, 111);
     private static readonly Color Secondary = Color.FromArgb(89, 70, 161);
     private static readonly Color Text = Color.FromArgb(239, 238, 248);
+    private static readonly Font BodyFont = new("Segoe UI", 10F, FontStyle.Regular, GraphicsUnit.Point);
+    private static readonly Font GridHeaderFont = new("Segoe UI", 9.5F, FontStyle.Bold, GraphicsUnit.Point);
+    private static readonly ConditionalWeakTable<Control, object> StyledControls = new();
 
     [DllImport("dwmapi.dll", PreserveSig = true)]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int valueSize);
 
     public static void Apply(Control root)
     {
-        if (root is XtraForm form)
+        if (root is XtraForm form && MarkStyled(form))
         {
             form.HandleCreated += (_, _) => ApplyWindowChrome(form);
             if (form.IsHandleCreated) ApplyWindowChrome(form);
+            form.Font = BodyFont;
         }
         foreach (Control control in Traverse(root))
         {
+            if (!MarkStyled(control)) continue;
             if (control is SimpleButton button) StyleButton(button);
             if (control is BaseEdit editor) StyleEditor(editor);
             if (control is GridControl grid) StyleGrid(grid);
             if (control is XtraTabControl tabs) StyleTabs(tabs);
             if (control is MemoEdit memo) StyleMemo(memo);
         }
+    }
+
+    private static bool MarkStyled(Control control)
+    {
+        if (StyledControls.TryGetValue(control, out _)) return false;
+        StyledControls.Add(control, new object());
+        return true;
     }
 
     public static SvgImage GetSvgImage(string resourceKey) => ImageResourceCache.Default.GetSvgImage(resourceKey);
@@ -116,6 +129,11 @@ internal static class UiTheme
         button.AllowFocus = true;
         button.TabStop = true;
         button.ShowFocusRectangle = DevExpress.Utils.DefaultBoolean.False;
+        if (!button.Appearance.Options.UseFont)
+        {
+            button.Appearance.Font = new Font(BodyFont, FontStyle.Bold);
+            button.Appearance.Options.UseFont = true;
+        }
         button.Enter += (_, _) => button.Appearance.BackColor = Color.FromArgb(
             Math.Min(accent.R + 20, 255), Math.Min(accent.G + 20, 255), Math.Min(accent.B + 20, 255));
         button.Leave += (_, _) => button.Appearance.BackColor = accent;
@@ -152,14 +170,18 @@ internal static class UiTheme
     private static void StyleEditor(BaseEdit editor)
     {
         editor.Properties.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
+        editor.Properties.Appearance.Font = BodyFont;
+        editor.Properties.Appearance.Options.UseFont = true;
         editor.Properties.Appearance.BackColor = Surface;
         editor.Properties.Appearance.ForeColor = Text;
         editor.Properties.Appearance.Options.UseBackColor = true;
         editor.Properties.Appearance.Options.UseForeColor = true;
         editor.Properties.AppearanceFocused.BackColor = Color.FromArgb(39, 35, 66);
         editor.Properties.AppearanceFocused.ForeColor = Color.White;
+        editor.Properties.AppearanceFocused.Font = BodyFont;
         editor.Properties.AppearanceFocused.Options.UseBackColor = true;
         editor.Properties.AppearanceFocused.Options.UseForeColor = true;
+        editor.Properties.AppearanceFocused.Options.UseFont = true;
     }
 
     private static void StyleGrid(GridControl grid)
@@ -185,28 +207,40 @@ internal static class UiTheme
         view.Appearance.Empty.Options.UseBackColor = true;
         view.Appearance.HeaderPanel.BackColor = Color.FromArgb(56, 45, 91);
         view.Appearance.HeaderPanel.ForeColor = Color.White;
+        view.Appearance.HeaderPanel.Font = GridHeaderFont;
         view.Appearance.HeaderPanel.Options.UseBackColor = true;
         view.Appearance.HeaderPanel.Options.UseForeColor = true;
+        view.Appearance.HeaderPanel.Options.UseFont = true;
         view.Appearance.Row.BackColor = Surface;
         view.Appearance.Row.ForeColor = Text;
+        view.Appearance.Row.Font = BodyFont;
         view.Appearance.Row.Options.UseBackColor = true;
         view.Appearance.Row.Options.UseForeColor = true;
+        view.Appearance.Row.Options.UseFont = true;
         view.Appearance.EvenRow.BackColor = SurfaceAlternate;
         view.Appearance.EvenRow.ForeColor = Text;
+        view.Appearance.EvenRow.Font = BodyFont;
         view.Appearance.EvenRow.Options.UseBackColor = true;
         view.Appearance.EvenRow.Options.UseForeColor = true;
+        view.Appearance.EvenRow.Options.UseFont = true;
         view.Appearance.FocusedRow.BackColor = Color.FromArgb(83, 57, 130);
         view.Appearance.FocusedRow.ForeColor = Color.White;
+        view.Appearance.FocusedRow.Font = BodyFont;
         view.Appearance.FocusedRow.Options.UseBackColor = true;
         view.Appearance.FocusedRow.Options.UseForeColor = true;
+        view.Appearance.FocusedRow.Options.UseFont = true;
         view.Appearance.SelectedRow.BackColor = Color.FromArgb(133, 43, 91);
         view.Appearance.SelectedRow.ForeColor = Color.White;
+        view.Appearance.SelectedRow.Font = BodyFont;
         view.Appearance.SelectedRow.Options.UseBackColor = true;
         view.Appearance.SelectedRow.Options.UseForeColor = true;
+        view.Appearance.SelectedRow.Options.UseFont = true;
         view.Appearance.HotTrackedRow.BackColor = Color.FromArgb(46, 43, 73);
         view.Appearance.HotTrackedRow.ForeColor = Text;
+        view.Appearance.HotTrackedRow.Font = BodyFont;
         view.Appearance.HotTrackedRow.Options.UseBackColor = true;
         view.Appearance.HotTrackedRow.Options.UseForeColor = true;
+        view.Appearance.HotTrackedRow.Options.UseFont = true;
         view.Appearance.FooterPanel.BackColor = Background;
         view.Appearance.FooterPanel.ForeColor = Text;
         view.Appearance.FooterPanel.Options.UseBackColor = true;
@@ -246,6 +280,8 @@ internal static class UiTheme
 
     private static void StyleMemo(MemoEdit memo)
     {
+        memo.Properties.Appearance.Font = BodyFont;
+        memo.Properties.Appearance.Options.UseFont = true;
         memo.Properties.Appearance.BackColor = Surface;
         memo.Properties.Appearance.ForeColor = Text;
         memo.Properties.Appearance.Options.UseBackColor = true;
@@ -262,8 +298,10 @@ internal static class UiTheme
             // the button surface, including nested XtraForm pages.
             var bounds = Rectangle.Inflate(control.ClientRectangle, -2, -2);
             if (bounds.Width <= 0 || bounds.Height <= 0) return;
+            var scale = control.DeviceDpi / 96f;
+            var scaledRadius = Math.Max(1, (int)Math.Round(radius * scale));
             using var path = new GraphicsPath();
-            var diameter = Math.Min(radius * 2, Math.Min(bounds.Width, bounds.Height));
+            var diameter = Math.Min(scaledRadius * 2, Math.Min(bounds.Width, bounds.Height));
             path.AddArc(bounds.Left, bounds.Top, diameter, diameter, 180, 90);
             path.AddArc(bounds.Right - diameter, bounds.Top, diameter, diameter, 270, 90);
             path.AddArc(bounds.Right - diameter, bounds.Bottom - diameter, diameter, diameter, 0, 90);
@@ -276,6 +314,7 @@ internal static class UiTheme
 
         UpdateRegion();
         control.Resize += (_, _) => UpdateRegion();
+        control.DpiChangedAfterParent += (_, _) => UpdateRegion();
         control.Disposed += (_, _) => control.Region?.Dispose();
     }
 }

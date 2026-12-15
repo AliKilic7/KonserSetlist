@@ -94,7 +94,7 @@ partial class FrmSanatciPaneli
         var oyKullanimKarti = CreateMetricCard("OY KULLANAN BİLET", out oyKullanimDegeri, new Point(20, 61), 145);
         var toplamOyKarti = CreateMetricCard("TOPLAM OY", out toplamOyDegeri, new Point(175, 61), 145);
         var setlistKarti = CreateMetricCard("SETLİST", out setlistSayisiDegeri, new Point(330, 61), 170);
-        grid = new GridControl { Location = new Point(20, 108), Size = new Size(1055, 347), Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right };
+        grid = new GridControl { Dock = DockStyle.Fill, MinimumSize = new Size(0, 220) };
         view = new GridView();
         grid.MainView = view;
         grid.ViewCollection.Add(view);
@@ -104,23 +104,76 @@ partial class FrmSanatciPaneli
         view.OptionsBehavior.EditorShowMode = DevExpress.Utils.EditorShowMode.MouseDown;
         view.OptionsView.ShowGroupPanel = false;
         view.OptionsSelection.EnableAppearanceFocusedCell = false;
+        view.OptionsView.ColumnAutoWidth = true;
+        view.OptionsView.ShowIndicator = false;
         view.Columns.Clear();
-        output = new MemoEdit { Location = new Point(20, 470), Size = new Size(1055, 220) };
-        output.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+        output = new MemoEdit { Dock = DockStyle.Fill, MinimumSize = new Size(0, 140) };
         output.Properties.ReadOnly = true;
+        output.Properties.ScrollBars = ScrollBars.Vertical;
         setlistSure = new LabelControl
         {
-            Location = new Point(22, 459),
-            Size = new Size(1000, 20),
-            Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
+            Dock = DockStyle.Fill,
+            MinimumSize = new Size(0, 28),
             AutoSizeMode = LabelAutoSizeMode.None,
             Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.White }
         };
         setlistSure.Appearance.Options.UseForeColor = true;
         setlistSure.Appearance.Options.UseFont = true;
-        output.Location = new Point(20, 486);
-        output.Height = 204;
-        setlistPage.Controls.AddRange([konserSec, limitLabel, limit, limitKaydet, limitVazgec, yenile, pdf, excel, optimize, esitOylarinTamaminiDahilEt, oyKullanimKarti, toplamOyKarti, setlistKarti, grid, setlistSure, output]);
+
+        var setlistToolbar = new PanelControl
+        {
+            Dock = DockStyle.Top,
+            Height = 62,
+            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+            Padding = new Padding(8),
+            Appearance = { BackColor = Color.Transparent }
+        };
+        setlistToolbar.Appearance.Options.UseBackColor = true;
+        konserSec.Location = new Point(16, 8);
+        limitLabel.Location = new Point(296, 16);
+        limit.Location = new Point(360, 8);
+        limitKaydet.Location = new Point(432, 8);
+        limitVazgec.Location = new Point(512, 8);
+        yenile.Location = new Point(592, 8);
+        pdf.Location = new Point(680, 8);
+        excel.Location = new Point(792, 8);
+        optimize.Location = new Point(912, 8);
+        setlistToolbar.Controls.AddRange([konserSec, limitLabel, limit, limitKaydet, limitVazgec, yenile, pdf, excel, optimize]);
+
+        var setlistMetrics = new PanelControl
+        {
+            Dock = DockStyle.Top,
+            Height = 58,
+            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+            Padding = new Padding(8),
+            Appearance = { BackColor = Color.Transparent }
+        };
+        setlistMetrics.Appearance.Options.UseBackColor = true;
+        oyKullanimKarti.Location = new Point(16, 8);
+        toplamOyKarti.Location = new Point(176, 8);
+        setlistKarti.Location = new Point(336, 8);
+        esitOylarinTamaminiDahilEt.Location = new Point(520, 16);
+        setlistMetrics.Controls.AddRange([oyKullanimKarti, toplamOyKarti, setlistKarti, esitOylarinTamaminiDahilEt]);
+
+        var setlistLayout = new PanelControl
+        {
+            Dock = DockStyle.Fill,
+            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+            Padding = new Padding(16, 8, 16, 16),
+            Appearance = { BackColor = Color.Transparent }
+        };
+        setlistLayout.Appearance.Options.UseBackColor = true;
+        setlistPage.Controls.Add(setlistLayout);
+        setlistLayout.Controls.Add(grid);
+        setlistLayout.Controls.Add(setlistSure);
+        setlistLayout.Controls.Add(output);
+        grid.Dock = DockStyle.Fill;
+        setlistSure.Dock = DockStyle.Bottom;
+        setlistSure.Height = 32;
+        output.Dock = DockStyle.Bottom;
+        output.Height = 196;
+        setlistPage.Controls.Add(setlistMetrics);
+        setlistPage.Controls.Add(setlistToolbar);
 
         var ticketTitle = new LabelControl
         {
@@ -230,18 +283,44 @@ partial class FrmSanatciPaneli
         concertBackdrop.Controls.Add(concertCard);
         concertPage.Controls.Add(concertBackdrop);
 
-        ekle = MakeButton("Şarkı / Cover ekle", new Point(20, 18), 170, Color.FromArgb(73, 59, 128));
-        duzenle = MakeButton("Seçileni düzenle", new Point(205, 18), 130);
-        sil = MakeButton("Seçileni sil", new Point(350, 18), 130);
-        cover = MakeButton("AI cover önerisi al", new Point(495, 18), 170, Color.FromArgb(191, 48, 111));
-        repertuvarGrid = new GridControl { Name = "repertuvarGrid", Location = new Point(20, 65), Size = new Size(1055, 600), Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right };
+        ekle = MakeButton("Şarkı / Cover ekle", Point.Empty, 170, Color.FromArgb(73, 59, 128));
+        duzenle = MakeButton("Seçileni düzenle", Point.Empty, 130);
+        sil = MakeButton("Seçileni sil", Point.Empty, 130);
+        cover = MakeButton("AI cover önerisi al", Point.Empty, 170, Color.FromArgb(191, 48, 111));
+        repertuvarGrid = new GridControl { Name = "repertuvarGrid", Dock = DockStyle.Fill, MinimumSize = new Size(0, 240) };
         repertuvarView = new GridView();
         repertuvarGrid.MainView = repertuvarView;
         repertuvarGrid.ViewCollection.Add(repertuvarView);
         repertuvarView.OptionsView.ShowGroupPanel = false;
         repertuvarView.OptionsView.EnableAppearanceEvenRow = true;
         repertuvarView.OptionsBehavior.Editable = false;
-        repertuvarPage.Controls.AddRange([ekle, duzenle, sil, cover, repertuvarGrid]);
+        repertuvarView.OptionsView.ColumnAutoWidth = true;
+        repertuvarView.OptionsView.ShowIndicator = false;
+        var repertuvarToolbar = new PanelControl
+        {
+            Dock = DockStyle.Top,
+            Height = 62,
+            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+            Padding = new Padding(8),
+            Appearance = { BackColor = Color.Transparent }
+        };
+        repertuvarToolbar.Appearance.Options.UseBackColor = true;
+        ekle.Location = new Point(16, 8);
+        duzenle.Location = new Point(200, 8);
+        sil.Location = new Point(344, 8);
+        cover.Location = new Point(488, 8);
+        repertuvarToolbar.Controls.AddRange([ekle, duzenle, sil, cover]);
+        var repertuvarLayout = new PanelControl
+        {
+            Dock = DockStyle.Fill,
+            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+            Padding = new Padding(16, 8, 16, 16),
+            Appearance = { BackColor = Color.Transparent }
+        };
+        repertuvarLayout.Appearance.Options.UseBackColor = true;
+        repertuvarLayout.Controls.Add(repertuvarGrid);
+        repertuvarPage.Controls.Add(repertuvarLayout);
+        repertuvarPage.Controls.Add(repertuvarToolbar);
 
         UiTheme.Apply(tabs);
         UiTheme.Apply(setlistPage);

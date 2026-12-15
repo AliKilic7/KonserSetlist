@@ -15,10 +15,11 @@ partial class FrmSeyirciOylama
     private void InitializeComponent()
     {
         Text = "Seyirci Oylaması";
-        Width = 900;
-        Height = 650;
+        ClientSize = new Size(900, 650);
+        MinimumSize = new Size(860, 580);
         AutoScaleMode = AutoScaleMode.Font;
         StartPosition = FormStartPosition.CenterParent;
+        Font = new Font("Segoe UI", 10F);
         BackColor = Color.FromArgb(9, 12, 27);
 
         var backdrop = new KonserArkaPlanPanel { Dock = DockStyle.Fill, Padding = new Padding(24) };
