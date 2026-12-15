@@ -8,6 +8,7 @@ public partial class FrmSanatciPaneli : XtraForm
     private bool _settingControls;
     private bool _limitDirty;
     private bool _aiRequestRunning;
+    private bool _setlistFinalized;
     private int? _loadedConcertId;
     private List<SetlistGridRow> _latestSetlistRows = [];
     private sealed record SetlistGridRow(int Id, string Ad, string Tur, string Tip, string Sure, int Oy, int GecmisOy, int? SetlistSirasi, bool Dahil);
@@ -58,6 +59,7 @@ public partial class FrmSanatciPaneli : XtraForm
         limitVazgec.Click += (_, _) => LimitVazgec();
         esitOylarinTamaminiDahilEt.CheckedChanged += (_, _) => EsitOyTercihiDegisti();
         oylamaAcik.CheckedChanged += (_, _) => OylamaAcikligiDegisti();
+        setlistKesinlestir.Click += async (_, _) => await SetlistKesinlestirAsync();
         view.CellValueChanged += (_, e) =>
         {
             if (_settingControls || e.Column.FieldName != nameof(SetlistGridRow.Dahil) || _loadedConcertId is null) return;
@@ -254,8 +256,29 @@ public partial class FrmSanatciPaneli : XtraForm
         }
     }
 
+    private async Task SetlistKesinlestirAsync()
+    {
+        if (_loadedConcertId is null || _setlistFinalized) return;
+        if (XtraMessageBox.Show(
+                "Bu işlem oylamayı kapatır ve mevcut oy sırasını bu konser için kalıcı olarak sabitler. Kesinleştirildikten sonra setlist sırası, şarkı seçimi ve oylama değiştirilemez. Devam edilsin mi?",
+                "Setlisti kesinleştir",
+                System.Windows.Forms.MessageBoxButtons.YesNo,
+                System.Windows.Forms.MessageBoxIcon.Warning) != System.Windows.Forms.DialogResult.Yes)
+            return;
+
+        try
+        {
+            await using var db = new KonserDbContext(_options);
+            var count = await new SetlistKesinlestirmeServisi(db).KesinlestirAsync(_sanatciId, _loadedConcertId.Value);
+            Yenile(sessiz: true);
+            XtraMessageBox.Show($"Setlist kesinleştirildi. {count} şarkı kayda alındı; oylama kapatıldı.", "Setlist kilitlendi");
+        }
+        catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Setlist kesinleştirilemedi"); }
+    }
+
     private void SarkiDahilTercihiniKaydet()
     {
+        if (_setlistFinalized) return;
         try
         {
             var rowHandle = view.FocusedRowHandle;
@@ -286,22 +309,26 @@ public partial class FrmSanatciPaneli : XtraForm
 
             _settingControls = true;
             _loadedConcertId = concert?.Id;
+            _setlistFinalized = concert is not null && db.KesinlesmisSetlistSarkilari.Any(x => x.KonserId == concert.Id);
             _limitDirty = false;
-            limit.Enabled = concert is not null;
+            limit.Enabled = concert is not null && !_setlistFinalized;
             limitKaydet.Enabled = false;
             limitVazgec.Enabled = false;
             if (concert is not null) limit.Value = concert.MaxSetlistSarkiSayisi;
             else limit.Value = 15;
-            esitOylarinTamaminiDahilEt.Enabled = concert is not null;
+            esitOylarinTamaminiDahilEt.Enabled = concert is not null && !_setlistFinalized;
             esitOylarinTamaminiDahilEt.Checked = concert?.EsitOylarinTamaminiDahilEt ?? false;
-            oylamaAcik.Enabled = concert is not null;
-            oylamaAcik.Checked = concert?.OylamaAcikMi ?? false;
+            oylamaAcik.Enabled = concert is not null && !_setlistFinalized;
+            oylamaAcik.Checked = !_setlistFinalized && (concert?.OylamaAcikMi ?? false);
+            setlistKesinlestir.Visible = concert is not null && !_setlistFinalized;
+            setlistKesinlestir.Enabled = concert is not null && !_setlistFinalized;
             _settingControls = false;
 
             if (concert is null)
             {
                 grid.DataSource = Array.Empty<object>();
                 _latestSetlistRows = [];
+                setlistKesinlestir.Enabled = false;
                 biletDurumu.Text = "";
                 oyKullanimDegeri.Text = toplamOyDegeri.Text = setlistSayisiDegeri.Text = "—";
                 return;
@@ -317,7 +344,9 @@ public partial class FrmSanatciPaneli : XtraForm
             toplamOyDegeri.Text = $"{candidates.Sum(x => x.Oy):N0}";
             setlistSayisiDegeri.Text = $"{setlist.Count} / {concert.MaxSetlistSarkiSayisi}";
             var setlistRanks = setlist.Select((song, index) => (song.Id, Rank: index + 1)).ToDictionary(x => x.Id, x => x.Rank);
-            setlistSure.Text = $"Setlist {setlist.Count}/{concert.MaxSetlistSarkiSayisi} şarkı · Toplam süre: {SetlistSureHesaplayici.Formatla(SetlistSureHesaplayici.ToplamSaniye(setlist))} · İndirmeden önce aday listesindeki işaretleri kaldırarak şarkı eleyebilirsiniz.";
+            setlistSure.Text = _setlistFinalized
+                ? $"KESİNLEŞMİŞ SETLİST · {setlist.Count} şarkı · Toplam süre: {SetlistSureHesaplayici.Formatla(SetlistSureHesaplayici.ToplamSaniye(setlist))} · Oylama ve sıra kilitlendi."
+                : $"Setlist {setlist.Count}/{concert.MaxSetlistSarkiSayisi} şarkı · Toplam süre: {SetlistSureHesaplayici.Formatla(SetlistSureHesaplayici.ToplamSaniye(setlist))} · İndirmeden önce aday listesindeki işaretleri kaldırarak şarkı eleyebilirsiniz.";
             var rows = candidates.Select(x => new SetlistGridRow(
                 x.Sarki.Id, x.Sarki.Ad, x.Sarki.Tur, x.Sarki is CoverSarki ? "Cover" : "Orijinal",
                 x.Sarki.SureFormatliGetir(), x.Oy, x.GecmisOy,
@@ -330,7 +359,7 @@ public partial class FrmSanatciPaneli : XtraForm
             view.Columns[nameof(SetlistGridRow.Dahil)].Caption = "Adaylara dahil";
             foreach (DevExpress.XtraGrid.Columns.GridColumn column in view.Columns)
                 column.OptionsColumn.AllowEdit = false;
-            view.Columns[nameof(SetlistGridRow.Dahil)].OptionsColumn.AllowEdit = true;
+            view.Columns[nameof(SetlistGridRow.Dahil)].OptionsColumn.AllowEdit = !_setlistFinalized;
             view.Columns[nameof(SetlistGridRow.Dahil)].OptionsColumn.FixedWidth = true;
             view.Columns[nameof(SetlistGridRow.Dahil)].Width = 100;
             view.Columns[nameof(SetlistGridRow.GecmisOy)].Visible = false;
@@ -339,6 +368,7 @@ public partial class FrmSanatciPaneli : XtraForm
             view.Columns[nameof(SetlistGridRow.Oy)].VisibleIndex = 2;
             view.Columns[nameof(SetlistGridRow.Ad)].VisibleIndex = 3;
             view.Columns[nameof(SetlistGridRow.Id)].Visible = false;
+            setlistKesinlestir.Enabled = !_setlistFinalized && setlist.Count > 0;
             if (focusedRowId is not null)
             {
                 var restoredRow = view.LocateByValue("Id", focusedRowId.Value);

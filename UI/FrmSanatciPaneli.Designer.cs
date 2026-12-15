@@ -26,6 +26,7 @@ partial class FrmSanatciPaneli
     private DateEdit yeniKonserTarihi = null!;
     private SpinEdit yeniKonserLimiti = null!;
     private SimpleButton konserOlustur = null!;
+    private SimpleButton setlistKesinlestir = null!;
     private SimpleButton yenile = null!, limitKaydet = null!, limitVazgec = null!, ekle = null!, duzenle = null!, sil = null!, optimize = null!, cover = null!, pdf = null!, excel = null!, sifreDegistir = null!, biletCsvAktar = null!, biletCsvSablon = null!, biletIptalCsv = null!;
 
     private void InitializeComponent()
@@ -104,6 +105,9 @@ partial class FrmSanatciPaneli
         oylamaAcik.Properties.Appearance.ForeColor = Color.White;
         oylamaAcik.Properties.Appearance.Options.UseForeColor = true;
         oylamaAcik.ToolTip = "Kapalıyken seyirciler yeni oy gönderemez. Daha önce oy kullanan bilet tekrar kullanılamaz.";
+        setlistKesinlestir = MakeButton("Setlisti kesinleştir", new Point(840, 48), 188, Color.FromArgb(191, 48, 111));
+        setlistKesinlestir.Enabled = false;
+        setlistKesinlestir.ToolTip = "Oylamayı kapatır ve sıralamayı bu konser için kalıcı olarak sabitler.";
         var oyKullanimKarti = CreateMetricCard("OY KULLANAN BİLET", out oyKullanimDegeri, new Point(20, 61), 145);
         var toplamOyKarti = CreateMetricCard("TOPLAM OY", out toplamOyDegeri, new Point(175, 61), 145);
         var setlistKarti = CreateMetricCard("SETLİST", out setlistSayisiDegeri, new Point(330, 61), 170);
@@ -157,7 +161,7 @@ partial class FrmSanatciPaneli
         var setlistMetrics = new PanelControl
         {
             Dock = DockStyle.Top,
-            Height = 58,
+            Height = 96,
             BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
             Padding = new Padding(8),
             Appearance = { BackColor = Color.Transparent }
@@ -167,7 +171,8 @@ partial class FrmSanatciPaneli
         toplamOyKarti.Location = new Point(176, 8);
         setlistKarti.Location = new Point(336, 8);
         esitOylarinTamaminiDahilEt.Location = new Point(520, 16);
-        setlistMetrics.Controls.AddRange([oyKullanimKarti, toplamOyKarti, setlistKarti, esitOylarinTamaminiDahilEt, oylamaAcik]);
+        oylamaAcik.Location = new Point(520, 52);
+        setlistMetrics.Controls.AddRange([oyKullanimKarti, toplamOyKarti, setlistKarti, esitOylarinTamaminiDahilEt, oylamaAcik, setlistKesinlestir]);
 
         var setlistLayout = new PanelControl
         {

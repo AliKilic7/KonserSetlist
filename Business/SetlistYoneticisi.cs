@@ -11,6 +11,19 @@ public class SetlistYoneticisi(KonserDbContext db) : ISetlistOlusturucu
 {
     public List<Sarki> DinamikSetlistGetir(Konser konser)
     {
+        var finalizedIds = db.KesinlesmisSetlistSarkilari.AsNoTracking()
+            .Where(x => x.KonserId == konser.Id)
+            .OrderBy(x => x.Sira)
+            .Select(x => x.SarkiId)
+            .ToArray();
+        if (finalizedIds.Length > 0)
+        {
+            var songsById = db.Sarkilar.AsNoTracking()
+                .Where(x => finalizedIds.Contains(x.Id))
+                .ToDictionary(x => x.Id);
+            return finalizedIds.Where(songsById.ContainsKey).Select(id => songsById[id]).ToList();
+        }
+
         var candidates = SetlistAdaylariniGetir(konser).Where(x => x.Dahil).ToList();
         var top = candidates.Take(konser.MaxSetlistSarkiSayisi).ToList();
         if (!konser.EsitOylarinTamaminiDahilEt || top.Count == 0) return top.Select(x => x.Sarki).ToList();
@@ -64,6 +77,8 @@ public class SetlistYoneticisi(KonserDbContext db) : ISetlistOlusturucu
 
     public void SarkiTercihiniKaydet(int konserId, int sarkiId, bool dahil)
     {
+        if (db.KesinlesmisSetlistSarkilari.Any(x => x.KonserId == konserId))
+            throw new InvalidOperationException("Setlist kesinleşti. Kesinleşmiş şarkı seçimi değiştirilemez.");
         var preference = db.KonserSarkiTercihleri.SingleOrDefault(x => x.KonserId == konserId && x.SarkiId == sarkiId);
         if (preference is null)
         {

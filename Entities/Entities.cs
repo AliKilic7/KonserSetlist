@@ -132,6 +132,18 @@ public class KonserSarkiTercihi : IEntity
     public bool SetlisttenCikar { get; set; }
 }
 
+/// <summary>Immutable song order captured when an artist finalizes a concert setlist.</summary>
+public class KonserSetlistSarki : IEntity
+{
+    public int Id { get; set; }
+    public int KonserId { get; set; }
+    public int SarkiId { get; set; }
+    public int Sira { get; set; }
+    public int OySayisi { get; set; }
+    public virtual Konser? Konser { get; set; }
+    public virtual Sarki? Sarki { get; set; }
+}
+
 internal static class WindowsSifreKoruma
 {
     private const string UserScopePrefix = "dpapi-user-v1:";

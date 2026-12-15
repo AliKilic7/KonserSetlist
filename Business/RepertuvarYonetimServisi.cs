@@ -15,6 +15,8 @@ public sealed class RepertuvarYonetimServisi(KonserDbContext db)
 
         var song = await db.Sarkilar.SingleOrDefaultAsync(x => x.Id == sarkiId && x.SanatciId == sanatciId, cancellationToken)
             ?? throw new InvalidOperationException("Şarkı bu sanatçının repertuvarında bulunamadı.");
+        if (await db.KesinlesmisSetlistSarkilari.AnyAsync(x => x.SarkiId == sarkiId, cancellationToken))
+            throw new InvalidOperationException("Bu şarkı kesinleşmiş bir konser setlistinde yer alıyor. Setlist kaydını korumak için düzenlenemez.");
         if (await db.Oylar.AnyAsync(x => x.SarkiId == sarkiId, cancellationToken))
             throw new InvalidOperationException("Bu şarkıya seyirci oy vermiş. Oy geçmişi değişmesin diye adı ve süresi düzenlenemez.");
         song.Ad = ad.Trim();
@@ -26,6 +28,8 @@ public sealed class RepertuvarYonetimServisi(KonserDbContext db)
     {
         var song = await db.Sarkilar.SingleOrDefaultAsync(x => x.Id == sarkiId && x.SanatciId == sanatciId, cancellationToken)
             ?? throw new InvalidOperationException("Şarkı bu sanatçının repertuvarında bulunamadı.");
+        if (await db.KesinlesmisSetlistSarkilari.AnyAsync(x => x.SarkiId == sarkiId, cancellationToken))
+            throw new InvalidOperationException("Bu şarkı kesinleşmiş bir konser setlistinde yer alıyor. Setlist kaydını korumak için silinemez.");
         var hasVotes = await db.Oylar.AnyAsync(x => x.SarkiId == sarkiId, cancellationToken);
         if (hasVotes)
             throw new InvalidOperationException("Bu şarkının seyirci oy geçmişi var. Oy kayıtlarını korumak için şarkı silinemez.");
