@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Net;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -24,6 +25,8 @@ var checks = new (string Name, Func<Task> Run)[]
     ("sanatçı kendi hesabına yeni konser planlayabilir", ArtistCanCreateConcert),
     ("konser planlama geçersiz alanları ve başka sanatçıyı reddeder", ConcertCreationValidatesInputs),
     ("seyirci seçimi yalnızca 1 ile konser limiti arasındaysa gönderilebilir", VotingSelectionIsBounded),
+    ("UI kaynakları standart WinForms görsel kontrollerine veya eski layout panellerine dönmez", UiUsesDevExpressControls),
+    ("uygulama başlangıcı DirectX çizimini ve WXI vektör temasını etkinleştirir", UiStartupUsesModernRendering),
     ("demo seed her gruba 3 konser ve konser başına 100 bilet verir, tekrar çalışınca çoğaltmaz", DemoSeedIsCompleteAndIdempotent),
     ("uygulama açılış yedeği tutarlı SQLite kopyası oluşturur ve saklama sınırını uygular", DatabaseBackupIsConsistentAndRotates),
     ("veritabanı dizini ortam değişkeniyle yalıtılmış test ve taşınabilir kurulum destekler", DatabaseDirectoryCanBeConfigured),
@@ -299,6 +302,45 @@ static Task VotingSelectionIsBounded()
     Assert(!OylamaSecimDurumu.GonderilebilirMi(16, 15), "Limit üstü seçim gönderilememeliydi.");
     Assert(!OylamaSecimDurumu.GonderilebilirMi(1, 0), "Geçersiz konser limiti gönderime açık olmamalıydı.");
     return Task.CompletedTask;
+}
+
+static Task UiUsesDevExpressControls()
+{
+    var uiDirectory = Path.Combine(FindProjectRoot(), "UI");
+    var sources = Directory.GetFiles(uiDirectory, "*.cs", SearchOption.AllDirectories);
+    var combinedSource = string.Join(Environment.NewLine, sources.Select(File.ReadAllText));
+    var standardControlCreation = new Regex(
+        @"\bnew\s+(?:Button|TextBox|DataGridView|Panel|ComboBox|Form)\b",
+        RegexOptions.CultureInvariant);
+
+    Assert(!standardControlCreation.IsMatch(combinedSource), "UI kaynaklarında standart WinForms görsel kontrolü oluşturulmamalıydı.");
+    Assert(!combinedSource.Contains("TableLayoutPanel", StringComparison.Ordinal) &&
+           !combinedSource.Contains("FlowLayoutPanel", StringComparison.Ordinal),
+        "UI layout'ları DevExpress kontrolleri veya dock edilmiş DevExpress panelleriyle kurulmalıydı.");
+    Assert(sources.Where(path => !path.EndsWith(".Designer.cs", StringComparison.OrdinalIgnoreCase))
+            .Select(File.ReadAllText)
+            .Where(source => Regex.IsMatch(source, @"\bpartial\s+class\s+Frm", RegexOptions.CultureInvariant))
+            .All(source => Regex.IsMatch(source, @"partial\s+class\s+Frm\w*\s*:\s*XtraForm\b", RegexOptions.CultureInvariant)),
+        "Her ekran DevExpress XtraForm tabanlı olmalıydı.");
+    return Task.CompletedTask;
+}
+
+static Task UiStartupUsesModernRendering()
+{
+    var program = File.ReadAllText(Path.Combine(FindProjectRoot(), "Program.cs"));
+    var directX = program.IndexOf("WindowsFormsSettings.ForceDirectXPaint()", StringComparison.Ordinal);
+    var skin = program.IndexOf("UserLookAndFeel.Default.SetSkinStyle(\"WXI\")", StringComparison.Ordinal);
+    var initialization = program.IndexOf("ApplicationConfiguration.Initialize()", StringComparison.Ordinal);
+    Assert(directX >= 0 && skin >= 0 && initialization >= 0 && directX < initialization && skin < initialization,
+        "DirectX ve WXI ayarları WinForms başlatılmadan önce uygulanmalıydı.");
+    return Task.CompletedTask;
+}
+
+static string FindProjectRoot()
+{
+    for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        if (File.Exists(Path.Combine(directory.FullName, "KonserSetlist.csproj"))) return directory.FullName;
+    throw new DirectoryNotFoundException("Regresyon kontrolleri proje kökünü bulamadı.");
 }
 
 static Task DemoSeedIsCompleteAndIdempotent()
