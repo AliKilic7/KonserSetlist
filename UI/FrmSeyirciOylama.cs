@@ -1,7 +1,7 @@
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid.Views.Grid;
 using KonserSetlist.DataAccess;
-using KonserSetlist.Entities;
+using KonserSetlist.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using System.IO;
 using XtraMessageBox = KonserSetlist.UI.KonserMesajKutusu;
@@ -13,9 +13,9 @@ public partial class FrmSeyirciOylama : XtraForm
     private sealed record SarkiSatiri(int Id, int Sira, string Ad, string Sure, string Tur, string KayitTuru);
 
     private readonly DbContextOptions<KonserDbContext> _options;
-    private readonly int _biletId;
+    private readonly IOyKanali _kanal;
+    private readonly OyOturumu _oturum;
     private readonly string _biletSeriNo;
-    private Konser? _konser;
     private bool _aiBusy;
     private Dictionary<int, string> _songNames = [];
 
@@ -23,18 +23,19 @@ public partial class FrmSeyirciOylama : XtraForm
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Action? BackRequested { get; set; }
 
-    public FrmSeyirciOylama(DbContextOptions<KonserDbContext> options, int biletId, string biletSeriNo)
+    public FrmSeyirciOylama(DbContextOptions<KonserDbContext> options, IOyKanali kanal, OyOturumu oturum)
     {
         _options = options;
-        _biletId = biletId;
-        _biletSeriNo = biletSeriNo;
+        _kanal = kanal ?? throw new ArgumentNullException(nameof(kanal));
+        _oturum = oturum ?? throw new ArgumentNullException(nameof(oturum));
+        _biletSeriNo = oturum.SeriNo;
         InitializeComponent();
         UiTheme.Apply(this);
 
         Load += (_, _) => Yukle();
         view.SelectionChanged += (_, _) =>
         {
-            var limit = _konser is null ? 0 : Math.Min(8, _konser.MaxSetlistSarkiSayisi);
+            var limit = _oturum.SecimLimiti;
             var selectedRows = view.GetSelectedRows();
             if (selectedRows.Length > limit && selectedRows.Length > 0)
                 view.UnselectRow(selectedRows[^1]);
@@ -48,7 +49,7 @@ public partial class FrmSeyirciOylama : XtraForm
 
     private async Task VideoBasligiOnerAsync()
     {
-        if (_aiBusy || _konser is null) return;
+        if (_aiBusy) return;
         try
         {
             AiKontrolleriniKilitle(true);
@@ -64,7 +65,7 @@ public partial class FrmSeyirciOylama : XtraForm
 
     private async Task BenzerSarkiOnerAsync()
     {
-        if (_aiBusy || _konser is null) return;
+        if (_aiBusy) return;
         var selected = SeciliSarkiKimlikleri();
         if (selected.Count == 0)
         {
@@ -80,9 +81,9 @@ public partial class FrmSeyirciOylama : XtraForm
                 KonserMesajKutusu.Show("Seçtiklerine uygun başka repertuvar şarkısı bulunamadı.", "Öneri yok");
                 return;
             }
-            using var dialog = new SarkiOneriDialog(suggestions, _songNames, Math.Min(8, _konser.MaxSetlistSarkiSayisi) - selected.Count);
+            using var dialog = new SarkiOneriDialog(suggestions, _songNames, _oturum.SecimLimiti - selected.Count);
             if (dialog.ShowDialog(this) != DialogResult.OK || dialog.SelectedSongId is not int suggestionId) return;
-            if (view.GetSelectedRows().Length >= Math.Min(8, _konser.MaxSetlistSarkiSayisi))
+            if (view.GetSelectedRows().Length >= _oturum.SecimLimiti)
             {
                 KonserMesajKutusu.Show("Konser şarkı limitine ulaştın. Öneriyi eklemek için önce listeden bir şarkının işaretini kaldır.", "Seçim limiti dolu");
                 return;
@@ -141,31 +142,19 @@ public partial class FrmSeyirciOylama : XtraForm
     {
         try
         {
-            using var db = new KonserDbContext(_options);
-            var ticket = db.Biletler
-                .Include(item => item.Konser!)
-                .ThenInclude(concert => concert.Sanatci)
-                .Single(item => item.Id == _biletId);
-
-            _konser = ticket.Konser
-                ?? throw new InvalidOperationException("Biletin bağlı olduğu konser bulunamadı.");
-
-            konserBaslik.Text = _konser.KonserAdi;
+            konserBaslik.Text = _oturum.KonserAdi;
             konserBaslik.Text = "ADIM 2 / 2 — Şarkılarını seç";
-            konserDetay.Text = $"{_konser.Sanatci?.Ad}  ·  En fazla {Math.Min(8, _konser.MaxSetlistSarkiSayisi)} şarkı seç. Oyun kesinleşince değiştirilemez.";
+            konserDetay.Text = $"{_oturum.SanatciAdi}  ·  En fazla {_oturum.SecimLimiti} şarkı seç. Oyun kesinleşince değiştirilemez.  ·  Kaynak: {_oturum.KanalAdi}";
 
-            var songs = db.Sarkilar
-                .AsNoTracking()
-                .Where(song => song.SanatciId == _konser.SanatciId)
-                .ToList()
+            var songs = _oturum.Sarkilar
                 .OrderBy(song => song.Ad)
                 .Select((song, index) => new SarkiSatiri(
                     song.Id,
                     index + 1,
                     song.Ad,
-                    song.SureFormatliGetir(),
+                    song.SureFormatli,
                     song.Tur,
-                    song is CoverSarki ? "Cover" : "Orijinal"))
+                    song.CoverMi ? "Cover" : "Orijinal"))
                 .ToList();
 
             grid.DataSource = songs;
@@ -188,7 +177,7 @@ public partial class FrmSeyirciOylama : XtraForm
     private void SecimDurumunuGuncelle()
     {
         var count = view.GetSelectedRows().Length;
-        var limit = _konser is null ? 0 : Math.Min(8, _konser.MaxSetlistSarkiSayisi);
+        var limit = _oturum.SecimLimiti;
         secimBilgisi.Text = count > limit
             ? $"{count} / {limit} şarkı · Limiti aşan seçimi azalt"
             : $"{count} / {limit} şarkı seçildi";
@@ -223,12 +212,15 @@ public partial class FrmSeyirciOylama : XtraForm
 
             gonder.Enabled = false;
             UseWaitCursor = true;
-            using var db = new KonserDbContext(_options);
-            await new KonserSetlist.Business.OyKullanmaServisi(db)
-                .OyVerAsync(_biletId, selectedSongIds);
+            await _kanal.OyGonderAsync(_oturum, selectedSongIds);
 
             Program.BiletPdfGuncelle(_options);
             XtraMessageBox.Show("Oylarınız kaydedildi. Teşekkürler!", "Oylar kaydedildi");
+            BackRequested?.Invoke();
+        }
+        catch (OyOturumuDolduException ex)
+        {
+            XtraMessageBox.Show(ex.Message, "Oy oturumu sona erdi");
             BackRequested?.Invoke();
         }
         catch (Exception ex)

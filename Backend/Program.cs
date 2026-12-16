@@ -558,7 +558,10 @@ app.MapPost("/api/tickets/validate", async (TicketRequest request, CancellationT
     if (string.IsNullOrWhiteSpace(request.Serial)) return Results.BadRequest(new { message = "Seri numarası gerekli." });
     await using var db = new KonserDbContext(dbOptions);
     var ticket = await new BiletBulmaServisi(db).SeriNoIleGetirAsync(request.Serial, cancellationToken);
-    if (ticket?.Konser is null || ticket.GecersizMi || ticket.OyKullanildiMi || ticket.Konser.KonserTarihi.Date < DateTime.Today)
+    // Tüm red nedenleri aynı genel mesajı döndürür; böylece istemci geçerli seri numaralarını deneme yoluyla ayırt edemez.
+    if (ticket?.Konser is null || ticket.GecersizMi || ticket.OyKullanildiMi || ticket.Konser.KonserTarihi.Date < DateTime.Today
+        || (request.ConcertId is int requestedConcertId && ticket.KonserId != requestedConcertId)
+        || OylamaZamanPenceresi.MesajGetir(ticket.Konser, DateTime.UtcNow) is not null)
         return Results.NotFound(new { message = "Bilet bulunamadı veya kullanılamıyor." });
     foreach (var expired in ticketVoteSessions.Where(pair => pair.Value.ExpiresAtUtc <= DateTime.UtcNow).Select(pair => pair.Key))
         ticketVoteSessions.TryRemove(expired, out _);
@@ -567,12 +570,13 @@ app.MapPost("/api/tickets/validate", async (TicketRequest request, CancellationT
     var concert = ticket.Konser;
     var songs = await db.Sarkilar.AsNoTracking().Where(song => song.SanatciId == concert.SanatciId)
         .OrderBy(song => song.Ad)
-        .Select(song => new { song.Id, song.Ad, song.Tur, song.SureSaniye })
+        .Select(song => new { song.Id, song.Ad, song.Tur, song.SureSaniye, coverMi = song is CoverSarki })
         .ToListAsync(cancellationToken);
     return Results.Ok(new
     {
         voteToken,
         expiresInSeconds = 600,
+        concertId = concert.Id,
         concert.KonserAdi,
         concert.Mekan,
         concert.KonserTarihi,
@@ -795,7 +799,7 @@ internal sealed record PasswordChangeRequest(string CurrentPassword, string NewP
 internal sealed record ArtistSession(int ArtistId, DateTime ExpiresAtUtc, bool MustChangePassword);
 internal sealed record CreateGroupRequest(string Name, string? Genre, string? Email);
 internal sealed record CreateConcertRequest(int ArtistId, string Name, string Venue, DateTime Date, int MaxSongs = 15);
-internal sealed record TicketRequest(string Serial);
+internal sealed record TicketRequest(string Serial, int? ConcertId = null);
 internal sealed record VoteRequest(string VoteToken, List<int> SongIds);
 internal sealed record TicketVoteSession(int TicketId, int ConcertId, DateTime ExpiresAtUtc);
 internal sealed record TicketTitleSuggestionRequest(string Serial, string? Description);

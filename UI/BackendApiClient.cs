@@ -2,12 +2,35 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Net.Http;
 using System.IO;
+using KonserSetlist.Business;
+using KonserSetlist.DataAccess;
+using KonserSetlist.Interfaces;
+using Microsoft.EntityFrameworkCore;
 
 namespace KonserSetlist.UI;
 
 internal static class BackendApiClient
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(4) };
+    // Oy akışında API kapalıysa seyirciyi uzun süre bekletmeden yerel veritabanına geçmek için kısa zaman aşımı.
+    private static readonly HttpClient VoteHttp = new() { Timeout = TimeSpan.FromSeconds(10) };
+
+    /// <summary>
+    /// Seyirci oy ekranı için kanal: önce backend API'si, API'ye ulaşılamazsa bu bilgisayardaki SQLite.
+    /// API adresi yanlış yapılandırılmışsa doğrudan yerel kanal kullanılır.
+    /// </summary>
+    public static IOyKanali SeyirciOyKanaliOlustur(DbContextOptions<KonserDbContext> options)
+    {
+        var local = new YerelOyKanali(options);
+        try
+        {
+            return new YedekliOyKanali(new ApiOyKanali(VoteHttp, BaseUrl()), local);
+        }
+        catch (InvalidOperationException)
+        {
+            return local;
+        }
+    }
 
     public static async Task<ArtistApiSession> ArtistEmailLoginAsync(string email, string password, CancellationToken cancellationToken = default)
     {

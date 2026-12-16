@@ -2,6 +2,7 @@ using DevExpress.XtraEditors;
 using XtraMessageBox = KonserSetlist.UI.KonserMesajKutusu;
 using KonserSetlist.Business;
 using KonserSetlist.DataAccess;
+using KonserSetlist.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
 namespace KonserSetlist.UI;
@@ -12,6 +13,7 @@ public partial class FrmSeyirciGiris : XtraForm
 
     private readonly DbContextOptions<KonserDbContext> _options;
     private readonly int? _selectedConcertId;
+    private bool _dogrulaniyor;
     [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Action<XtraForm>? NavigateToPage { get; set; }
     [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -97,45 +99,39 @@ public partial class FrmSeyirciGiris : XtraForm
 
     private async Task BiletleGirAsync()
     {
+        if (_dogrulaniyor) return;
+        if (konserSec.EditValue is not int selectedConcertId)
+        {
+            XtraMessageBox.Show("Önce oylaması açık konseri seç.", "Konser seçilmedi");
+            konserSec.Focus();
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(seriNo.Text))
+        {
+            XtraMessageBox.Show("Biletindeki seri numarasını gir.", "Seri numarası gerekli");
+            seriNo.Focus();
+            return;
+        }
+
         try
         {
-            if (konserSec.EditValue is not int selectedConcertId)
-            {
-                XtraMessageBox.Show("Önce oylaması açık konseri seç.", "Konser seçilmedi");
-                konserSec.Focus();
-                return;
-            }
-
-            using var db = new KonserDbContext(_options);
-            var serial = seriNo.Text.Trim().ToUpperInvariant();
-            var ticket = await new BiletBulmaServisi(db).SeriNoIleGetirAsync(serial);
-            if (ticket is null)
-            {
-                XtraMessageBox.Show("Bu seri numarasına ait bilet bulunamadı.", "Geçersiz bilet");
-                return;
-            }
-            if (ticket.KonserId != selectedConcertId)
-            {
-                XtraMessageBox.Show("Bu bilet seçtiğin konsere ait değil. Biletindeki seri numarasını ve konser seçimini kontrol et.", "Konser eşleşmedi");
-                return;
-            }
-            if (ticket.GecersizMi || ticket.Konser?.KonserTarihi.Date < DateTime.Today)
-            {
-                XtraMessageBox.Show("Bu konserin tarihi geçti. Bu bilet seri numarası artık oy vermek için kullanılamaz.", "Bilet süresi doldu");
-                return;
-            }
-            if (ticket.Konser is { } concert && OylamaZamanPenceresi.MesajGetir(concert, DateTime.UtcNow) is { } votingMessage)
-            {
-                XtraMessageBox.Show(votingMessage, "Oylama durumu");
-                return;
-            }
-            if (ticket.OyKullanildiMi)
-            {
-                XtraMessageBox.Show("Bu biletle daha önce oy kullanılmış.", "Oy hakkı kullanıldı");
-                return;
-            }
-            NavigateToPage?.Invoke(new FrmSeyirciOylama(_options, ticket.Id, serial));
+            _dogrulaniyor = true;
+            girisBtn.Enabled = false;
+            UseWaitCursor = true;
+            // Bilet doğrulama ve oy, IOyKanali üzerinden yürür: önce API, API'ye ulaşılamazsa yerel veritabanı.
+            var kanal = BackendApiClient.SeyirciOyKanaliOlustur(_options);
+            var oturum = await kanal.BiletDogrulaAsync(selectedConcertId, seriNo.Text);
+            if (oturum.YedekKanalKullanildi)
+                XtraMessageBox.Show("Oy sunucusuna şu anda ulaşılamıyor. Oyun bu bilgisayardaki veritabanına kaydedilecek.", "Yerel veritabanı kullanılıyor");
+            NavigateToPage?.Invoke(new FrmSeyirciOylama(_options, kanal, oturum));
         }
+        catch (BiletDogrulanamadiException ex) { XtraMessageBox.Show(ex.Message, "Bilet doğrulanamadı"); }
         catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Seyirci girişi hatası"); }
+        finally
+        {
+            _dogrulaniyor = false;
+            UseWaitCursor = false;
+            if (!IsDisposed) girisBtn.Enabled = konserSec.Properties.DataSource is System.Collections.ICollection { Count: > 0 };
+        }
     }
 }
