@@ -42,6 +42,8 @@ internal static class UiTheme
     internal static Color MutedTextColor => MutedText;
     /// <summary>Quiet "paper" fill for secondary buttons and strips.</summary>
     internal static Color PaperColor => QuietButton;
+    /// <summary>Paper surface for tiles and strips (cream in light mode).</summary>
+    internal static Color PaperSurface => SurfaceAlternate;
     private static readonly Color LegacyPrimary = Color.FromArgb(191, 48, 111);
     private static readonly Font BodyFont = new("Segoe UI", 10F, FontStyle.Regular, GraphicsUnit.Point);
     private static readonly Font GridHeaderFont = new("Segoe UI", 9.5F, FontStyle.Bold, GraphicsUnit.Point);
@@ -65,6 +67,9 @@ internal static class UiTheme
         try
         {
             UserLookAndFeel.Default.SetSkinStyle(_darkMode ? SkinSvgPalette.WXI.Darkness : SkinSvgPalette.WXI.Default);
+            // Accent (focus underline, check boxes) in the app red instead of skin blue.
+            UserLookAndFeel.Default.SkinMaskColor = Primary;
+            UserLookAndFeel.Default.SkinMaskColor2 = Primary;
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
         {
@@ -488,17 +493,18 @@ internal static class UiTheme
         editor.Properties.Appearance.Options.UseFont = true;
         editor.Properties.Appearance.BackColor = Surface;
         editor.Properties.Appearance.BorderColor = Hairline;
-        editor.Properties.Appearance.ForeColor = Text;
+        // Text colour comes from the skin palette: an explicit ForeColor also
+        // painted the NullValuePrompt at full strength, so hints read like input.
         editor.Properties.Appearance.Options.UseBackColor = true;
         editor.Properties.Appearance.Options.UseBorderColor = true;
-        editor.Properties.Appearance.Options.UseForeColor = true;
+        editor.Properties.Appearance.Options.UseForeColor = false;
         editor.Properties.AppearanceFocused.BackColor = SurfaceRaised;
         editor.Properties.AppearanceFocused.BorderColor = Primary;
         editor.Properties.AppearanceFocused.ForeColor = Text;
         editor.Properties.AppearanceFocused.Font = BodyFont;
         editor.Properties.AppearanceFocused.Options.UseBackColor = true;
         editor.Properties.AppearanceFocused.Options.UseBorderColor = true;
-        editor.Properties.AppearanceFocused.Options.UseForeColor = true;
+        editor.Properties.AppearanceFocused.Options.UseForeColor = false;
         editor.Properties.AppearanceFocused.Options.UseFont = true;
     }
 
@@ -591,8 +597,21 @@ internal static class UiTheme
     /// Gives API/record columns readable Turkish captions and hides technical
     /// identifier columns (Id, VideoId, KonserId, IcerikTuru).
     /// </summary>
+    private static readonly ConditionalWeakTable<GridView, object> LocalTimeViews = new();
+
     public static void ApplyTurkishCaptions(GridView view)
     {
+        // Columns stored in UTC ("…Utc") are shown in local time, matching the
+        // rest of the app (comments, feed).
+        if (!LocalTimeViews.TryGetValue(view, out _))
+        {
+            LocalTimeViews.Add(view, new object());
+            view.CustomColumnDisplayText += (_, e) =>
+            {
+                if (e.Column?.FieldName.EndsWith("Utc", StringComparison.Ordinal) == true && e.Value is DateTime utc)
+                    e.DisplayText = DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToLocalTime().ToString("dd.MM.yyyy HH:mm");
+            };
+        }
         foreach (DevExpress.XtraGrid.Columns.GridColumn column in view.Columns)
         {
             if (column.FieldName is "Id" or "VideoId" or "KonserId" or "IcerikTuru") { column.Visible = false; continue; }

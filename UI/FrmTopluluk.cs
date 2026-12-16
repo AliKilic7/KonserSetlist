@@ -490,6 +490,13 @@ internal sealed class VideoYorumlariDialog : XtraForm
             .Yerlestir();
         AcceptButton = save;
         CancelButton = close;
+        // Opening focused the read-only list, which selected every comment.
+        Shown += (_, _) =>
+        {
+            list.SelectionStart = 0;
+            list.SelectionLength = 0;
+            if (_newComment.Enabled) _newComment.Focus(); else ActiveControl = null;
+        };
         UiTheme.Apply(this);
     }
 

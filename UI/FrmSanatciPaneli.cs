@@ -871,112 +871,24 @@ internal sealed class SifreDegistirmeDialog : XtraForm
 
     public SifreDegistirmeDialog(bool ilkGiris = false)
     {
-        Text = ilkGiris ? "İlk giriş · yeni şifre" : "Şifre değiştir";
-        ClientSize = new Size(620, 620);
-        AutoScaleMode = AutoScaleMode.Font;
-        StartPosition = FormStartPosition.CenterParent;
-        FormBorderStyle = FormBorderStyle.None;
+        foreach (var editor in new[] { eski, yeni, tekrar }) editor.Properties.UseSystemPasswordChar = true;
+        var cancel = SayfaDuzeni.Ikincil(new SimpleButton { Text = "Vazgeç", Width = 112, DialogResult = DialogResult.Cancel });
+        var ok = SayfaDuzeni.Birincil(new SimpleButton { Text = "Şifreyi kaydet", Width = 160, DialogResult = DialogResult.OK });
+        // Shared small-dialog layout: secondary action first, primary (red) rightmost.
+        KucukDialog.Kur(this, ilkGiris ? "İlk giriş · yeni şifre" : "Şifre değiştir", 520)
+            .Ekle(SayfaDuzeni.UstEtiket("Hesap güvenliği"))
+            .Ekle(SayfaDuzeni.Baslik(ilkGiris ? "İlk şifreni belirle" : "Şifreni yenile", SayfaDuzeni.KartBasligiYazisi), SayfaDuzeni.Bosluk1)
+            .Ekle(SayfaDuzeni.Aciklama(ilkGiris
+                ? "Hesabını korumak için yeni ve kişisel bir şifre oluştur. Bu değişikliği yapmadan yönetim paneline geçemezsin."
+                : "Şifren en az 8 karakter olmalı. Yeni şifreni onaylamak için iki alana da aynı şekilde yaz."), SayfaDuzeni.Bosluk1)
+            .Alan("Başlangıç / mevcut şifre", eski)
+            .Alan("Yeni şifre · en az 8 karakter", yeni)
+            .Alan("Yeni şifreyi tekrar yaz", tekrar)
+            .Ekle(KucukDialog.Eylemler(cancel, ok), SayfaDuzeni.Bosluk3, SayfaDuzeni.IkincilButonYuksekligi)
+            .Yerlestir();
         ShowInTaskbar = false;
-        MaximizeBox = false;
-        MinimizeBox = false;
-        BackColor = Color.FromArgb(9, 12, 27);
-        Font = new Font("Segoe UI", 10F);
-
-        var backdrop = new KonserArkaPlanPanel { Dock = DockStyle.Fill, Padding = new Padding(24) };
-        var card = new GlassCardPanel { Dock = DockStyle.Fill, Padding = new Padding(24) };
-        var brand = MakeLabel("ÇAL BAKALIM  ·  HESAP GÜVENLİĞİ", new Point(32, 24), new Size(460, 24), 9F, FontStyle.Bold, Color.FromArgb(246, 167, 205));
-        var title = MakeLabel(ilkGiris ? "İlk şifreni belirle" : "Şifreni yenile", new Point(32, 61), new Size(470, 40), 18F, FontStyle.Bold, Color.White);
-        var subtitle = MakeLabel(
-            ilkGiris ? "Hesabını korumak için yeni ve kişisel bir şifre oluştur." : "Yeni şifreni belirleyerek hesabının güvenliğini koru.",
-            new Point(34, 108), new Size(470, 34), 10F, FontStyle.Regular, Color.FromArgb(203, 205, 225));
-        var close = new SimpleButton
-        {
-            Text = "",
-            Size = new Size(38, 36),
-            Location = new Point(492, 18),
-            DialogResult = DialogResult.Cancel,
-            Appearance = { BackColor = Color.FromArgb(45, 40, 68), ForeColor = Color.White }
-        };
-        UiTheme.SetSvgIcon(close, "svgimages/outlook%20inspired/close.svg", new Size(18, 18));
-        close.Appearance.Options.UseBackColor = true;
-        close.Appearance.Options.UseForeColor = true;
-
-        var oldLabel = MakeLabel("Başlangıç / mevcut şifre", new Point(34, 157), new Size(470, 21), 10F, FontStyle.Bold, Color.FromArgb(218, 216, 235));
-        ConfigurePasswordEditor(eski, new Point(32, 182));
-        var newLabel = MakeLabel("Yeni şifre  ·  en az 8 karakter", new Point(34, 237), new Size(470, 21), 10F, FontStyle.Bold, Color.FromArgb(218, 216, 235));
-        ConfigurePasswordEditor(yeni, new Point(32, 262));
-        var repeatLabel = MakeLabel("Yeni şifreyi tekrar yaz", new Point(34, 317), new Size(470, 21), 10F, FontStyle.Bold, Color.FromArgb(218, 216, 235));
-        ConfigurePasswordEditor(tekrar, new Point(32, 342));
-        var info = MakeLabel(
-            ilkGiris ? "İlk girişte bu değişikliği yapmadan yönetim paneline geçemezsin." : "Şifren en az 8 karakter olmalı. Yeni şifreni onaylamak için iki alana da aynı şekilde yaz.",
-            new Point(34, 402), new Size(468, 48), 10F, FontStyle.Regular, Color.FromArgb(196, 190, 221));
-
-        var actions = new PanelControl
-        {
-            Dock = DockStyle.Bottom,
-            Height = 62,
-            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
-            BackColor = Color.Transparent,
-            Padding = new Padding(0, 8, 0, 0)
-        };
-        var ok = new SimpleButton
-        {
-            Text = "Şifreyi kaydet",
-            Size = new Size(142, 42),
-            DialogResult = DialogResult.OK,
-            Appearance = { BackColor = Color.FromArgb(191, 48, 111), ForeColor = Color.White, Font = new Font("Segoe UI", 10F, FontStyle.Bold) }
-        };
-        ok.Appearance.Options.UseBackColor = true;
-        ok.Appearance.Options.UseForeColor = true;
-        ok.Appearance.Options.UseFont = true;
-        var cancel = new SimpleButton
-        {
-            Text = "Vazgeç",
-            Size = new Size(112, 42),
-            DialogResult = DialogResult.Cancel,
-            Appearance = { BackColor = Color.FromArgb(61, 52, 96), ForeColor = Color.White, Font = new Font("Segoe UI", 10F, FontStyle.Bold) }
-        };
-        cancel.Appearance.Options.UseBackColor = true;
-        cancel.Appearance.Options.UseForeColor = true;
-        cancel.Appearance.Options.UseFont = true;
-        actions.Controls.Add(ok);
-        actions.Controls.Add(cancel);
-        void LayoutActions()
-        {
-            cancel.Location = new Point(actions.ClientSize.Width - cancel.Width - 8, 8);
-            ok.Location = new Point(cancel.Left - ok.Width - 8, 8);
-        }
-        actions.Resize += (_, _) => LayoutActions();
-        LayoutActions();
-
-        card.Controls.AddRange([brand, title, subtitle, close, oldLabel, eski, newLabel, yeni, repeatLabel, tekrar, info, actions]);
-        backdrop.Controls.Add(card);
-        Controls.Add(backdrop);
         AcceptButton = ok;
         CancelButton = cancel;
-        UiTheme.ApplyRoundedWindowCorners(this);
         UiTheme.Apply(this);
-    }
-
-    private static LabelControl MakeLabel(string text, Point location, Size size, float fontSize, FontStyle fontStyle, Color color)
-    {
-        var label = new LabelControl
-        {
-            Text = text,
-            Location = location,
-            Size = size,
-            AutoSizeMode = LabelAutoSizeMode.None,
-            Appearance = { Font = new Font("Segoe UI", fontSize, fontStyle), ForeColor = color }
-        };
-        label.Appearance.Options.UseFont = true;
-        label.Appearance.Options.UseForeColor = true;
-        return label;
-    }
-
-    private static void ConfigurePasswordEditor(TextEdit editor, Point location)
-    {
-        editor.Location = location;
-        editor.Size = new Size(468, 38);
-        editor.Properties.UseSystemPasswordChar = true;
     }
 }
