@@ -32,18 +32,6 @@ internal sealed class FrmUyeGirisi : XtraForm
         AutoScaleMode = AutoScaleMode.Font;
         BackColor = Color.White;
 
-        var header = new PanelControl { Dock = DockStyle.Top, Height = 64, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.White } };
-        header.Appearance.Options.UseBackColor = true;
-        var back = new SimpleButton { Text = "Geri", Location = new Point(24, 12), Size = new Size(72, 40) };
-        UiTheme.SetSvgIcon(back, "svgimages/arrows/prev.svg", new Size(16, 16), ImageLocation.MiddleLeft);
-        var brand = new LabelControl { Text = "ÇAL BAKALIM", Location = new Point(120, 20), Size = new Size(220, 24), AutoSizeMode = LabelAutoSizeMode.None };
-        brand.Appearance.Font = new Font("Segoe UI", 10, FontStyle.Bold);
-        brand.Appearance.ForeColor = Color.FromArgb(215, 38, 30);
-        brand.Appearance.Options.UseFont = true;
-        brand.Appearance.Options.UseForeColor = true;
-        back.Click += (_, _) => BackRequested?.Invoke();
-        header.Controls.AddRange([back, brand]);
-
         var card = new GlassCardPanel { UseAccentFrame = true, Size = new Size(504, 560), Anchor = AnchorStyles.None };
         _title.Text = "Üye girişi";
         _title.Appearance.Font = new Font("Segoe UI", 26, FontStyle.Bold);
@@ -128,7 +116,6 @@ internal sealed class FrmUyeGirisi : XtraForm
         }
         canvas.Resize += (_, _) => CenterCard();
         Controls.Add(canvas);
-        Controls.Add(header);
         CenterCard();
 
         _toggle.Click += (_, _) => SetMode(!_registerMode);
