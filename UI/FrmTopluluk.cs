@@ -55,7 +55,7 @@ internal sealed class FrmTopluluk : XtraForm
         signIn.Click += (_, _) =>
         {
             if (_session is null || _session.IsExpired) NavigateToPage?.Invoke(new FrmUyeGirisi());
-            else KonserMesajKutusu.Show(_session.Email, "Oturum açık");
+            else NavigateToPage?.Invoke(new FrmUyeProfili(_session));
         };
         header.Resize += (_, _) => signIn.Left = header.ClientSize.Width - signIn.Width - 24;
         header.Controls.AddRange([back, brand, signIn]);

@@ -257,6 +257,9 @@ public partial class FrmGiris : XtraForm
                 memberLogin.NavigateToPage = NavigateToPage;
                 memberLogin.BackRequested = GoBack;
                 break;
+            case FrmUyeProfili memberProfile:
+                memberProfile.BackRequested = GoBack;
+                break;
             case FrmTopluluk communityPage:
                 communityPage.NavigateToPage = NavigateToPage;
                 communityPage.BackRequested = GoBack;

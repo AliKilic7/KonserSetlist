@@ -167,61 +167,6 @@ partial class FrmGiris
         subtitle.Appearance.Options.UseForeColor = true;
         subtitle.Appearance.Options.UseFont = true;
 
-        var note = new LabelControl
-        {
-            Text = "MÜZİK · KONSER · DİNLEYİCİ",
-            Location = Point.Empty,
-            Size = new Size(450, 22),
-            AutoSizeMode = LabelAutoSizeMode.None,
-            Appearance = { Font = new Font("Segoe UI", 9F, FontStyle.Regular), ForeColor = Color.FromArgb(95, 95, 95) }
-        };
-        note.Appearance.Options.UseForeColor = true;
-        note.Appearance.Options.UseFont = true;
-
-        var heroPhotoFrame = new PanelControl
-        {
-            Location = Point.Empty,
-            Size = new Size(480, 192),
-            Padding = Padding.Empty,
-            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
-            Appearance = { BackColor = Color.FromArgb(244, 241, 236), BorderColor = Color.FromArgb(215, 38, 30) }
-        };
-        heroPhotoFrame.Appearance.Options.UseBackColor = true;
-        heroPhotoFrame.Appearance.Options.UseBorderColor = true;
-        var heroPhoto = new PictureEdit
-        {
-            Dock = DockStyle.Fill,
-            Padding = Padding.Empty,
-            Properties = { SizeMode = DevExpress.XtraEditors.Controls.PictureSizeMode.Stretch, ShowMenu = false, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder }
-        };
-        var photoPath = System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "concert-background.jpg");
-        if (System.IO.File.Exists(photoPath))
-        {
-            using var image = Image.FromFile(photoPath);
-            var source = new Bitmap(image);
-            void FillPhoto()
-            {
-                if (heroPhoto.ClientSize.Width <= 0 || heroPhoto.ClientSize.Height <= 0) return;
-                var scale = Math.Max((double)heroPhoto.ClientSize.Width / source.Width, (double)heroPhoto.ClientSize.Height / source.Height);
-                var sourceWidth = (float)(heroPhoto.ClientSize.Width / scale);
-                var sourceHeight = (float)(heroPhoto.ClientSize.Height / scale);
-                var sourceRect = new RectangleF((source.Width - sourceWidth) / 2, (source.Height - sourceHeight) / 2, sourceWidth, sourceHeight);
-                var cropped = new Bitmap(heroPhoto.ClientSize.Width, heroPhoto.ClientSize.Height);
-                using (var graphics = Graphics.FromImage(cropped))
-                {
-                    graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-                    graphics.DrawImage(source, new Rectangle(0, 0, cropped.Width, cropped.Height), sourceRect, GraphicsUnit.Pixel);
-                }
-                var previous = heroPhoto.Image;
-                heroPhoto.Image = cropped;
-                previous?.Dispose();
-            }
-            heroPhoto.Resize += (_, _) => FillPhoto();
-            heroPhoto.Disposed += (_, _) => source.Dispose();
-            FillPhoto();
-        }
-        heroPhotoFrame.Controls.Add(heroPhoto);
-
         var card = new GlassCardPanel
         {
             BackColor = Color.Transparent,
@@ -310,7 +255,7 @@ partial class FrmGiris
         footnote.Appearance.Options.UseForeColor = true;
         footnote.Appearance.Options.UseFont = true;
         card.Controls.AddRange([cardTitle, cardPrompt, liveConcertSummary, liveConcerts, seyirciBtn, watchVideosBtn, sanatciBtn, footnote]);
-        homeLayout.Controls.AddRange([brand, title, subtitle, note, heroPhotoFrame, card]);
+        homeLayout.Controls.AddRange([brand, title, subtitle, card]);
         var calendarLabel = new LabelControl
         {
             Text = "TAKVİM",
@@ -344,28 +289,34 @@ partial class FrmGiris
             var scale = homeLayout.DeviceDpi / 96f;
             var padding = (int)Math.Round(32 * scale);
             var gap = (int)Math.Round(32 * scale);
-            var availableWidth = Math.Max(0, Math.Min(homePage.ClientSize.Width - padding * 2, (int)Math.Round(1200 * scale)));
-            var twoColumns = availableWidth >= (int)Math.Round(1040 * scale);
-            var leftWidth = twoColumns ? Math.Min((int)Math.Round(480 * scale), (availableWidth - gap) * 55 / 100) : availableWidth;
-            var cardWidth = twoColumns ? Math.Min((int)Math.Round(440 * scale), availableWidth - leftWidth - gap) : availableWidth;
+            var availableWidth = Math.Max(0, Math.Min(homePage.ClientSize.Width - padding * 2, (int)Math.Round(1440 * scale)));
+            var twoColumns = availableWidth >= (int)Math.Round(960 * scale);
+            var leftWidth = twoColumns ? (availableWidth - gap) * 45 / 100 : availableWidth;
+            var cardWidth = twoColumns ? availableWidth - leftWidth - gap : availableWidth;
             var top = (int)Math.Round(32 * scale);
             var left = Math.Max(padding, (homePage.ClientSize.Width - availableWidth) / 2 + padding);
             var cardTop = twoColumns ? top : top + (int)Math.Round(600 * scale);
             homeLayout.Width = Math.Max(720, homePage.ClientSize.Width);
-            title.Location = new Point(left, top + (int)Math.Round(88 * scale));
-            title.Size = new Size(leftWidth, (int)Math.Round(96 * scale));
-            brand.Location = new Point(left, top + (int)Math.Round(40 * scale));
+            brand.Location = new Point(left, top + (int)Math.Round(144 * scale));
             brand.Size = new Size(leftWidth, (int)Math.Round(28 * scale));
-            subtitle.Location = new Point(left, top + (int)Math.Round(264 * scale));
-            subtitle.Size = new Size(leftWidth, (int)Math.Round(68 * scale));
-            heroPhotoFrame.Location = new Point(left, top + (int)Math.Round(344 * scale));
-            heroPhotoFrame.Size = new Size(leftWidth, (int)Math.Round(192 * scale));
-            note.Location = new Point(left, top + (int)Math.Round(552 * scale));
+            title.Location = new Point(left, top + (int)Math.Round(192 * scale));
+            title.Size = new Size(leftWidth, (int)Math.Round(96 * scale));
+            subtitle.Location = new Point(left, top + (int)Math.Round(312 * scale));
+            subtitle.Size = new Size(leftWidth, (int)Math.Round(96 * scale));
             card.Location = new Point(twoColumns ? left + leftWidth + gap : left, cardTop);
             card.Size = new Size(cardWidth, (int)Math.Round(568 * scale));
-            calendarLabel.Location = new Point(padding, Math.Max(cardTop + card.Height, top + (int)Math.Round(600 * scale)) + (int)Math.Round(32 * scale));
-            calendarTitle.Location = new Point(padding, calendarLabel.Bottom + (int)Math.Round(8 * scale));
-            upcomingConcerts.Location = new Point(padding, calendarTitle.Bottom + (int)Math.Round(16 * scale));
+            var cardContentWidth = Math.Max(0, cardWidth - (int)Math.Round(64 * scale));
+            cardTitle.Size = new Size(cardContentWidth, cardTitle.Height);
+            cardPrompt.Size = new Size(cardContentWidth, cardPrompt.Height);
+            liveConcertSummary.Size = new Size(cardContentWidth, liveConcertSummary.Height);
+            liveConcerts.Size = new Size(cardContentWidth, liveConcerts.Height);
+            seyirciBtn.Size = new Size(cardContentWidth, seyirciBtn.Height);
+            watchVideosBtn.Size = new Size(cardContentWidth, watchVideosBtn.Height);
+            sanatciBtn.Size = new Size(cardContentWidth, sanatciBtn.Height);
+            footnote.Size = new Size(cardContentWidth, footnote.Height);
+            calendarLabel.Location = new Point(left, Math.Max(cardTop + card.Height, top + (int)Math.Round(440 * scale)) + (int)Math.Round(32 * scale));
+            calendarTitle.Location = new Point(left, calendarLabel.Bottom + (int)Math.Round(8 * scale));
+            upcomingConcerts.Location = new Point(left, calendarTitle.Bottom + (int)Math.Round(16 * scale));
             upcomingConcerts.Size = new Size(availableWidth, (int)Math.Round(240 * scale));
             homeLayout.Height = Math.Max(homePage.ClientSize.Height, upcomingConcerts.Bottom + (int)Math.Round(32 * scale));
         }
