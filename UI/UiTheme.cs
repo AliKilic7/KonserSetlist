@@ -15,17 +15,23 @@ namespace KonserSetlist.UI;
 internal static class UiTheme
 {
     private static bool _darkMode = ReadSavedMode();
-    internal static Color Background => _darkMode ? Color.FromArgb(20, 20, 20) : Color.White;
-    private static Color HeaderSurface => _darkMode ? Color.FromArgb(20, 20, 20) : Color.White;
-    internal static Color Surface => _darkMode ? Color.FromArgb(28, 28, 28) : Color.White;
-    private static Color SurfaceAlternate => _darkMode ? Color.FromArgb(28, 28, 28) : Color.FromArgb(244, 241, 236);
-    private static Color SurfaceRaised => _darkMode ? Color.FromArgb(42, 42, 42) : Color.FromArgb(235, 232, 227);
+    // Light mode is a warm cream canvas with slightly lighter cream cards (Ali, 2026-12-16).
+    private static readonly Color CreamCanvas = Color.FromArgb(248, 243, 233);
+    private static readonly Color CreamCard = Color.FromArgb(255, 252, 246);
+    private static readonly Color CreamPaper = Color.FromArgb(239, 231, 216);
+    private static readonly Color CreamRaised = Color.FromArgb(231, 222, 205);
+    private static readonly Color CreamHairline = Color.FromArgb(226, 217, 201);
+    internal static Color Background => _darkMode ? Color.FromArgb(20, 20, 20) : CreamCanvas;
+    private static Color HeaderSurface => _darkMode ? Color.FromArgb(20, 20, 20) : CreamCanvas;
+    internal static Color Surface => _darkMode ? Color.FromArgb(28, 28, 28) : CreamCard;
+    private static Color SurfaceAlternate => _darkMode ? Color.FromArgb(28, 28, 28) : CreamPaper;
+    private static Color SurfaceRaised => _darkMode ? Color.FromArgb(42, 42, 42) : CreamRaised;
     internal static Color Primary => Color.FromArgb(215, 38, 30);
     /// <summary>Red used for text (eyebrows, step markers). Dark mode lifts it so small bold labels keep 4.5:1 on anthracite.</summary>
     internal static Color PrimaryText => _darkMode ? Color.FromArgb(240, 84, 76) : Color.FromArgb(215, 38, 30);
     private static Color Secondary => _darkMode ? Color.FromArgb(183, 187, 192) : Color.FromArgb(20, 20, 20);
-    private static Color QuietButton => _darkMode ? Color.FromArgb(57, 61, 66) : Color.FromArgb(244, 241, 236);
-    internal static Color Hairline => _darkMode ? Color.FromArgb(42, 42, 42) : Color.FromArgb(229, 229, 229);
+    private static Color QuietButton => _darkMode ? Color.FromArgb(57, 61, 66) : CreamPaper;
+    internal static Color Hairline => _darkMode ? Color.FromArgb(42, 42, 42) : CreamHairline;
     private static Color Text => _darkMode ? Color.White : Color.FromArgb(20, 20, 20);
     private static Color MutedText => _darkMode ? Color.FromArgb(176, 176, 176) : Color.FromArgb(104, 104, 104);
     /// <summary>Primary readable text color for the active light/dark mode.</summary>
@@ -147,7 +153,10 @@ internal static class UiTheme
         // legacy palette or a second toggle leaves stale dark surfaces behind.
         if (ColorsAreClose(color, Color.FromArgb(20, 20, 20))) return Background;
         if (ColorsAreClose(color, Color.FromArgb(28, 28, 28))) return Surface;
-        if (ColorsAreClose(color, Color.FromArgb(42, 42, 42)) || ColorsAreClose(color, Color.FromArgb(229, 229, 229))) return Hairline;
+        if (ColorsAreClose(color, Color.FromArgb(42, 42, 42)) || ColorsAreClose(color, Color.FromArgb(229, 229, 229)) || ColorsAreClose(color, CreamHairline)) return Hairline;
+        if (ColorsAreClose(color, CreamCanvas)) return Background;
+        if (ColorsAreClose(color, CreamCard)) return Surface;
+        if (ColorsAreClose(color, CreamPaper)) return SurfaceAlternate;
         if (ColorsAreClose(color, Color.FromArgb(9, 12, 27)) || ColorsAreClose(color, Color.FromArgb(44, 47, 51))) return Background;
         if (ColorsAreClose(color, Color.FromArgb(12, 15, 31)) || ColorsAreClose(color, Color.FromArgb(16, 18, 37)) || ColorsAreClose(color, Color.FromArgb(37, 40, 44))) return HeaderSurface;
         if (ColorsAreClose(color, Color.White)) return _darkMode ? Background : Surface;
@@ -315,7 +324,7 @@ internal static class UiTheme
             : SurfaceRaised;
         var pressedColor = isPrimaryAction
             ? Color.FromArgb(176, 32, 24)
-            : _darkMode ? Color.FromArgb(48, 51, 56) : Color.FromArgb(225, 221, 215);
+            : _darkMode ? Color.FromArgb(48, 51, 56) : Color.FromArgb(222, 212, 193);
 
         button.LookAndFeel.UseDefaultLookAndFeel = false;
         button.LookAndFeel.Style = LookAndFeelStyle.Flat;

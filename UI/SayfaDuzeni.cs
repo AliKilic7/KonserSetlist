@@ -176,7 +176,8 @@ internal static class SayfaDuzeni
             Dock = DockStyle.Top,
             Height = 136,
             BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
-            Appearance = { BackColor = Color.White }
+            // Transparent → UiTheme gives it the page canvas colour (cream / anthracite).
+            Appearance = { BackColor = Color.Transparent }
         };
         band.Appearance.Options.UseBackColor = true;
         var over = UstEtiket(eyebrow);
