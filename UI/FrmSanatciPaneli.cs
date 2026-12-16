@@ -44,6 +44,7 @@ public partial class FrmSanatciPaneli : XtraForm
         {
             try
             {
+                SanatciAdiniGoster();
                 KonserSecenekleriniYukle();
                 Yenile();
             }
@@ -101,6 +102,13 @@ public partial class FrmSanatciPaneli : XtraForm
         biletCsvSablon.Click += (_, _) => BiletCsvSablonuKaydet();
         biletIptalCsv.Click += async (_, _) => await BiletIptalCsvUygulaAsync();
         konserOlustur.Click += async (_, _) => await KonserOlusturAsync();
+    }
+
+    private void SanatciAdiniGoster()
+    {
+        using var db = new KonserDbContext(_options);
+        var artist = db.Sanatcilar.AsNoTracking().Where(x => x.Id == _sanatciId).Select(x => new { x.Ad, x.Tur }).SingleOrDefault();
+        if (artist is not null) panelBasligi.Text = artist.Ad;
     }
 
     private void KonserSecenekleriniYukle(int? secilecekKonserId = null)
@@ -514,6 +522,7 @@ public partial class FrmSanatciPaneli : XtraForm
             }
             if (setlist.Count > 0) view.TopRowIndex = Math.Clamp(previousTopRow, 0, setlist.Count - 1);
             view.BestFitColumns();
+            UiTheme.CompactNumericColumns(view);
             SeciliSarkiCalindiDugmesiniGuncelle();
             RepertuvarView.BestFitColumns();
         }

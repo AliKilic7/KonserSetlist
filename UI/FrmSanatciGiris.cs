@@ -26,7 +26,13 @@ public partial class FrmSanatciGiris : XtraForm
         girisBtn.NotifyDefault(false);
         Load += (_, _) => GruplariYukle();
         girisBtn.Click += async (_, _) => await SanatciylaGirAsync();
-        geriBtn.Click += (_, _) => BackRequested?.Invoke();
+        // Back lives in the app's top bar; Esc keeps the keyboard shortcut.
+        KeyDown += (_, e) =>
+        {
+            if (e.KeyCode != Keys.Escape) return;
+            e.Handled = true;
+            BackRequested?.Invoke();
+        };
         sifre.KeyDown += async (_, e) =>
         {
             if (e.KeyCode != Keys.Enter) return;

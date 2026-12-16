@@ -8,7 +8,7 @@ partial class FrmGiris
     private PanelControl liveConcerts = null!;
     private LabelControl liveConcertSummary = null!;
     private PanelControl contentHost = null!, navBar = null!;
-    private SimpleButton backBtn = null!, forwardBtn = null!, adminBtn = null!, communityBtn = null!, memberBtn = null!;
+    private SimpleButton backBtn = null!, forwardBtn = null!, adminBtn = null!, communityBtn = null!, memberBtn = null!, themeBtn = null!;
     private DevExpress.XtraEditors.PictureEdit brandLogo = null!;
     private KonserArkaPlanPanel homePage = null!;
     private PanelControl homeLayout = null!;
@@ -113,6 +113,19 @@ partial class FrmGiris
         memberBtn.Appearance.Options.UseFont = true;
         memberBtn.Appearance.Options.UseBackColor = true;
         memberBtn.Appearance.Options.UseForeColor = true;
+        // Light/dark switch lives in the always-visible top bar so it can be
+        // found from every page, not only from the member profile.
+        themeBtn = new SimpleButton
+        {
+            Anchor = AnchorStyles.Top | AnchorStyles.Right,
+            Size = new Size(40, 40),
+            AccessibleName = "Temayı değiştir",
+            Appearance = { BackColor = Color.FromArgb(244, 241, 236), ForeColor = Color.FromArgb(20, 20, 20) }
+        };
+        themeBtn.Appearance.Options.UseBackColor = true;
+        themeBtn.Appearance.Options.UseForeColor = true;
+        themeBtn.Padding = Padding.Empty;
+        navBar.Controls.Add(themeBtn);
         navBar.Controls.Add(memberBtn);
         navBar.Controls.Add(communityBtn);
         navBar.Controls.Add(adminBtn);
@@ -162,7 +175,7 @@ partial class FrmGiris
         };
         var cardTitle = new LabelControl
         {
-            Text = "ŞİMDİ OY VER",
+            Text = "Şimdi oy ver",
             Location = new Point(32, 32),
             Size = new Size(360, 38),
             AutoSizeMode = LabelAutoSizeMode.None,
@@ -300,6 +313,9 @@ partial class FrmGiris
             homeLayout.Top = -homeScrollBar.Value;
         }
         homeLayout.Resize += (_, _) => LayoutHomeComposition();
+        // homeLayout is sized by this method, so the window/page resize must
+        // drive it too; otherwise narrow windows keep the wide composition.
+        homePage.Resize += (_, _) => LayoutHomeComposition();
         homeLayout.DpiChangedAfterParent += (_, _) => LayoutHomeComposition();
         LayoutHomeComposition();
     }
