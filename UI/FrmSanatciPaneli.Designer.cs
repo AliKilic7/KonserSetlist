@@ -119,16 +119,19 @@ partial class FrmSanatciPaneli
             var switchesLeft = 3 * (tileWidth + S(8)) + S(16);
             var actionsWidth = S(160) + S(8) + S(200);
             var stacked = width - switchesLeft - actionsWidth - S(24) < S(280);
-            var switchesTop = stacked ? tileHeight + S(16) : S(4);
+            // Stacked (narrower windows): both switches share one row beside the
+            // decision buttons, so the grid below keeps more visible rows.
+            var switchesTop = stacked ? tileHeight + S(16) + S(6) : S(4);
             var switchesX = stacked ? 0 : switchesLeft;
-            oylamaAcik.SetBounds(switchesX, switchesTop, S(280), S(28));
-            esitOylarinTamaminiDahilEt.SetBounds(switchesX, switchesTop + S(36), S(280), S(28));
-            var actionsTop = stacked ? switchesTop + S(12) : S(16);
+            oylamaAcik.SetBounds(switchesX, switchesTop, S(160), S(28));
+            esitOylarinTamaminiDahilEt.SetBounds(stacked ? switchesX + S(168) : switchesX, stacked ? switchesTop : switchesTop + S(36), S(280), S(28));
+            var actionsBelow = stacked && width < S(840);
+            var actionsTop = actionsBelow ? switchesTop + S(28) + S(12) : stacked ? tileHeight + S(16) : S(16);
             setlistKesinlestir.SetBounds(width - S(200), actionsTop, S(200), S(40));
             sarkiCalindiIsaretle.SetBounds(width - S(176), actionsTop, S(176), S(40));
             var rightEdge = setlistKesinlestir.Visible || !setlistMetrics.Visible ? setlistKesinlestir.Left : sarkiCalindiIsaretle.Left;
             optimize.SetBounds(rightEdge - S(8) - S(160), actionsTop, S(160), S(40));
-            var total = (stacked ? switchesTop + S(64) : tileHeight) + S(16);
+            var total = (stacked ? actionsTop + S(40) : tileHeight) + S(16);
             if (setlistMetrics.Height != total) setlistMetrics.Height = total;
         }
         setlistMetrics.Resize += (_, _) => LayoutMetrics();

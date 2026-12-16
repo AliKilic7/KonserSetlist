@@ -30,7 +30,12 @@ internal sealed class SarkiOneriDialog : XtraForm
         _view.OptionsBehavior.AutoPopulateColumns = false;
         _view.Columns.Clear();
         _view.Columns.AddVisible(nameof(SuggestionRow.Sarki), "Şarkı").Width = 200;
-        _view.Columns.AddVisible(nameof(SuggestionRow.Neden), "Neden").Width = 360;
+        var reason = _view.Columns.AddVisible(nameof(SuggestionRow.Neden), "Neden");
+        reason.Width = 360;
+        // Reasons are full sentences: wrap them instead of cutting with "…".
+        var wrap = new DevExpress.XtraEditors.Repository.RepositoryItemMemoEdit { WordWrap = true };
+        grid.RepositoryItems.Add(wrap);
+        reason.ColumnEdit = wrap;
         _view.OptionsView.ColumnAutoWidth = true;
         var close = SayfaDuzeni.Ikincil(new SimpleButton { Text = "Kapat", Width = 112, DialogResult = DialogResult.Cancel });
         var choose = SayfaDuzeni.Birincil(new SimpleButton { Text = "Seçime ekle", Width = 152 });
@@ -53,6 +58,7 @@ internal sealed class SarkiOneriDialog : XtraForm
         body.Controls.Add(card);
         Controls.Add(body);
         UiTheme.Apply(this);
+        _view.OptionsView.RowAutoHeight = true; // the theme defaults grids to fixed 40px rows
         AcceptButton = choose;
         CancelButton = close;
     }
