@@ -18,14 +18,14 @@ internal static class UiTheme
     internal static Color Background => _darkMode ? Color.FromArgb(20, 20, 20) : Color.White;
     private static Color HeaderSurface => _darkMode ? Color.FromArgb(20, 20, 20) : Color.White;
     internal static Color Surface => _darkMode ? Color.FromArgb(28, 28, 28) : Color.White;
-    private static Color SurfaceAlternate => _darkMode ? Color.FromArgb(34, 34, 34) : Color.FromArgb(244, 241, 236);
+    private static Color SurfaceAlternate => _darkMode ? Color.FromArgb(28, 28, 28) : Color.FromArgb(244, 241, 236);
     private static Color SurfaceRaised => _darkMode ? Color.FromArgb(42, 42, 42) : Color.FromArgb(235, 232, 227);
     internal static Color Primary => Color.FromArgb(215, 38, 30);
     private static Color Secondary => _darkMode ? Color.FromArgb(183, 187, 192) : Color.FromArgb(20, 20, 20);
     private static Color QuietButton => _darkMode ? Color.FromArgb(57, 61, 66) : Color.FromArgb(244, 241, 236);
     internal static Color Hairline => _darkMode ? Color.FromArgb(42, 42, 42) : Color.FromArgb(229, 229, 229);
     private static Color Text => _darkMode ? Color.White : Color.FromArgb(20, 20, 20);
-    private static Color MutedText => _darkMode ? Color.FromArgb(163, 163, 163) : Color.FromArgb(104, 104, 104);
+    private static Color MutedText => _darkMode ? Color.FromArgb(176, 176, 176) : Color.FromArgb(104, 104, 104);
     private static readonly Color LegacyPrimary = Color.FromArgb(191, 48, 111);
     private static readonly Font BodyFont = new("Segoe UI", 10F, FontStyle.Regular, GraphicsUnit.Point);
     private static readonly Font GridHeaderFont = new("Segoe UI", 9.5F, FontStyle.Bold, GraphicsUnit.Point);
@@ -38,7 +38,13 @@ internal static class UiTheme
 
     public static void ToggleMode()
     {
-        _darkMode = !_darkMode;
+        SetMode(!_darkMode);
+    }
+
+    public static void SetMode(bool isDark)
+    {
+        if (_darkMode == isDark) return;
+        _darkMode = isDark;
         SaveMode();
     }
 
@@ -72,7 +78,13 @@ internal static class UiTheme
         panel.LookAndFeel.UseDefaultLookAndFeel = false;
         panel.LookAndFeel.Style = LookAndFeelStyle.Flat;
         var color = panel.Appearance.Options.UseBackColor ? panel.Appearance.BackColor : panel.BackColor;
-        if (color.A == 0) return;
+        if (color.A == 0)
+        {
+            panel.BackColor = Background;
+            panel.Appearance.BackColor = Background;
+            panel.Appearance.Options.UseBackColor = true;
+            return;
+        }
         panel.Appearance.BackColor = NormalizeSurface(color);
         panel.Appearance.Options.UseBackColor = true;
     }
@@ -112,6 +124,8 @@ internal static class UiTheme
         if (color.B > color.R + 10 && color.B > color.G + 12)
             return MutedText;
         if (color.R < 80 && color.G < 80 && color.B < 90 || color.R > 235 && color.G > 235 && color.B > 235) return Text;
+        if (Math.Abs(color.R - color.G) <= 10 && Math.Abs(color.G - color.B) <= 10 && color.R is >= 80 and <= 230)
+            return MutedText;
         if (color.ToArgb() == Color.FromArgb(185, 190, 196).ToArgb() || color.ToArgb() == Color.FromArgb(184, 190, 211).ToArgb() || color.ToArgb() == Color.FromArgb(187, 194, 216).ToArgb() || color.ToArgb() == Color.FromArgb(95, 95, 95).ToArgb()) return MutedText;
         if (color.ToArgb() == Color.FromArgb(224, 225, 239).ToArgb() || color.ToArgb() == Color.FromArgb(211, 214, 232).ToArgb())
             return MutedText;

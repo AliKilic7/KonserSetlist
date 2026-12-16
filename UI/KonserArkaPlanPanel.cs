@@ -45,7 +45,7 @@ internal sealed class KonserArkaPlanPanel : PanelControl
         g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
 
         var topColor = UiTheme.Background;
-        var bottomColor = UiTheme.IsDarkMode ? Color.FromArgb(39, 42, 46) : Color.FromArgb(250, 249, 247);
+        var bottomColor = UiTheme.Background;
         using (var fallback = new LinearGradientBrush(bounds, topColor, bottomColor, LinearGradientMode.Vertical))
         {
             g.FillRectangle(fallback, bounds);

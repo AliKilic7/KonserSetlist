@@ -3,6 +3,7 @@ using System.IO;
 using System.Net.Http;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Net.Sockets;
 using DevExpress.LookAndFeel;
 using DevExpress.XtraEditors;
 using KonserSetlist.DataAccess;
@@ -89,7 +90,9 @@ internal static class Program
         }
         BiletPdfGuncelle(options);
         if (args.Contains(RefreshTicketPdfArgument, StringComparer.OrdinalIgnoreCase)) return;
-        Application.Run(new FrmGiris(options));
+        using var backend = YerelApiYonetici.BaslatGerekirse();
+        try { Application.Run(new FrmGiris(options)); }
+        finally { backend?.Dispose(); }
     }
 
     private static bool VarOlanPencereyeDon()
@@ -128,5 +131,95 @@ internal static class Program
             System.Diagnostics.Trace.TraceError($"Bilet ve şifre PDF raporu güncellenemedi: {ex}");
             return false;
         }
+    }
+}
+
+internal sealed class YerelApiYonetici : IDisposable
+{
+    private const string ApiAddress = "http://127.0.0.1:5147/";
+    private readonly Process? _process;
+
+    private YerelApiYonetici(Process? process) => _process = process;
+
+    public static YerelApiYonetici? BaslatGerekirse()
+    {
+        var configured = Environment.GetEnvironmentVariable("KONSERSETLIST_API_BASE_URL") ?? ApiAddress;
+        if (!Uri.TryCreate(configured, UriKind.Absolute, out var uri) || uri.Port != 5147 || !uri.IsLoopback)
+            return null;
+        if (Erisilebilir(uri)) return new YerelApiYonetici(null);
+
+        var packagedDll = Path.Combine(AppContext.BaseDirectory, "Backend", "KonserSetlist.Api.dll");
+        var project = ProjeYolunuBul();
+        if (!File.Exists(packagedDll) && project is null)
+        {
+            Trace.TraceWarning("Yerel API proje dosyası bulunamadı; otomatik başlatma atlandı.");
+            return null;
+        }
+
+        try
+        {
+            var start = new ProcessStartInfo("dotnet")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WorkingDirectory = File.Exists(packagedDll) ? Path.GetDirectoryName(packagedDll)! : Path.GetDirectoryName(project)!
+            };
+            if (File.Exists(packagedDll)) start.ArgumentList.Add(packagedDll);
+            else
+            {
+                start.ArgumentList.Add("run");
+                start.ArgumentList.Add("--project");
+                start.ArgumentList.Add(project!);
+                start.ArgumentList.Add("--no-launch-profile");
+            }
+            start.ArgumentList.Add("--urls");
+            start.ArgumentList.Add(ApiAddress);
+            var process = Process.Start(start);
+            if (process is null) return null;
+            var ready = SpinWait.SpinUntil(() => process.HasExited || Erisilebilir(uri), TimeSpan.FromSeconds(30));
+            if (ready && !process.HasExited) return new YerelApiYonetici(process);
+            Trace.TraceWarning("Yerel API 30 saniye içinde hazır olmadı.");
+            process.Kill(entireProcessTree: true);
+            process.Dispose();
+        }
+        catch (Exception ex) { Trace.TraceError($"Yerel API başlatılamadı: {ex.Message}"); }
+        return null;
+    }
+
+    private static bool Erisilebilir(Uri uri)
+    {
+        try
+        {
+            using var client = new HttpClient { Timeout = TimeSpan.FromMilliseconds(500) };
+            using var response = client.GetAsync(uri).GetAwaiter().GetResult();
+            return true;
+        }
+        catch (HttpRequestException) { return false; }
+        catch (TaskCanceledException) { return false; }
+        catch (SocketException) { return false; }
+    }
+
+    private static string? ProjeYolunuBul()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            var candidate = Path.Combine(directory.FullName, "Backend", "KonserSetlist.Api.csproj");
+            if (File.Exists(candidate)) return candidate;
+        }
+        var current = Path.Combine(Environment.CurrentDirectory, "Backend", "KonserSetlist.Api.csproj");
+        return File.Exists(current) ? Path.GetFullPath(current) : null;
+    }
+
+    public void Dispose()
+    {
+        if (_process is null) return;
+        try
+        {
+            if (!_process.HasExited) _process.Kill(entireProcessTree: true);
+            _process.WaitForExit(5000);
+        }
+        catch (InvalidOperationException) { }
+        catch (System.ComponentModel.Win32Exception ex) { Trace.TraceWarning($"Başlatılan API süreci kapatılamadı: {ex.Message}"); }
+        finally { _process.Dispose(); }
     }
 }

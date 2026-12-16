@@ -15,4 +15,15 @@
     <EmbeddedResource Include="DataAccess\SarkiSureleri.json" />
     <Compile Remove="tests\**\*.cs;Core\**\*.cs;Backend\**\*.cs" />
   </ItemGroup>
+  <Target Name="BuildAndBundleLocalBackend" AfterTargets="Build">
+    <MSBuild Projects="Backend\KonserSetlist.Api.csproj" Targets="Build" Properties="Configuration=$(Configuration)" />
+    <MakeDir Directories="$(TargetDir)Backend" />
+    <ItemGroup>
+      <LocalBackendFiles Include="Backend\bin\$(Configuration)\net10.0-windows\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(LocalBackendFiles)" DestinationFiles="@(LocalBackendFiles->'$(TargetDir)Backend\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="BundleLocalBackendForPublish" AfterTargets="Publish">
+    <MSBuild Projects="Backend\KonserSetlist.Api.csproj" Targets="Publish" Properties="Configuration=$(Configuration);PublishDir=$(PublishDir)Backend\" />
+  </Target>
 </Project>

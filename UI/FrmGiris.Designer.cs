@@ -19,7 +19,7 @@ partial class FrmGiris
         Text = "Çal Bakalım · Giriş";
         ClientSize = new Size(1160, 700);
         // Preserve enough room for the left hero copy and the right login card.
-        MinimumSize = new Size(1140, 700);
+        MinimumSize = new Size(720, 560);
         AutoScaleMode = AutoScaleMode.Font;
         StartPosition = FormStartPosition.CenterScreen;
         Font = new Font("Segoe UI", 10F);
@@ -27,7 +27,7 @@ partial class FrmGiris
 
         contentHost = new PanelControl { Dock = DockStyle.Fill, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
         homePage = new KonserArkaPlanPanel { Dock = DockStyle.Fill, AutoScroll = true };
-        homeLayout = new PanelControl { Location = Point.Empty, Size = new Size(1160, 1080), BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
+        homeLayout = new PanelControl { Dock = DockStyle.Top, Location = Point.Empty, Size = new Size(1160, 1080), BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
         homeLayout.Appearance.Options.UseBackColor = true;
         homePage.Controls.Add(homeLayout);
         contentHost.Controls.Add(homePage);
@@ -182,7 +182,7 @@ partial class FrmGiris
         {
             Location = Point.Empty,
             Size = new Size(480, 192),
-            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.Simple,
+            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
             Appearance = { BackColor = Color.FromArgb(244, 241, 236), BorderColor = Color.FromArgb(215, 38, 30) }
         };
         heroPhotoFrame.Appearance.Options.UseBackColor = true;
@@ -190,13 +190,33 @@ partial class FrmGiris
         var heroPhoto = new PictureEdit
         {
             Dock = DockStyle.Fill,
-            Properties = { SizeMode = DevExpress.XtraEditors.Controls.PictureSizeMode.Zoom, ShowMenu = false, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder }
+            Properties = { SizeMode = DevExpress.XtraEditors.Controls.PictureSizeMode.Stretch, ShowMenu = false, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder }
         };
         var photoPath = System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "concert-background.jpg");
         if (System.IO.File.Exists(photoPath))
         {
             using var image = Image.FromFile(photoPath);
-            heroPhoto.Image = new Bitmap(image);
+            var source = new Bitmap(image);
+            void FillPhoto()
+            {
+                if (heroPhoto.ClientSize.Width <= 0 || heroPhoto.ClientSize.Height <= 0) return;
+                var scale = Math.Max((double)heroPhoto.ClientSize.Width / source.Width, (double)heroPhoto.ClientSize.Height / source.Height);
+                var sourceWidth = (float)(heroPhoto.ClientSize.Width / scale);
+                var sourceHeight = (float)(heroPhoto.ClientSize.Height / scale);
+                var sourceRect = new RectangleF((source.Width - sourceWidth) / 2, (source.Height - sourceHeight) / 2, sourceWidth, sourceHeight);
+                var cropped = new Bitmap(heroPhoto.ClientSize.Width, heroPhoto.ClientSize.Height);
+                using (var graphics = Graphics.FromImage(cropped))
+                {
+                    graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                    graphics.DrawImage(source, new Rectangle(0, 0, cropped.Width, cropped.Height), sourceRect, GraphicsUnit.Pixel);
+                }
+                var previous = heroPhoto.Image;
+                heroPhoto.Image = cropped;
+                previous?.Dispose();
+            }
+            heroPhoto.Resize += (_, _) => FillPhoto();
+            heroPhoto.Disposed += (_, _) => source.Dispose();
+            FillPhoto();
         }
         heroPhotoFrame.Controls.Add(heroPhoto);
 
@@ -320,18 +340,32 @@ partial class FrmGiris
         void LayoutHomeComposition()
         {
             var scale = homeLayout.DeviceDpi / 96f;
-            var gap = (int)Math.Round(48 * scale);
-            var compositionWidth = title.Width + gap + card.Width;
-            var left = Math.Max((int)Math.Round(24 * scale), (homeLayout.ClientSize.Width - compositionWidth) / 2);
-            var cardTop = Math.Max((int)Math.Round(16 * scale), Math.Min((int)Math.Round(32 * scale), (homeLayout.ClientSize.Height - card.Height) / 2));
-            title.Location = new Point(left, cardTop + (int)Math.Round(88 * scale));
-            brand.Location = new Point(left + (int)Math.Round(8 * scale), cardTop + (int)Math.Round(40 * scale));
-            subtitle.Location = new Point(left + (int)Math.Round(8 * scale), cardTop + (int)Math.Round(264 * scale));
-            heroPhotoFrame.Location = new Point(left + (int)Math.Round(8 * scale), cardTop + (int)Math.Round(344 * scale));
-            heroPhotoFrame.Size = new Size((int)Math.Round(480 * scale), (int)Math.Round(192 * scale));
-            note.Location = new Point(left + (int)Math.Round(8 * scale), cardTop + (int)Math.Round(552 * scale));
-            card.Location = new Point(left + title.Width + gap, cardTop);
-            homeLayout.Width = Math.Max(homePage.ClientSize.Width - 24, 1160);
+            var padding = (int)Math.Round(32 * scale);
+            var gap = (int)Math.Round(32 * scale);
+            var availableWidth = Math.Max(0, homePage.ClientSize.Width - padding * 2);
+            var twoColumns = availableWidth >= (int)Math.Round(1040 * scale);
+            var leftWidth = twoColumns ? Math.Min((int)Math.Round(480 * scale), (availableWidth - gap) * 55 / 100) : availableWidth;
+            var cardWidth = twoColumns ? Math.Min((int)Math.Round(440 * scale), availableWidth - leftWidth - gap) : availableWidth;
+            var top = (int)Math.Round(32 * scale);
+            var left = padding;
+            var cardTop = twoColumns ? top : top + (int)Math.Round(600 * scale);
+            homeLayout.Width = Math.Max(720, homePage.ClientSize.Width);
+            title.Location = new Point(left, top + (int)Math.Round(88 * scale));
+            title.Size = new Size(leftWidth, (int)Math.Round(96 * scale));
+            brand.Location = new Point(left, top + (int)Math.Round(40 * scale));
+            brand.Size = new Size(leftWidth, (int)Math.Round(28 * scale));
+            subtitle.Location = new Point(left, top + (int)Math.Round(264 * scale));
+            subtitle.Size = new Size(leftWidth, (int)Math.Round(68 * scale));
+            heroPhotoFrame.Location = new Point(left, top + (int)Math.Round(344 * scale));
+            heroPhotoFrame.Size = new Size(leftWidth, (int)Math.Round(192 * scale));
+            note.Location = new Point(left, top + (int)Math.Round(552 * scale));
+            card.Location = new Point(twoColumns ? left + leftWidth + gap : left, cardTop);
+            card.Size = new Size(cardWidth, (int)Math.Round(568 * scale));
+            calendarLabel.Location = new Point(padding, Math.Max(cardTop + card.Height, top + (int)Math.Round(600 * scale)) + (int)Math.Round(32 * scale));
+            calendarTitle.Location = new Point(padding, calendarLabel.Bottom + (int)Math.Round(8 * scale));
+            upcomingConcerts.Location = new Point(padding, calendarTitle.Bottom + (int)Math.Round(16 * scale));
+            upcomingConcerts.Size = new Size(availableWidth, (int)Math.Round(240 * scale));
+            homeLayout.Height = Math.Max(homePage.ClientSize.Height, upcomingConcerts.Bottom + (int)Math.Round(32 * scale));
         }
         homeLayout.Resize += (_, _) => LayoutHomeComposition();
         homeLayout.DpiChangedAfterParent += (_, _) => LayoutHomeComposition();
