@@ -143,8 +143,7 @@ public partial class FrmSeyirciOylama : XtraForm
         try
         {
             konserBaslik.Text = _oturum.KonserAdi;
-            konserBaslik.Text = "ADIM 2 / 2 — Şarkılarını seç";
-            konserDetay.Text = $"{_oturum.SanatciAdi}  ·  En fazla {_oturum.SecimLimiti} şarkı seç. Oyun kesinleşince değiştirilemez.  ·  Kaynak: {_oturum.KanalAdi}";
+            konserDetay.Text = $"ADIM 2 / 2  ·  {_oturum.SanatciAdi}  ·  {_oturum.Mekan}\nEn fazla {_oturum.SecimLimiti} şarkı seç. Oyun gönderilince değiştirilemez.";
 
             var songs = _oturum.Sarkilar
                 .OrderBy(song => song.Ad)
@@ -181,9 +180,10 @@ public partial class FrmSeyirciOylama : XtraForm
         secimBilgisi.Text = count > limit
             ? $"{count} / {limit} şarkı · Limiti aşan seçimi azalt"
             : $"{count} / {limit} şarkı seçildi";
+        // Theme-aware colors: plain white text was invisible on the light card.
         secimBilgisi.Appearance.ForeColor = count > limit
-            ? Color.FromArgb(255, 190, 112)
-            : Color.White;
+            ? UiTheme.Primary
+            : UiTheme.TextColor;
         secimBilgisi.Appearance.Options.UseForeColor = true;
         gonder.Enabled = count > 0 && count <= limit;
     }

@@ -35,8 +35,7 @@ partial class FrmSeyirciGiris
             Location = Point.Empty,
             Size = new Size(370, 185),
             AutoSizeMode = LabelAutoSizeMode.None,
-            Tag = "preserve-foreground",
-            Appearance = { Font = new Font("Segoe UI", 26F, FontStyle.Bold), ForeColor = Color.White }
+            Appearance = { Font = new Font("Segoe UI", 26F, FontStyle.Bold), ForeColor = Color.FromArgb(20, 20, 20) }
         };
         title.Appearance.Options.UseForeColor = true;
         title.Appearance.Options.UseFont = true;
@@ -46,18 +45,29 @@ partial class FrmSeyirciGiris
             Location = Point.Empty,
             Size = new Size(370, 64),
             AutoSizeMode = LabelAutoSizeMode.None,
-            Tag = "preserve-foreground",
-            Appearance = { Font = new Font("Segoe UI", 9F), ForeColor = Color.FromArgb(219, 223, 238) }
+            Appearance = { Font = new Font("Segoe UI", 10F), ForeColor = Color.FromArgb(104, 104, 104) }
         };
         info.Appearance.Options.UseForeColor = true;
         info.Appearance.Options.UseFont = true;
 
         var card = new GlassCardPanel { Location = Point.Empty, Size = new Size(368, 440), UseAccentFrame = true };
+        // The step marker sits on its own line so the 18pt title is not clipped
+        // inside the 304px card column.
+        var stepLabel = new LabelControl
+        {
+            Text = "ADIM 1 / 2",
+            Location = new Point(32, 24),
+            Size = new Size(304, 20),
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Appearance = { Font = new Font("Segoe UI", 9F, FontStyle.Bold), ForeColor = Color.FromArgb(215, 38, 30) }
+        };
+        stepLabel.Appearance.Options.UseForeColor = true;
+        stepLabel.Appearance.Options.UseFont = true;
         var cardTitle = new LabelControl
         {
-            Text = "ADIM 1 / 2 — Biletini doğrula",
-            Location = new Point(32, 24),
-            Size = new Size(304, 48),
+            Text = "Biletini doğrula",
+            Location = new Point(32, 44),
+            Size = new Size(304, 36),
             AutoSizeMode = LabelAutoSizeMode.None,
             Appearance = { Font = new Font("Segoe UI", 18F, FontStyle.Bold), ForeColor = Color.White }
         };
@@ -66,7 +76,7 @@ partial class FrmSeyirciGiris
         var instruction = new LabelControl
         {
             Text = "Konseri seç ve biletindeki seri numarasını gir. Her bilet bir kez oy kullanabilir.",
-            Location = new Point(32, 80),
+            Location = new Point(32, 82),
             Size = new Size(304, 40),
             AutoSizeMode = LabelAutoSizeMode.None,
             Appearance = { Font = new Font("Segoe UI", 10F), ForeColor = Color.FromArgb(191, 197, 219) }
@@ -106,11 +116,10 @@ partial class FrmSeyirciGiris
         girisBtn.Appearance.Options.UseBackColor = true;
         girisBtn.Appearance.Options.UseForeColor = true;
         girisBtn.Appearance.Options.UseFont = true;
-        geriBtn = new SimpleButton { Text = "← Ana sayfa", Location = new Point(32, 376), Size = new Size(144, 40), Appearance = { ForeColor = Color.FromArgb(95, 95, 95) } };
+        geriBtn = new SimpleButton { Text = "Geri", Location = new Point(32, 376), Size = new Size(120, 40) };
         UiTheme.SetSvgIcon(geriBtn, "svgimages/arrows/prev.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
         geriBtn.ImageOptions.ImageToTextAlignment = DevExpress.XtraEditors.ImageAlignToText.LeftCenter;
-        geriBtn.Appearance.Options.UseForeColor = true;
-        card.Controls.AddRange([cardTitle, instruction, concertLabel, konserSec, serialLabel, seriNo, girisBtn, geriBtn]);
+        card.Controls.AddRange([stepLabel, cardTitle, instruction, concertLabel, konserSec, serialLabel, seriNo, girisBtn, geriBtn]);
         splitLayout.Controls.AddRange([title, info, card]);
         void LayoutAudienceLogin()
         {

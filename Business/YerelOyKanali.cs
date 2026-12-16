@@ -41,6 +41,7 @@ public sealed class YerelOyKanali(DbContextOptions<KonserDbContext> options) : I
             concert.Id,
             concert.KonserAdi,
             concert.Sanatci?.Ad ?? "",
+            concert.Mekan,
             concert.MaxSetlistSarkiSayisi,
             songs.OrderBy(song => song.Ad)
                 .Select(song => new OyOturumuSarkisi(song.Id, song.Ad, song.Tur, song.SureSaniye, song is CoverSarki))

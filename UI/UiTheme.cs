@@ -26,6 +26,10 @@ internal static class UiTheme
     internal static Color Hairline => _darkMode ? Color.FromArgb(42, 42, 42) : Color.FromArgb(229, 229, 229);
     private static Color Text => _darkMode ? Color.White : Color.FromArgb(20, 20, 20);
     private static Color MutedText => _darkMode ? Color.FromArgb(176, 176, 176) : Color.FromArgb(104, 104, 104);
+    /// <summary>Primary readable text color for the active light/dark mode.</summary>
+    internal static Color TextColor => Text;
+    /// <summary>Secondary label color that keeps readable contrast in both modes.</summary>
+    internal static Color MutedTextColor => MutedText;
     private static readonly Color LegacyPrimary = Color.FromArgb(191, 48, 111);
     private static readonly Font BodyFont = new("Segoe UI", 10F, FontStyle.Regular, GraphicsUnit.Point);
     private static readonly Font GridHeaderFont = new("Segoe UI", 9.5F, FontStyle.Bold, GraphicsUnit.Point);
@@ -102,6 +106,23 @@ internal static class UiTheme
 
         if (control is PanelControl panel && panel.Appearance.Options.UseBackColor)
             panel.Appearance.BackColor = NormalizeSurface(panel.Appearance.BackColor);
+
+        // Labels without an explicit color would otherwise inherit the light WXI
+        // skin text color and disappear on the anthracite dark-mode surfaces.
+        if (control is LabelControl plainLabel && !plainLabel.Appearance.Options.UseForeColor)
+        {
+            plainLabel.Appearance.ForeColor = Text;
+            plainLabel.Appearance.Options.UseForeColor = true;
+        }
+
+        // Fixed-size labels must wrap long Turkish copy instead of clipping it
+        // at the right edge of narrow cards.
+        if (control is LabelControl fixedLabel && fixedLabel.AutoSizeMode == LabelAutoSizeMode.None &&
+            !fixedLabel.Appearance.Options.UseTextOptions)
+        {
+            fixedLabel.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
+            fixedLabel.Appearance.Options.UseTextOptions = true;
+        }
 
         if (control is LabelControl label && label.Appearance.Options.UseForeColor &&
             !string.Equals(label.Tag as string, "preserve-foreground", StringComparison.Ordinal))

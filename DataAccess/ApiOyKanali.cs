@@ -42,6 +42,7 @@ public sealed class ApiOyKanali(HttpClient http, Uri temelAdres) : IOyKanali
             payload.ConcertId,
             payload.KonserAdi,
             payload.Artist ?? "",
+            payload.Mekan ?? "",
             payload.MaxSetlistSarkiSayisi,
             (payload.Songs ?? [])
                 .OrderBy(song => song.Ad)
@@ -100,6 +101,7 @@ public sealed class ApiOyKanali(HttpClient http, Uri temelAdres) : IOyKanali
         int ConcertId,
         string KonserAdi,
         string? Artist,
+        string? Mekan,
         int MaxSetlistSarkiSayisi,
         List<TicketSong>? Songs);
 

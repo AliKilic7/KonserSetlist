@@ -27,6 +27,7 @@ public sealed record OyOturumu(
     int KonserId,
     string KonserAdi,
     string SanatciAdi,
+    string Mekan,
     int MaxSarkiSayisi,
     IReadOnlyList<OyOturumuSarkisi> Sarkilar,
     bool YedekKanalKullanildi = false)
