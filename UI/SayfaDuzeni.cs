@@ -35,11 +35,14 @@ internal static class SayfaDuzeni
     public static readonly Font NotYazisi = new("Segoe UI", 9F);
     public static readonly Font UstEtiketYazisi = new("Segoe UI", 9F, FontStyle.Bold);
 
-    private static readonly Color Metin = Color.FromArgb(20, 20, 20);
-    private static readonly Color SoluMetin = Color.FromArgb(104, 104, 104);
+    // Read at creation time so controls built after a theme switch (feed cards,
+    // dialogs) start in the active palette instead of the light one.
+    private static Color Metin => UiTheme.TextColor;
+    private static Color SoluMetin => UiTheme.MutedTextColor;
+    private static Color VurguMetni => UiTheme.PrimaryText;
     private static readonly Color Vurgu = Color.FromArgb(215, 38, 30);
 
-    public static LabelControl UstEtiket(string text) => Etiket(text.ToUpper(new System.Globalization.CultureInfo("tr-TR")), UstEtiketYazisi, Vurgu, 20);
+    public static LabelControl UstEtiket(string text) => Etiket(text.ToUpper(new System.Globalization.CultureInfo("tr-TR")), UstEtiketYazisi, VurguMetni, 20);
     public static LabelControl Baslik(string text, Font? font = null) => Etiket(text, font ?? SayfaBasligiYazisi, Metin, (int)Math.Ceiling((font ?? SayfaBasligiYazisi).GetHeight() + 4));
     public static LabelControl Aciklama(string text, Font? font = null) => Etiket(text, font ?? GovdeYazisi, SoluMetin, 24, wrap: true);
     public static LabelControl AlanEtiketi(string text) => Etiket(text, AlanEtiketiYazisi, Metin, 20);
@@ -76,7 +79,7 @@ internal static class SayfaDuzeni
     /// <summary>Marks a button as a quiet secondary action on the warm paper surface.</summary>
     public static T Ikincil<T>(T button) where T : SimpleButton
     {
-        button.Appearance.BackColor = Color.FromArgb(244, 241, 236);
+        button.Appearance.BackColor = UiTheme.PaperColor;
         button.Appearance.ForeColor = Metin;
         button.Appearance.Options.UseBackColor = true;
         button.Appearance.Options.UseForeColor = true;
@@ -163,6 +166,49 @@ internal static class SayfaDuzeni
     /// title, one-line description and optional right-aligned actions, with a
     /// hairline below. Actions drop under the title when the window is narrow.
     /// </summary>
+    /// <summary>
+    /// Hosts <paramref name="content"/> in a vertically scrolling page body. The
+    /// content fills the visible area; its docked bars keep their height and the
+    /// fill area (grid card) never gets shorter than <paramref name="fillMinimum"/>
+    /// logical px. On short windows the page scrolls instead of squeezing the
+    /// grid to nothing.
+    /// </summary>
+    public static XtraScrollableControl KaydirilabilirGovde(Control content, int fillMinimum)
+    {
+        var host = new XtraScrollableControl { Dock = DockStyle.Fill, AlwaysScrollActiveControlIntoView = false };
+        host.Appearance.BackColor = Color.Transparent;
+        host.Appearance.Options.UseBackColor = true;
+        content.Dock = DockStyle.None;
+        host.Controls.Add(content);
+        var busy = false;
+        void Yerlestir()
+        {
+            if (busy || host.Width <= 0) return;
+            busy = true;
+            try
+            {
+                var min = content.Padding.Vertical + Olcekle(host, fillMinimum);
+                foreach (Control child in content.Controls)
+                    if (child.Visible && child.Dock is DockStyle.Top or DockStyle.Bottom) min += child.Height;
+                var needsScroll = host.Height < min;
+                var width = host.Width - (needsScroll ? SystemInformation.VerticalScrollBarWidth : 0);
+                content.Bounds = new Rectangle(host.AutoScrollPosition.X, host.AutoScrollPosition.Y, Math.Max(1, width), Math.Max(min, host.Height));
+            }
+            finally { busy = false; }
+        }
+        host.Resize += (_, _) => Yerlestir();
+        host.DpiChangedAfterParent += (_, _) => Yerlestir();
+        // Toolbars that wrap to a second line change the minimum height.
+        foreach (Control child in content.Controls)
+            if (child.Dock is DockStyle.Top or DockStyle.Bottom)
+            {
+                child.SizeChanged += (_, _) => Yerlestir();
+                child.VisibleChanged += (_, _) => Yerlestir();
+            }
+        Yerlestir();
+        return host;
+    }
+
     public static PanelControl BaslikBandi(string eyebrow, string title, string? subtitle, params SimpleButton[] actions)
         => BaslikBandi(eyebrow, title, subtitle, out _, out _, actions);
 
@@ -317,6 +363,9 @@ internal sealed class DikeyYigin
     {
         _items.Add((control, gapBefore, height));
         control.Dock = DockStyle.None;
+        // Editors keep their font-based height unless AutoHeight is off, which
+        // left 8px less than the 40px field row and pulled the buttons up.
+        if (height is not null && control is TextEdit editor) editor.Properties.AutoHeight = false;
         if (!_host.Controls.Contains(control)) _host.Controls.Add(control);
         return this;
     }

@@ -428,34 +428,24 @@ internal sealed class YedekSifreDialog : XtraForm
 
     public YedekSifreDialog()
     {
-        Text = "Yedek parolası oluştur";
-        ClientSize = new Size(520, 320);
-        MinimumSize = new Size(520, 320);
-        MaximumSize = new Size(520, 320);
-        StartPosition = FormStartPosition.CenterParent;
-        FormBorderStyle = FormBorderStyle.FixedDialog;
-        MaximizeBox = false;
-        MinimizeBox = false;
-        ShowInTaskbar = false;
-
-        var title = new LabelControl { Text = "Yedeği koruyacak parola", Location = new Point(28, 24), Size = new Size(440, 32) };
-        title.Appearance.Font = new Font("Segoe UI", 18F, FontStyle.Bold);
-        var info = new LabelControl
-        {
-            Text = "En az 12 karakter kullanın. Bu parola yedek dosyasında saklanmaz.",
-            Location = new Point(28, 68), Size = new Size(460, 28)
-        };
-        _password.Location = new Point(28, 118);
-        _password.Size = new Size(460, 40);
         _password.Properties.UseSystemPasswordChar = true;
-        _password.Properties.NullValuePrompt = "Yedek parolası";
-        _confirmation.Location = new Point(28, 174);
-        _confirmation.Size = new Size(460, 40);
+        _password.Properties.NullValuePrompt = "En az 12 karakter";
+        _password.Properties.NullValuePromptShowForEmptyValue = true;
         _confirmation.Properties.UseSystemPasswordChar = true;
         _confirmation.Properties.NullValuePrompt = "Parolayı tekrar yazın";
-
-        var cancel = new SimpleButton { Text = "Vazgeç", Location = new Point(278, 248), Size = new Size(96, 40), DialogResult = DialogResult.Cancel };
-        var accept = new SimpleButton { Text = "Devam et", Location = new Point(390, 248), Size = new Size(98, 40) };
+        _confirmation.Properties.NullValuePromptShowForEmptyValue = true;
+        var cancel = SayfaDuzeni.Ikincil(new SimpleButton { Text = "Vazgeç", Width = 112, DialogResult = DialogResult.Cancel });
+        var accept = SayfaDuzeni.Birincil(new SimpleButton { Text = "Devam et", Width = 128 });
+        // Same small-dialog layout as the community dialogs: card, labelled
+        // fields, 24px gap, then the action row with its own bottom margin.
+        KucukDialog.Kur(this, "Yedek parolası oluştur", 520)
+            .Ekle(SayfaDuzeni.Baslik("Yedeği koruyacak parola", SayfaDuzeni.KartBasligiYazisi))
+            .Ekle(SayfaDuzeni.Aciklama("En az 12 karakter kullanın. Bu parola yedek dosyasında saklanmaz."), SayfaDuzeni.Bosluk1)
+            .Alan("Yedek parolası", _password)
+            .Alan("Parola tekrarı", _confirmation)
+            .Ekle(KucukDialog.Eylemler(cancel, accept), SayfaDuzeni.Bosluk3, SayfaDuzeni.IkincilButonYuksekligi)
+            .Yerlestir();
+        ShowInTaskbar = false;
         accept.Click += (_, _) =>
         {
             if (_password.Text.Length < 12)
@@ -473,7 +463,6 @@ internal sealed class YedekSifreDialog : XtraForm
             DialogResult = DialogResult.OK;
             Close();
         };
-        Controls.AddRange([title, info, _password, _confirmation, cancel, accept]);
         AcceptButton = accept;
         CancelButton = cancel;
         UiTheme.Apply(this);

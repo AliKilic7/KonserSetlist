@@ -25,8 +25,12 @@ internal sealed class SarkiOneriDialog : XtraForm
         _view = new GridView(grid) { OptionsView = { ShowGroupPanel = false, ShowIndicator = false, ShowVerticalLines = DevExpress.Utils.DefaultBoolean.False, RowAutoHeight = true }, OptionsBehavior = { Editable = false, ReadOnly = true } };
         grid.MainView = _view;
         grid.ViewCollection.Add(_view);
-        grid.DataSourceChanged += (_, _) => UiTheme.ApplyTurkishCaptions(_view);
+        // Columns only exist once populated; captioning before that left the raw
+        // "Id" and "Sarki" headers visible.
+        _view.PopulateColumns();
         UiTheme.ApplyTurkishCaptions(_view);
+        grid.DataSourceChanged += (_, _) => UiTheme.ApplyTurkishCaptions(_view);
+        Load += (_, _) => UiTheme.ApplyTurkishCaptions(_view);
         var close = SayfaDuzeni.Ikincil(new SimpleButton { Text = "Kapat", Width = 112, DialogResult = DialogResult.Cancel });
         var choose = SayfaDuzeni.Birincil(new SimpleButton { Text = "Seçime ekle", Width = 152 });
         var footer = SayfaDuzeni.AracCubugu([], [close, choose], bottomGap: 0);

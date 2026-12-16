@@ -24,7 +24,9 @@ internal static class UiTheme
     internal static Color Background => _darkMode ? Color.FromArgb(20, 20, 20) : CreamCanvas;
     private static Color HeaderSurface => _darkMode ? Color.FromArgb(20, 20, 20) : CreamCanvas;
     internal static Color Surface => _darkMode ? Color.FromArgb(28, 28, 28) : CreamCard;
-    private static Color SurfaceAlternate => _darkMode ? Color.FromArgb(28, 28, 28) : CreamPaper;
+    // Dark "paper" must differ from the dark card (28) so a light → dark → light
+    // round trip can tell the two apart again.
+    private static Color SurfaceAlternate => _darkMode ? Color.FromArgb(35, 35, 35) : CreamPaper;
     private static Color SurfaceRaised => _darkMode ? Color.FromArgb(42, 42, 42) : CreamRaised;
     internal static Color Primary => Color.FromArgb(215, 38, 30);
     /// <summary>Red used for text (eyebrows, step markers). Dark mode lifts it so small bold labels keep 4.5:1 on anthracite.</summary>
@@ -38,6 +40,8 @@ internal static class UiTheme
     internal static Color TextColor => Text;
     /// <summary>Secondary label color that keeps readable contrast in both modes.</summary>
     internal static Color MutedTextColor => MutedText;
+    /// <summary>Quiet "paper" fill for secondary buttons and strips.</summary>
+    internal static Color PaperColor => QuietButton;
     private static readonly Color LegacyPrimary = Color.FromArgb(191, 48, 111);
     private static readonly Font BodyFont = new("Segoe UI", 10F, FontStyle.Regular, GraphicsUnit.Point);
     private static readonly Font GridHeaderFont = new("Segoe UI", 9.5F, FontStyle.Bold, GraphicsUnit.Point);
@@ -153,6 +157,7 @@ internal static class UiTheme
         // legacy palette or a second toggle leaves stale dark surfaces behind.
         if (ColorsAreClose(color, Color.FromArgb(20, 20, 20))) return Background;
         if (ColorsAreClose(color, Color.FromArgb(28, 28, 28))) return Surface;
+        if (ColorsAreClose(color, Color.FromArgb(35, 35, 35))) return SurfaceAlternate;
         if (ColorsAreClose(color, Color.FromArgb(42, 42, 42)) || ColorsAreClose(color, Color.FromArgb(229, 229, 229)) || ColorsAreClose(color, CreamHairline)) return Hairline;
         if (ColorsAreClose(color, CreamCanvas)) return Background;
         if (ColorsAreClose(color, CreamCard)) return Surface;
@@ -197,9 +202,16 @@ internal static class UiTheme
     /// transparent so the button surface shows through. The result is still an
     /// <see cref="SvgImage"/>, so it stays sharp at every DPI.
     /// </summary>
-    public static SvgImage? GetTintedSvgImage(string resourceKey, Color color)
+    public static SvgImage? GetTintedSvgImage(string resourceKey, Color color) => GetTintedSvgImage(resourceKey, color, null);
+
+    /// <summary>
+    /// Like <see cref="GetTintedSvgImage(string, Color)"/>, but white details
+    /// become <paramref name="cutout"/> instead of transparent. Status icons use
+    /// white so the "!" inside a warning triangle stays visible.
+    /// </summary>
+    public static SvgImage? GetTintedSvgImage(string resourceKey, Color color, Color? cutout)
     {
-        var cacheKey = (resourceKey, color.ToArgb());
+        var cacheKey = (resourceKey + (cutout is { } c ? "|" + c.ToArgb() : ""), color.ToArgb());
         if (TintedIcons.TryGetValue(cacheKey, out var cached)) return cached;
         SvgImage? tinted = null;
         var source = GetSvgImage(resourceKey);
@@ -209,8 +221,12 @@ internal static class UiTheme
             source.Save(original);
             var xml = System.Text.Encoding.UTF8.GetString(original.ToArray());
             var hex = $"#{color.R:X2}{color.G:X2}{color.B:X2}";
+            var cut = cutout is { } white ? $"#{white.R:X2}{white.G:X2}{white.B:X2}" : "none";
             xml = System.Text.RegularExpressions.Regex.Replace(xml, "#[0-9A-Fa-f]{6}\\b",
-                match => string.Equals(match.Value, "#FFFFFF", StringComparison.OrdinalIgnoreCase) ? "none" : hex);
+                match => string.Equals(match.Value, "#FFFFFF", StringComparison.OrdinalIgnoreCase) ? cut : hex);
+            // Shapes without a fill attribute default to black: give the root a
+            // fill so they inherit the tint (some fluent icons stayed black in dark mode).
+            xml = System.Text.RegularExpressions.Regex.Replace(xml, "<svg\\b(?![^>]*\\bfill=)", $"<svg fill=\"{hex}\"", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1));
             using var recolored = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml));
             tinted = SvgImage.FromStream(recolored);
         }
