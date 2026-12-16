@@ -46,6 +46,12 @@ internal static class UiTheme
         if (_darkMode == isDark) return;
         _darkMode = isDark;
         SaveMode();
+        foreach (XtraForm form in Application.OpenForms)
+        {
+            Apply(form);
+            form.Invalidate(true);
+            form.Update();
+        }
     }
 
     public static void Apply(Control root)
@@ -109,6 +115,12 @@ internal static class UiTheme
     private static Color NormalizeSurface(Color color)
     {
         if (ColorsAreClose(color, LegacyPrimary) || ColorsAreClose(color, Color.FromArgb(224, 45, 32))) return Primary;
+        // Theme normalization must be reversible. These are the exact values
+        // written by this theme on the preceding toggle, so map them before the
+        // legacy palette or a second toggle leaves stale dark surfaces behind.
+        if (ColorsAreClose(color, Color.FromArgb(20, 20, 20))) return Background;
+        if (ColorsAreClose(color, Color.FromArgb(28, 28, 28))) return Surface;
+        if (ColorsAreClose(color, Color.FromArgb(42, 42, 42))) return Hairline;
         if (ColorsAreClose(color, Color.FromArgb(9, 12, 27)) || ColorsAreClose(color, Color.FromArgb(44, 47, 51))) return Background;
         if (ColorsAreClose(color, Color.FromArgb(12, 15, 31)) || ColorsAreClose(color, Color.FromArgb(16, 18, 37)) || ColorsAreClose(color, Color.FromArgb(37, 40, 44))) return HeaderSurface;
         if (ColorsAreClose(color, Color.White)) return _darkMode ? Background : Surface;

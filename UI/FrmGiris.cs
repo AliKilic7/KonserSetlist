@@ -32,10 +32,9 @@ public partial class FrmGiris : XtraForm
         themeBtn.Click += (_, _) =>
         {
             UiTheme.ToggleMode();
-            foreach (XtraForm openForm in Application.OpenForms)
-                UiTheme.Apply(openForm);
             themeBtn.Text = UiTheme.IsDarkMode ? "Açık görünüm" : "Koyu görünüm";
-            foreach (Control control in Controls) control.Invalidate(true);
+            homePage.Invalidate(true);
+            homePage.Update();
         };
         Load += (_, _) =>
         {

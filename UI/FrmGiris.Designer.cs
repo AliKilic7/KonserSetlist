@@ -182,6 +182,7 @@ partial class FrmGiris
         {
             Location = Point.Empty,
             Size = new Size(480, 192),
+            Padding = Padding.Empty,
             BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
             Appearance = { BackColor = Color.FromArgb(244, 241, 236), BorderColor = Color.FromArgb(215, 38, 30) }
         };
@@ -190,6 +191,7 @@ partial class FrmGiris
         var heroPhoto = new PictureEdit
         {
             Dock = DockStyle.Fill,
+            Padding = Padding.Empty,
             Properties = { SizeMode = DevExpress.XtraEditors.Controls.PictureSizeMode.Stretch, ShowMenu = false, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder }
         };
         var photoPath = System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "concert-background.jpg");
