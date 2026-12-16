@@ -434,6 +434,8 @@ internal static class UiTheme
             check.Properties.Appearance.Options.UseBackColor = true;
             check.Properties.Appearance.ForeColor = Text;
             check.Properties.Appearance.Options.UseForeColor = true;
+            check.Properties.Appearance.Font = BodyFont;
+            check.Properties.Appearance.Options.UseFont = true;
             return;
         }
         if (editor is PictureEdit picture)
@@ -447,7 +449,11 @@ internal static class UiTheme
             return;
         }
 
-        editor.Properties.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.Simple;
+        // Dropdowns/date pickers keep skin borders so their arrow buttons are
+        // drawn by the WXI palette (Simple style left a dark box with a dark arrow).
+        editor.Properties.BorderStyle = editor is ButtonEdit
+            ? DevExpress.XtraEditors.Controls.BorderStyles.Default
+            : DevExpress.XtraEditors.Controls.BorderStyles.Simple;
         editor.Properties.Appearance.Font = BodyFont;
         editor.Properties.Appearance.Options.UseFont = true;
         editor.Properties.Appearance.BackColor = Surface;
@@ -468,8 +474,9 @@ internal static class UiTheme
 
     private static void StyleGrid(GridControl grid)
     {
-        grid.LookAndFeel.UseDefaultLookAndFeel = false;
-        grid.LookAndFeel.Style = LookAndFeelStyle.Flat;
+        // Skin-drawn (not Flat): frames, header separators and scrollbars then
+        // follow the WXI light/dark palette; row colours still come from below.
+        grid.LookAndFeel.UseDefaultLookAndFeel = true;
         grid.BackColor = Background;
         if (grid.MainView is not GridView view) return;
 
@@ -517,6 +524,11 @@ internal static class UiTheme
         view.Appearance.SelectedRow.Options.UseBackColor = true;
         view.Appearance.SelectedRow.Options.UseForeColor = true;
         view.Appearance.SelectedRow.Options.UseFont = true;
+        // Selection while the grid is not focused (was the skin's light blue).
+        view.Appearance.HideSelectionRow.BackColor = view.Appearance.SelectedRow.BackColor;
+        view.Appearance.HideSelectionRow.ForeColor = Text;
+        view.Appearance.HideSelectionRow.Options.UseBackColor = true;
+        view.Appearance.HideSelectionRow.Options.UseForeColor = true;
         view.Appearance.HotTrackedRow.BackColor = SurfaceRaised;
         view.Appearance.HotTrackedRow.ForeColor = Text;
         view.Appearance.HotTrackedRow.Font = BodyFont;

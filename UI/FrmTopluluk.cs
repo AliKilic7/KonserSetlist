@@ -7,8 +7,9 @@ namespace KonserSetlist.UI;
 internal sealed class FrmTopluluk : XtraForm
 {
     private readonly MemberSession? _session;
-    private readonly PanelControl _feed = new() { AutoScroll = true };
-    private readonly PanelControl _composer = new() { AutoScroll = true };
+    // Skinned scroll hosts: their scrollbars follow the light/dark palette.
+    private readonly XtraScrollableControl _feed = new() { AutoScroll = true, AlwaysScrollActiveControlIntoView = false };
+    private readonly XtraScrollableControl _composer = new() { AutoScroll = true, AlwaysScrollActiveControlIntoView = false };
     private GlassCardPanel _sidebarCard = null!;
     private readonly TextEdit _title = new();
     private readonly MemoEdit _description = new();
@@ -55,14 +56,12 @@ internal sealed class FrmTopluluk : XtraForm
             "Sahneden anları paylaş, diğer dinleyicilerin videolarını keşfet.", headerActions);
 
         _feed.Dock = DockStyle.Fill;
-        _feed.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
         _feed.Padding = Padding.Empty;
-        _feed.Appearance.BackColor = Color.White;
+        _feed.Appearance.BackColor = Color.Transparent;
         _feed.Appearance.Options.UseBackColor = true;
 
-        _composer.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
         _composer.Padding = new Padding(0, 0, 0, 24);
-        _composer.Appearance.BackColor = Color.White;
+        _composer.Appearance.BackColor = Color.Transparent;
         _composer.Appearance.Options.UseBackColor = true;
         _sidebarCard = BuildSidebar();
         _composer.Controls.Add(_sidebarCard);
