@@ -67,9 +67,6 @@ internal static class UiTheme
         try
         {
             UserLookAndFeel.Default.SetSkinStyle(_darkMode ? SkinSvgPalette.WXI.Darkness : SkinSvgPalette.WXI.Default);
-            // Accent (focus underline, check boxes) in the app red instead of skin blue.
-            UserLookAndFeel.Default.SkinMaskColor = Primary;
-            UserLookAndFeel.Default.SkinMaskColor2 = Primary;
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
         {
