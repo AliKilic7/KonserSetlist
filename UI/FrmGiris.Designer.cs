@@ -8,7 +8,7 @@ partial class FrmGiris
     private PanelControl liveConcerts = null!;
     private LabelControl liveConcertSummary = null!;
     private PanelControl contentHost = null!, navBar = null!;
-    private SimpleButton backBtn = null!, forwardBtn = null!, adminBtn = null!, communityBtn = null!, memberBtn = null!, themeBtn = null!;
+    private SimpleButton backBtn = null!, forwardBtn = null!, adminBtn = null!, communityBtn = null!, memberBtn = null!;
     private SimpleButton watchVideosBtn = null!;
     private DevExpress.XtraEditors.PictureEdit brandLogo = null!;
     private KonserArkaPlanPanel homePage = null!;
@@ -108,28 +108,15 @@ partial class FrmGiris
         memberBtn.Appearance.Options.UseFont = true;
         memberBtn.Appearance.Options.UseBackColor = true;
         memberBtn.Appearance.Options.UseForeColor = true;
-        themeBtn = new SimpleButton
-        {
-            Text = "Koyu görünüm",
-            Anchor = AnchorStyles.Top | AnchorStyles.Right,
-            Location = new Point(672, 8),
-            Size = new Size(112, 40),
-            Appearance = { Font = new Font("Segoe UI", 9F, FontStyle.Bold), BackColor = Color.White, ForeColor = Color.FromArgb(20, 20, 20) }
-        };
-        themeBtn.Appearance.Options.UseFont = true;
-        themeBtn.Appearance.Options.UseBackColor = true;
-        themeBtn.Appearance.Options.UseForeColor = true;
         void PositionActions()
         {
             adminBtn.Left = navBar.ClientSize.Width - adminBtn.Width - 24;
             communityBtn.Left = adminBtn.Left - communityBtn.Width - 8;
             memberBtn.Left = communityBtn.Left - memberBtn.Width - 8;
-            themeBtn.Left = memberBtn.Left - themeBtn.Width - 8;
         }
         navBar.Resize += (_, _) => PositionActions();
         PositionActions();
         navBar.Controls.Add(memberBtn);
-        navBar.Controls.Add(themeBtn);
         navBar.Controls.Add(communityBtn);
         navBar.Controls.Add(adminBtn);
         Controls.Add(navBar);
@@ -158,7 +145,7 @@ partial class FrmGiris
 
         var subtitle = new LabelControl
         {
-            Text = "Biletinin seri numarasıyla oy ver; en çok oy alan şarkılar sahnede çalınır.",
+            Text = "Biletinin seri numarasıyla oy ver;\nen çok oy alan şarkılar sahnede çalınır.",
             Location = Point.Empty,
             Size = new Size(460, 68),
             AutoSizeMode = LabelAutoSizeMode.None,
@@ -287,14 +274,14 @@ partial class FrmGiris
         void LayoutHomeComposition()
         {
             var scale = homeLayout.DeviceDpi / 96f;
-            var padding = (int)Math.Round(32 * scale);
-            var gap = (int)Math.Round(32 * scale);
+            var padding = (int)Math.Round(48 * scale);
+            var gap = (int)Math.Round(40 * scale);
             var availableWidth = Math.Max(0, Math.Min(homePage.ClientSize.Width - padding * 2, (int)Math.Round(1440 * scale)));
             var twoColumns = availableWidth >= (int)Math.Round(960 * scale);
-            var leftWidth = twoColumns ? (availableWidth - gap) * 45 / 100 : availableWidth;
+            var leftWidth = twoColumns ? (availableWidth - gap) * 42 / 100 : availableWidth;
             var cardWidth = twoColumns ? availableWidth - leftWidth - gap : availableWidth;
             var top = (int)Math.Round(32 * scale);
-            var left = Math.Max(padding, (homePage.ClientSize.Width - availableWidth) / 2 + padding);
+            var left = Math.Max(padding, (homePage.ClientSize.Width - availableWidth) / 2);
             var cardTop = twoColumns ? top : top + (int)Math.Round(600 * scale);
             homeLayout.Width = Math.Max(720, homePage.ClientSize.Width);
             brand.Location = new Point(left, top + (int)Math.Round(144 * scale));

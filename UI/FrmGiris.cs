@@ -19,7 +19,6 @@ public partial class FrmGiris : XtraForm
         Icon = new Icon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "brand-emblem.ico"));
         UiTheme.Apply(this);
         brandLogo.Click += (_, _) => AnaSayfayaDon();
-        themeBtn.Text = UiTheme.IsDarkMode ? "Açık görünüm" : "Koyu görünüm";
         _history.Add(homePage);
         seyirciBtn.Click += (_, _) => NavigateToPage(new FrmSeyirciGiris(_options));
         watchVideosBtn.Click += (_, _) => NavigateToPage(new FrmTopluluk(null));
@@ -29,13 +28,6 @@ public partial class FrmGiris : XtraForm
         adminBtn.Click += (_, _) => NavigateToPage(new FrmAdminGiris(_options));
         memberBtn.Click += (_, _) => NavigateToPage(new FrmUyeGirisi());
         communityBtn.Click += (_, _) => NavigateToPage(new FrmTopluluk(null));
-        themeBtn.Click += (_, _) =>
-        {
-            UiTheme.ToggleMode();
-            themeBtn.Text = UiTheme.IsDarkMode ? "Açık görünüm" : "Koyu görünüm";
-            homePage.Invalidate(true);
-            homePage.Update();
-        };
         Load += (_, _) =>
         {
             AktifKonserleriYukle();
