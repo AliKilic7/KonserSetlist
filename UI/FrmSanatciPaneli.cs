@@ -4,6 +4,7 @@ public partial class FrmSanatciPaneli : XtraForm
 {
     private readonly DbContextOptions<KonserDbContext> _options;
     private readonly int _sanatciId;
+    private readonly ArtistApiSession? _artistApiSession;
     private readonly System.Windows.Forms.Timer _refreshTimer = new() { Interval = 5000 };
     private bool _settingControls;
     private bool _limitDirty;
@@ -18,10 +19,11 @@ public partial class FrmSanatciPaneli : XtraForm
     private GridView RepertuvarView => repertuvarView;
     [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Action? BackRequested { get; set; }
-    public FrmSanatciPaneli(DbContextOptions<KonserDbContext> options, int sanatciId)
+    public FrmSanatciPaneli(DbContextOptions<KonserDbContext> options, int sanatciId, ArtistApiSession? artistApiSession = null)
     {
         _options = options;
         _sanatciId = sanatciId;
+        _artistApiSession = artistApiSession;
         InitializeComponent();
         UiTheme.Apply(this);
 
@@ -602,7 +604,12 @@ public partial class FrmSanatciPaneli : XtraForm
             var concert = db.Konserler.SingleOrDefault(x => x.Id == Convert.ToInt32(konserSec.EditValue) && x.SanatciId == _sanatciId)
                 ?? throw new InvalidOperationException("Seçili konser bulunamadı.");
             var songs = new SetlistYoneticisi(db).DinamikSetlistGetir(concert);
-            var answer = await Program.AiServisi().SetlistOptimizeEtAsync(concert, songs);
+            if (_artistApiSession is null)
+            {
+                AiCiktisiniGoster("AI erişimi için adminin oluşturduğu e-posta bağlı grup hesabıyla giriş yapın. AI anahtarı bu bilgisayarda tutulmaz.");
+                return;
+            }
+            var answer = await BackendApiClient.ArtistSetlistAdviceAsync(_artistApiSession, concert.Id, songs.Select(x => x.Id).ToList());
             if (answer.StartsWith("Gemini ", StringComparison.Ordinal))
             {
                 AiCiktisiniGoster(answer);
@@ -621,9 +628,12 @@ public partial class FrmSanatciPaneli : XtraForm
     {
         try
         {
-            using var db = new KonserDbContext(_options);
-            var artist = db.Sanatcilar.Include(x => x.Sarkilar).Single(x => x.Id == _sanatciId);
-            AiCiktisiniGoster(await Program.AiServisi().CoverOnerisiGetirAsync(artist));
+            if (_artistApiSession is null)
+            {
+                AiCiktisiniGoster("AI erişimi için adminin oluşturduğu e-posta bağlı grup hesabıyla giriş yapın. AI anahtarı bu bilgisayarda tutulmaz.");
+                return;
+            }
+            AiCiktisiniGoster(await BackendApiClient.ArtistCoverSuggestionsAsync(_artistApiSession));
             tabs.SelectedTabPageIndex = 0;
         }
         catch (Exception ex) { XtraMessageBox.Show(ex.Message, "AI hatası"); }
@@ -865,7 +875,7 @@ internal sealed class SifreDegistirmeDialog : XtraForm
 
         var backdrop = new KonserArkaPlanPanel { Dock = DockStyle.Fill, Padding = new Padding(24) };
         var card = new GlassCardPanel { Dock = DockStyle.Fill, Padding = new Padding(24) };
-        var brand = MakeLabel("KONSER SETLİST  ·  HESAP GÜVENLİĞİ", new Point(32, 24), new Size(460, 24), 9F, FontStyle.Bold, Color.FromArgb(246, 167, 205));
+        var brand = MakeLabel("ÇAL BAKALIM  ·  HESAP GÜVENLİĞİ", new Point(32, 24), new Size(460, 24), 9F, FontStyle.Bold, Color.FromArgb(246, 167, 205));
         var title = MakeLabel(ilkGiris ? "İlk şifreni belirle" : "Şifreni yenile", new Point(32, 61), new Size(470, 40), 18F, FontStyle.Bold, Color.White);
         var subtitle = MakeLabel(
             ilkGiris ? "Hesabını korumak için yeni ve kişisel bir şifre oluştur." : "Yeni şifreni belirleyerek hesabının güvenliğini koru.",

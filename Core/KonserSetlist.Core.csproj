@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>KonserSetlist</RootNamespace>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Proxies" Version="10.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Business\**\*.cs" Link="Business\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\DataAccess\**\*.cs" Link="DataAccess\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\Entities\**\*.cs" Link="Entities\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\Interfaces\**\*.cs" Link="Interfaces\%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\DataAccess\SarkiSureleri.json" Link="DataAccess\SarkiSureleri.json" LogicalName="KonserSetlist.DataAccess.SarkiSureleri.json" />
+  </ItemGroup>
+</Project>

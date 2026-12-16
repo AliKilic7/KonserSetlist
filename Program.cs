@@ -13,7 +13,6 @@ using XtraMessageBox = KonserSetlist.UI.KonserMesajKutusu;
 namespace KonserSetlist;
 internal static class Program
 {
-    private static readonly HttpClient AiHttpClient = new() { Timeout = TimeSpan.FromSeconds(45) };
     private const string RefreshTicketPdfArgument = "--refresh-ticket-pdf";
     private const string InstanceMutexName = @"Local\KonserSetlist";
 
@@ -40,7 +39,7 @@ internal static class Program
             if (!ownsInstance)
             {
                 if (!VarOlanPencereyeDon())
-                    XtraMessageBox.Show("Konser Setlist zaten açık. Açık uygulama penceresini kullanabilirsiniz.", "Uygulama zaten açık");
+                    XtraMessageBox.Show("Çal Bakalım zaten açık. Açık uygulama penceresini kullanabilirsiniz.", "Uygulama zaten açık");
                 return;
             }
         }
@@ -83,7 +82,7 @@ internal static class Program
             System.Diagnostics.Trace.TraceError($"Uygulama başlatma verileri hazırlanamadı: {ex}");
             XtraMessageBox.Show(
                 $"Veritabanı hazırlanamadığı için uygulama açılamadı.\n\n{ex.Message}",
-                "Konser Setlist başlatılamadı",
+                "Çal Bakalım başlatılamadı",
                 System.Windows.Forms.MessageBoxButtons.OK,
                 System.Windows.Forms.MessageBoxIcon.Error);
             return;
@@ -113,11 +112,6 @@ internal static class Program
         }
         return false;
     }
-    public static GeminiAiServisi AiServisi() => new(
-        AiHttpClient,
-        Environment.GetEnvironmentVariable("GEMINI_API_KEY"),
-        Environment.GetEnvironmentVariable("GEMINI_MODEL") ?? "gemini-3.8-flash");
-
     public static bool BiletPdfGuncelle(DbContextOptions<KonserDbContext> options)
     {
         try

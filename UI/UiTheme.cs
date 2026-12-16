@@ -1,6 +1,7 @@
 using System.Drawing.Drawing2D;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.IO;
 using DevExpress.Images;
 using DevExpress.LookAndFeel;
 using DevExpress.Utils.Svg;
@@ -13,12 +14,19 @@ namespace KonserSetlist.UI;
 
 internal static class UiTheme
 {
-    private static readonly Color Background = Color.FromArgb(18, 22, 40);
-    private static readonly Color Surface = Color.FromArgb(27, 31, 52);
-    private static readonly Color SurfaceAlternate = Color.FromArgb(35, 38, 62);
-    private static readonly Color Primary = Color.FromArgb(191, 48, 111);
-    private static readonly Color Secondary = Color.FromArgb(89, 70, 161);
-    private static readonly Color Text = Color.FromArgb(239, 238, 248);
+    private static bool _darkMode = ReadSavedMode();
+    internal static Color Background => _darkMode ? Color.FromArgb(20, 20, 20) : Color.White;
+    private static Color HeaderSurface => _darkMode ? Color.FromArgb(20, 20, 20) : Color.White;
+    internal static Color Surface => _darkMode ? Color.FromArgb(28, 28, 28) : Color.White;
+    private static Color SurfaceAlternate => _darkMode ? Color.FromArgb(34, 34, 34) : Color.FromArgb(244, 241, 236);
+    private static Color SurfaceRaised => _darkMode ? Color.FromArgb(42, 42, 42) : Color.FromArgb(235, 232, 227);
+    internal static Color Primary => Color.FromArgb(215, 38, 30);
+    private static Color Secondary => _darkMode ? Color.FromArgb(183, 187, 192) : Color.FromArgb(20, 20, 20);
+    private static Color QuietButton => _darkMode ? Color.FromArgb(57, 61, 66) : Color.FromArgb(244, 241, 236);
+    internal static Color Hairline => _darkMode ? Color.FromArgb(42, 42, 42) : Color.FromArgb(229, 229, 229);
+    private static Color Text => _darkMode ? Color.White : Color.FromArgb(20, 20, 20);
+    private static Color MutedText => _darkMode ? Color.FromArgb(163, 163, 163) : Color.FromArgb(104, 104, 104);
+    private static readonly Color LegacyPrimary = Color.FromArgb(191, 48, 111);
     private static readonly Font BodyFont = new("Segoe UI", 10F, FontStyle.Regular, GraphicsUnit.Point);
     private static readonly Font GridHeaderFont = new("Segoe UI", 9.5F, FontStyle.Bold, GraphicsUnit.Point);
     private static readonly ConditionalWeakTable<Control, object> StyledControls = new();
@@ -26,23 +34,88 @@ internal static class UiTheme
     [DllImport("dwmapi.dll", PreserveSig = true)]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int valueSize);
 
+    public static bool IsDarkMode => _darkMode;
+
+    public static void ToggleMode()
+    {
+        _darkMode = !_darkMode;
+        SaveMode();
+    }
+
     public static void Apply(Control root)
     {
-        if (root is XtraForm form && MarkStyled(form))
-        {
-            form.HandleCreated += (_, _) => ApplyWindowChrome(form);
-            if (form.IsHandleCreated) ApplyWindowChrome(form);
-            form.Font = BodyFont;
-        }
         foreach (Control control in Traverse(root))
         {
-            if (!MarkStyled(control)) continue;
+            if (control is XtraForm form) ApplyForm(form);
+            else _ = MarkStyled(control);
+            NormalizeLegacyPalette(control);
             if (control is SimpleButton button) StyleButton(button);
             if (control is BaseEdit editor) StyleEditor(editor);
             if (control is GridControl grid) StyleGrid(grid);
             if (control is XtraTabControl tabs) StyleTabs(tabs);
             if (control is MemoEdit memo) StyleMemo(memo);
+            if (control is PanelControl panel && control is not GlassCardPanel && control is not KonserArkaPlanPanel)
+                StylePanel(panel);
         }
+    }
+
+    private static void ApplyForm(XtraForm form)
+    {
+        if (MarkStyled(form)) form.HandleCreated += (_, _) => ApplyWindowChrome(form);
+        if (form.IsHandleCreated) ApplyWindowChrome(form);
+        form.Font = BodyFont;
+        form.BackColor = Background;
+    }
+
+    private static void StylePanel(PanelControl panel)
+    {
+        panel.LookAndFeel.UseDefaultLookAndFeel = false;
+        panel.LookAndFeel.Style = LookAndFeelStyle.Flat;
+        var color = panel.Appearance.Options.UseBackColor ? panel.Appearance.BackColor : panel.BackColor;
+        if (color.A == 0) return;
+        panel.Appearance.BackColor = NormalizeSurface(color);
+        panel.Appearance.Options.UseBackColor = true;
+    }
+
+    private static void NormalizeLegacyPalette(Control control)
+    {
+        if (control.BackColor.A == byte.MaxValue)
+            control.BackColor = NormalizeSurface(control.BackColor);
+
+        if (control is PanelControl panel && panel.Appearance.Options.UseBackColor)
+            panel.Appearance.BackColor = NormalizeSurface(panel.Appearance.BackColor);
+
+        if (control is LabelControl label && label.Appearance.Options.UseForeColor &&
+            !string.Equals(label.Tag as string, "preserve-foreground", StringComparison.Ordinal))
+        {
+            var parentColor = label.Parent is PanelControl parent && parent.Appearance.Options.UseBackColor ? parent.Appearance.BackColor : Color.Empty;
+            var whiteOnRed = ColorsAreClose(parentColor, Primary) && label.Appearance.ForeColor.R > 235;
+            if (!whiteOnRed) label.Appearance.ForeColor = NormalizeTextColor(label.Appearance.ForeColor);
+        }
+    }
+
+    private static Color NormalizeSurface(Color color)
+    {
+        if (ColorsAreClose(color, LegacyPrimary) || ColorsAreClose(color, Color.FromArgb(224, 45, 32))) return Primary;
+        if (ColorsAreClose(color, Color.FromArgb(9, 12, 27)) || ColorsAreClose(color, Color.FromArgb(44, 47, 51))) return Background;
+        if (ColorsAreClose(color, Color.FromArgb(12, 15, 31)) || ColorsAreClose(color, Color.FromArgb(16, 18, 37)) || ColorsAreClose(color, Color.FromArgb(37, 40, 44))) return HeaderSurface;
+        if (ColorsAreClose(color, Color.White)) return _darkMode ? Background : Surface;
+        if (ColorsAreClose(color, Color.FromArgb(17, 20, 32)) || ColorsAreClose(color, Color.FromArgb(50, 54, 59))) return Surface;
+        if (ColorsAreClose(color, Color.FromArgb(23, 26, 40)) || ColorsAreClose(color, Color.FromArgb(57, 61, 66)) || color.R < 85 && color.G < 80 && color.B > color.R + 10 || ColorsAreClose(color, Color.FromArgb(244, 241, 236))) return SurfaceAlternate;
+        return color;
+    }
+
+    private static Color NormalizeTextColor(Color color)
+    {
+        if (ColorsAreClose(color, LegacyPrimary) || color.R > color.G + 40 && color.R > color.B + 25)
+            return Primary;
+        if (color.B > color.R + 10 && color.B > color.G + 12)
+            return MutedText;
+        if (color.R < 80 && color.G < 80 && color.B < 90 || color.R > 235 && color.G > 235 && color.B > 235) return Text;
+        if (color.ToArgb() == Color.FromArgb(185, 190, 196).ToArgb() || color.ToArgb() == Color.FromArgb(184, 190, 211).ToArgb() || color.ToArgb() == Color.FromArgb(187, 194, 216).ToArgb() || color.ToArgb() == Color.FromArgb(95, 95, 95).ToArgb()) return MutedText;
+        if (color.ToArgb() == Color.FromArgb(224, 225, 239).ToArgb() || color.ToArgb() == Color.FromArgb(211, 214, 232).ToArgb())
+            return MutedText;
+        return color;
     }
 
     private static bool MarkStyled(Control control)
@@ -61,7 +134,7 @@ internal static class UiTheme
         button.ImageOptions.Location = location;
     }
 
-    public static void ApplyRoundedWindowCorners(XtraForm form, int logicalRadius = 24)
+    public static void ApplyRoundedWindowCorners(XtraForm form, int logicalRadius = 4)
     {
         void UpdateRegion()
         {
@@ -93,10 +166,10 @@ internal static class UiTheme
         // concert palette. Unsupported Windows builds simply keep their default.
         try
         {
-            var darkMode = 1;
-            var caption = ToColorRef(Color.FromArgb(18, 22, 40));
+            var darkMode = _darkMode ? 1 : 0;
+            var caption = ToColorRef(HeaderSurface);
             var captionText = ToColorRef(Text);
-            var border = ToColorRef(Color.FromArgb(73, 59, 128));
+            var border = ToColorRef(Hairline);
             _ = DwmSetWindowAttribute(form.Handle, 20, ref darkMode, sizeof(int));
             _ = DwmSetWindowAttribute(form.Handle, 35, ref caption, sizeof(int));
             _ = DwmSetWindowAttribute(form.Handle, 36, ref captionText, sizeof(int));
@@ -108,6 +181,32 @@ internal static class UiTheme
 
     private static int ToColorRef(Color color) => color.R | color.G << 8 | color.B << 16;
 
+    private static bool ReadSavedMode()
+    {
+        try
+        {
+            var path = ThemePreferencePath();
+            return System.IO.File.Exists(path) && string.Equals(System.IO.File.ReadAllText(path).Trim(), "dark", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+
+    private static void SaveMode()
+    {
+        try
+        {
+            var path = ThemePreferencePath();
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
+            System.IO.File.WriteAllText(path, _darkMode ? "dark" : "light");
+        }
+        catch (IOException ex) { System.Diagnostics.Trace.TraceWarning($"Tema tercihi kaydedilemedi: {ex.Message}"); }
+        catch (UnauthorizedAccessException ex) { System.Diagnostics.Trace.TraceWarning($"Tema tercihi kaydedilemedi: {ex.Message}"); }
+    }
+
+    private static string ThemePreferencePath() => System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KonserSetlist", "ui-theme.txt");
+
     private static IEnumerable<Control> Traverse(Control root)
     {
         yield return root;
@@ -118,9 +217,15 @@ internal static class UiTheme
 
     private static void StyleButton(SimpleButton button)
     {
-        var original = button.Appearance.Options.UseBackColor ? button.Appearance.BackColor : Secondary;
-        var color = original.ToArgb() == Color.Empty.ToArgb() ? Secondary : original;
-        var accent = Color.FromArgb(218, color.R, color.G, color.B);
+        var configuredColor = button.Appearance.Options.UseBackColor ? button.Appearance.BackColor : Secondary;
+        var isPrimaryAction = ColorsAreClose(configuredColor, Primary) || ColorsAreClose(configuredColor, LegacyPrimary);
+        var color = isPrimaryAction ? Primary : QuietButton;
+        var hoverColor = isPrimaryAction
+            ? Color.FromArgb(196, 38, 27)
+            : SurfaceRaised;
+        var pressedColor = isPrimaryAction
+            ? Color.FromArgb(176, 32, 24)
+            : _darkMode ? Color.FromArgb(48, 51, 56) : Color.FromArgb(225, 221, 215);
 
         button.LookAndFeel.UseDefaultLookAndFeel = false;
         button.LookAndFeel.Style = LookAndFeelStyle.Flat;
@@ -134,38 +239,40 @@ internal static class UiTheme
             button.Appearance.Font = new Font(BodyFont, FontStyle.Bold);
             button.Appearance.Options.UseFont = true;
         }
-        button.Enter += (_, _) => button.Appearance.BackColor = Color.FromArgb(
-            Math.Min(accent.R + 20, 255), Math.Min(accent.G + 20, 255), Math.Min(accent.B + 20, 255));
-        button.Leave += (_, _) => button.Appearance.BackColor = accent;
-        button.Appearance.BackColor = accent;
-        button.Appearance.BorderColor = Color.Transparent;
-        button.Appearance.ForeColor = Color.White;
+        button.Appearance.BackColor = color;
+        button.Appearance.BorderColor = isPrimaryAction ? Color.Transparent : Hairline;
+        button.Appearance.ForeColor = isPrimaryAction ? Color.White : Text;
         button.Appearance.Options.UseBackColor = true;
-        button.Appearance.Options.UseBorderColor = false;
+        button.Appearance.Options.UseBorderColor = !isPrimaryAction;
         button.Appearance.Options.UseForeColor = true;
-        button.AppearanceHovered.BackColor = Color.FromArgb(236, Math.Min(color.R + 18, 255), Math.Min(color.G + 18, 255), Math.Min(color.B + 18, 255));
+        button.AppearanceHovered.BackColor = hoverColor;
         button.AppearanceHovered.BorderColor = Color.Transparent;
-        button.AppearanceHovered.ForeColor = Color.White;
+        button.AppearanceHovered.ForeColor = isPrimaryAction ? Color.White : Text;
         button.AppearanceHovered.Options.UseBackColor = true;
         button.AppearanceHovered.Options.UseBorderColor = false;
         button.AppearanceHovered.Options.UseForeColor = true;
-        button.AppearancePressed.BackColor = Color.FromArgb(235, color.R, color.G, color.B);
+        button.AppearancePressed.BackColor = pressedColor;
         button.AppearancePressed.BorderColor = Color.Transparent;
-        button.AppearancePressed.ForeColor = Color.White;
+        button.AppearancePressed.ForeColor = isPrimaryAction ? Color.White : Text;
         button.AppearancePressed.Options.UseBackColor = true;
         button.AppearancePressed.Options.UseBorderColor = false;
         button.AppearancePressed.Options.UseForeColor = true;
 
-        var disabled = Color.FromArgb(145, color.R / 2, color.G / 2, color.B / 2);
+        var disabled = _darkMode ? Color.FromArgb(67, 70, 75) : Color.FromArgb(232, 232, 232);
         button.AppearanceDisabled.BackColor = disabled;
         button.AppearanceDisabled.BorderColor = Color.Transparent;
-        button.AppearanceDisabled.ForeColor = Color.FromArgb(210, 205, 220);
+        button.AppearanceDisabled.ForeColor = _darkMode ? Color.FromArgb(145, 150, 156) : Color.FromArgb(140, 140, 140);
         button.AppearanceDisabled.Options.UseBackColor = true;
         button.AppearanceDisabled.Options.UseBorderColor = false;
         button.AppearanceDisabled.Options.UseForeColor = true;
 
-        ApplyRoundedRegion(button, 14);
+        ApplyRoundedRegion(button, 4);
     }
+
+    private static bool ColorsAreClose(Color first, Color second) =>
+        Math.Abs(first.R - second.R) <= 2 &&
+        Math.Abs(first.G - second.G) <= 2 &&
+        Math.Abs(first.B - second.B) <= 2;
 
     private static void StyleEditor(BaseEdit editor)
     {
@@ -173,14 +280,14 @@ internal static class UiTheme
         editor.Properties.Appearance.Font = BodyFont;
         editor.Properties.Appearance.Options.UseFont = true;
         editor.Properties.Appearance.BackColor = Surface;
-        editor.Properties.Appearance.BorderColor = Color.FromArgb(72, 68, 108);
+        editor.Properties.Appearance.BorderColor = Hairline;
         editor.Properties.Appearance.ForeColor = Text;
         editor.Properties.Appearance.Options.UseBackColor = true;
         editor.Properties.Appearance.Options.UseBorderColor = true;
         editor.Properties.Appearance.Options.UseForeColor = true;
-        editor.Properties.AppearanceFocused.BackColor = Color.FromArgb(39, 35, 66);
+        editor.Properties.AppearanceFocused.BackColor = SurfaceRaised;
         editor.Properties.AppearanceFocused.BorderColor = Primary;
-        editor.Properties.AppearanceFocused.ForeColor = Color.White;
+        editor.Properties.AppearanceFocused.ForeColor = Text;
         editor.Properties.AppearanceFocused.Font = BodyFont;
         editor.Properties.AppearanceFocused.Options.UseBackColor = true;
         editor.Properties.AppearanceFocused.Options.UseBorderColor = true;
@@ -205,12 +312,12 @@ internal static class UiTheme
         view.OptionsSelection.EnableAppearanceFocusedCell = false;
         view.OptionsSelection.EnableAppearanceHotTrackedRow = DevExpress.Utils.DefaultBoolean.True;
         view.FocusRectStyle = DrawFocusRectStyle.None;
-        view.Appearance.HorzLine.BackColor = Color.FromArgb(54, 51, 77);
+        view.Appearance.HorzLine.BackColor = Hairline;
         view.Appearance.HorzLine.Options.UseBackColor = true;
         view.Appearance.Empty.BackColor = Background;
         view.Appearance.Empty.Options.UseBackColor = true;
-        view.Appearance.HeaderPanel.BackColor = Color.FromArgb(56, 45, 91);
-        view.Appearance.HeaderPanel.ForeColor = Color.White;
+        view.Appearance.HeaderPanel.BackColor = HeaderSurface;
+        view.Appearance.HeaderPanel.ForeColor = Text;
         view.Appearance.HeaderPanel.Font = GridHeaderFont;
         view.Appearance.HeaderPanel.Options.UseBackColor = true;
         view.Appearance.HeaderPanel.Options.UseForeColor = true;
@@ -227,19 +334,19 @@ internal static class UiTheme
         view.Appearance.EvenRow.Options.UseBackColor = true;
         view.Appearance.EvenRow.Options.UseForeColor = true;
         view.Appearance.EvenRow.Options.UseFont = true;
-        view.Appearance.FocusedRow.BackColor = Color.FromArgb(83, 57, 130);
-        view.Appearance.FocusedRow.ForeColor = Color.White;
+        view.Appearance.FocusedRow.BackColor = _darkMode ? Color.FromArgb(83, 51, 49) : Color.FromArgb(250, 234, 232);
+        view.Appearance.FocusedRow.ForeColor = Text;
         view.Appearance.FocusedRow.Font = BodyFont;
         view.Appearance.FocusedRow.Options.UseBackColor = true;
         view.Appearance.FocusedRow.Options.UseForeColor = true;
         view.Appearance.FocusedRow.Options.UseFont = true;
-        view.Appearance.SelectedRow.BackColor = Color.FromArgb(133, 43, 91);
-        view.Appearance.SelectedRow.ForeColor = Color.White;
+        view.Appearance.SelectedRow.BackColor = _darkMode ? Color.FromArgb(104, 47, 43) : Color.FromArgb(247, 220, 216);
+        view.Appearance.SelectedRow.ForeColor = Text;
         view.Appearance.SelectedRow.Font = BodyFont;
         view.Appearance.SelectedRow.Options.UseBackColor = true;
         view.Appearance.SelectedRow.Options.UseForeColor = true;
         view.Appearance.SelectedRow.Options.UseFont = true;
-        view.Appearance.HotTrackedRow.BackColor = Color.FromArgb(46, 43, 73);
+        view.Appearance.HotTrackedRow.BackColor = SurfaceRaised;
         view.Appearance.HotTrackedRow.ForeColor = Text;
         view.Appearance.HotTrackedRow.Font = BodyFont;
         view.Appearance.HotTrackedRow.Options.UseBackColor = true;
@@ -260,8 +367,8 @@ internal static class UiTheme
         tabs.Appearance.BackColor = Background;
         tabs.Appearance.Options.UseBackColor = true;
 
-        tabs.AppearancePage.Header.BackColor = Color.FromArgb(34, 31, 57);
-        tabs.AppearancePage.Header.ForeColor = Color.FromArgb(212, 207, 230);
+        tabs.AppearancePage.Header.BackColor = HeaderSurface;
+        tabs.AppearancePage.Header.ForeColor = MutedText;
         tabs.AppearancePage.Header.Font = new Font("Segoe UI", 10F, FontStyle.Bold, GraphicsUnit.Point);
         tabs.AppearancePage.Header.Options.UseBackColor = true;
         tabs.AppearancePage.Header.Options.UseForeColor = true;
@@ -269,7 +376,7 @@ internal static class UiTheme
         tabs.AppearancePage.Header.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Center;
         tabs.AppearancePage.Header.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Center;
         tabs.AppearancePage.Header.Options.UseTextOptions = true;
-        tabs.AppearancePage.HeaderActive.BackColor = Color.FromArgb(83, 57, 130);
+        tabs.AppearancePage.HeaderActive.BackColor = Primary;
         tabs.AppearancePage.HeaderActive.ForeColor = Color.White;
         tabs.AppearancePage.HeaderActive.Font = new Font("Segoe UI", 10F, FontStyle.Bold, GraphicsUnit.Point);
         tabs.AppearancePage.HeaderActive.Options.UseBackColor = true;

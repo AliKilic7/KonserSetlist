@@ -6,7 +6,7 @@ partial class FrmSanatciGiris
 {
     private LookUpEdit sanatciSec = null!;
     private TextEdit sifre = null!;
-    private SimpleButton girisBtn = null!, yeniGrupBtn = null!, geriBtn = null!;
+    private SimpleButton girisBtn = null!, geriBtn = null!;
     private PanelControl splitLayout = null!;
 
     private void InitializeComponent()
@@ -19,7 +19,7 @@ partial class FrmSanatciGiris
         Font = new Font("Segoe UI", 10F);
         BackColor = Color.FromArgb(9, 12, 27);
 
-        var backdrop = new KonserArkaPlanPanel { Dock = DockStyle.Fill };
+        var backdrop = new KonserArkaPlanPanel { Dock = DockStyle.Fill, UseWoodTexture = true };
         splitLayout = new PanelControl
         {
             Dock = DockStyle.Fill,
@@ -32,7 +32,7 @@ partial class FrmSanatciGiris
 
         var title = new LabelControl
         {
-            Text = "KENDİ\nSAHNENİ\nYÖNET.",
+            Text = "Sahneni\nsen yönet",
             Location = Point.Empty,
             Size = new Size(368, 176),
             AutoSizeMode = LabelAutoSizeMode.None,
@@ -54,7 +54,7 @@ partial class FrmSanatciGiris
         var card = new GlassCardPanel { Location = Point.Empty, Size = new Size(392, 480) };
         var cardTitle = new LabelControl
         {
-            Text = "Hoş geldin",
+            Text = "Hesabına giriş yap",
             Location = new Point(32, 24),
             Size = new Size(320, 40),
             AutoSizeMode = LabelAutoSizeMode.None,
@@ -62,7 +62,7 @@ partial class FrmSanatciGiris
         };
         cardTitle.Appearance.Options.UseForeColor = true;
         cardTitle.Appearance.Options.UseFont = true;
-        var selectLabel = new LabelControl { Text = "SANATÇI / GRUP", Location = new Point(32, 88), Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.FromArgb(209, 170, 223) } };
+        var selectLabel = new LabelControl { Text = "Sanatçı / grup", Location = new Point(32, 88), Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.FromArgb(187, 188, 207) } };
         selectLabel.Appearance.Options.UseForeColor = true;
         selectLabel.Appearance.Options.UseFont = true;
         sanatciSec = new LookUpEdit { Location = new Point(32, 120), Size = new Size(328, 40) };
@@ -70,28 +70,34 @@ partial class FrmSanatciGiris
         sanatciSec.Properties.ValueMember = "Id";
         sanatciSec.Properties.NullText = "Listeden grup seçin";
 
-        var passwordLabel = new LabelControl { Text = "GRUP ŞİFRESİ", Location = new Point(32, 176), Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.FromArgb(209, 170, 223) } };
+        var passwordLabel = new LabelControl { Text = "Grup şifresi", Location = new Point(32, 176), Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.FromArgb(187, 188, 207) } };
         passwordLabel.Appearance.Options.UseForeColor = true;
         passwordLabel.Appearance.Options.UseFont = true;
         sifre = new TextEdit { Location = new Point(32, 208), Size = new Size(328, 40) };
         sifre.Properties.UseSystemPasswordChar = true;
-        girisBtn = new SimpleButton { Text = "YÖNETİM PANELİNE GİR", Location = new Point(32, 272), Size = new Size(328, 56), Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), BackColor = Color.FromArgb(191, 48, 111), ForeColor = Color.White } };
+        girisBtn = new SimpleButton { Text = "Yönetim paneline gir", Location = new Point(32, 272), Size = new Size(328, 56), Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), BackColor = Color.FromArgb(191, 48, 111), ForeColor = Color.White } };
+        UiTheme.SetSvgIcon(girisBtn, "svgimages/arrows/next.svg", new Size(18, 18), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        girisBtn.ImageOptions.ImageToTextAlignment = DevExpress.XtraEditors.ImageAlignToText.LeftCenter;
         girisBtn.Appearance.Options.UseBackColor = true;
         girisBtn.Appearance.Options.UseForeColor = true;
         girisBtn.Appearance.Options.UseFont = true;
-        yeniGrupBtn = new SimpleButton { Text = "Yeni grup oluştur", Location = new Point(32, 344), Size = new Size(328, 48), Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), BackColor = Color.FromArgb(74, 61, 126), ForeColor = Color.White } };
-        UiTheme.SetSvgIcon(yeniGrupBtn, "svgimages/actions/new.svg", new Size(18, 18), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
-        yeniGrupBtn.ImageOptions.ImageToTextAlignment = DevExpress.XtraEditors.ImageAlignToText.LeftCenter;
-        yeniGrupBtn.Appearance.Options.UseBackColor = true;
-        yeniGrupBtn.Appearance.Options.UseForeColor = true;
-        yeniGrupBtn.Appearance.Options.UseFont = true;
+        var accountNotice = new LabelControl
+        {
+            Text = "Sanatçı / grup hesapları yönetici tarafından oluşturulur.",
+            Location = new Point(32, 344),
+            Size = new Size(328, 40),
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Appearance = { Font = new Font("Segoe UI", 9F), ForeColor = Color.FromArgb(180, 188, 211) }
+        };
+        accountNotice.Appearance.Options.UseFont = true;
+        accountNotice.Appearance.Options.UseForeColor = true;
         geriBtn = new SimpleButton { Text = "Geri", Location = new Point(32, 408), Size = new Size(120, 40), Appearance = { BackColor = Color.FromArgb(42, 38, 64), ForeColor = Color.White } };
         UiTheme.SetSvgIcon(geriBtn, "svgimages/arrows/prev.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
         geriBtn.ImageOptions.ImageToTextAlignment = DevExpress.XtraEditors.ImageAlignToText.LeftCenter;
         geriBtn.Appearance.Options.UseBackColor = true;
         geriBtn.Appearance.Options.UseForeColor = true;
 
-        card.Controls.AddRange([cardTitle, selectLabel, sanatciSec, passwordLabel, sifre, girisBtn, yeniGrupBtn, geriBtn]);
+        card.Controls.AddRange([cardTitle, selectLabel, sanatciSec, passwordLabel, sifre, girisBtn, accountNotice, geriBtn]);
         splitLayout.Controls.AddRange([title, info, card]);
         void LayoutArtistLogin()
         {

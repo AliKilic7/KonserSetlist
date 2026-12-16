@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework><Nullable>enable</Nullable><UseWindowsForms>true</UseWindowsForms><ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode><ImplicitUsings>enable</ImplicitUsings><ApplicationIcon>Assets\brand-emblem.ico</ApplicationIcon><RootNamespace>KonserSetlist</RootNamespace><AssemblyName>CalBakalim</AssemblyName><AssemblyTitle>Çal Bakalım</AssemblyTitle><Product>Çal Bakalım</Product></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Proxies" Version="10.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="10.0.0"><PrivateAssets>all</PrivateAssets><IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets></PackageReference>
+    <PackageReference Include="DevExpress.Win" Version="25.2.3" />
+    <PackageReference Include="DevExpress.Win.Reporting" Version="25.2.3" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="Assets\concert-background.jpg" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Assets\brand-wordmark.png" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Assets\brand-emblem.png" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Assets\brand-emblem.ico" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="DataAccess\SarkiSureleri.json" />
+    <Compile Remove="tests\**\*.cs;Core\**\*.cs;Backend\**\*.cs" />
+  </ItemGroup>
+</Project>

@@ -4,8 +4,8 @@ using KonserSetlist.Entities;
 namespace KonserSetlist.DataAccess;
 public class KonserDbContext(DbContextOptions<KonserDbContext> options) : DbContext(options)
 {
-    private const int CurrentSchemaVersion = 7;
-    public DbSet<Sanatci> Sanatcilar => Set<Sanatci>(); public DbSet<Konser> Konserler => Set<Konser>(); public DbSet<Sarki> Sarkilar => Set<Sarki>(); public DbSet<Bilet> Biletler => Set<Bilet>(); public DbSet<Oy> Oylar => Set<Oy>(); public DbSet<KonserSarkiTercihi> KonserSarkiTercihleri => Set<KonserSarkiTercihi>(); public DbSet<KonserSetlistSarki> KesinlesmisSetlistSarkilari => Set<KonserSetlistSarki>(); public DbSet<BiletIslemKaydi> BiletIslemKayitlari => Set<BiletIslemKaydi>();
+    private const int CurrentSchemaVersion = 12;
+    public DbSet<Sanatci> Sanatcilar => Set<Sanatci>(); public DbSet<Konser> Konserler => Set<Konser>(); public DbSet<Sarki> Sarkilar => Set<Sarki>(); public DbSet<Bilet> Biletler => Set<Bilet>(); public DbSet<Oy> Oylar => Set<Oy>(); public DbSet<KonserSarkiTercihi> KonserSarkiTercihleri => Set<KonserSarkiTercihi>(); public DbSet<KonserSetlistSarki> KesinlesmisSetlistSarkilari => Set<KonserSetlistSarki>(); public DbSet<BiletIslemKaydi> BiletIslemKayitlari => Set<BiletIslemKaydi>(); public DbSet<AdminHesabi> AdminHesaplari => Set<AdminHesabi>(); public DbSet<KullaniciVideosu> KullaniciVideolari => Set<KullaniciVideosu>(); public DbSet<ToplulukHesabi> ToplulukHesaplari => Set<ToplulukHesabi>(); public DbSet<VideoYorumu> VideoYorumlari => Set<VideoYorumu>(); public DbSet<VideoBegenisi> VideoBegenileri => Set<VideoBegenisi>(); public DbSet<VideoSikayeti> VideoSikayetleri => Set<VideoSikayeti>(); public DbSet<GrupBasvurusu> GrupBasvurulari => Set<GrupBasvurusu>();
     public void EnsureSchemaUpdates()
     {
         var connection = Database.GetDbConnection();
@@ -172,6 +172,178 @@ public class KonserDbContext(DbContextOptions<KonserDbContext> options) : DbCont
                     AddColumn(connection, "ALTER TABLE KesinlesmisSetlistSarkilari ADD COLUMN CalindiMi INTEGER NOT NULL DEFAULT 0");
                 WriteSchemaVersion(connection, 7);
             }
+
+            if (schemaVersion < 8)
+            {
+                using var create = connection.CreateCommand();
+                create.CommandText = """
+                    CREATE TABLE IF NOT EXISTS AdminHesaplari (
+                        Id INTEGER NOT NULL CONSTRAINT PK_AdminHesaplari PRIMARY KEY AUTOINCREMENT,
+                        Eposta TEXT NOT NULL,
+                        EpostaNorm TEXT NOT NULL,
+                        SifreHash TEXT NOT NULL,
+                        OlusturulduUtc TEXT NOT NULL,
+                        EtkinMi INTEGER NOT NULL DEFAULT 1
+                    );
+                    CREATE UNIQUE INDEX IF NOT EXISTS IX_AdminHesaplari_EpostaNorm ON AdminHesaplari(EpostaNorm);
+                    """;
+                create.ExecuteNonQuery();
+                WriteSchemaVersion(connection, 8);
+            }
+
+            if (schemaVersion < 9)
+            {
+                using var create = connection.CreateCommand();
+                create.CommandText = """
+                    CREATE TABLE IF NOT EXISTS KullaniciVideolari (
+                        Id INTEGER NOT NULL CONSTRAINT PK_KullaniciVideolari PRIMARY KEY AUTOINCREMENT,
+                        BiletId INTEGER NOT NULL,
+                        KonserId INTEGER NOT NULL,
+                        Baslik TEXT NOT NULL,
+                        DepolamaAnahtari TEXT NOT NULL,
+                        IcerikTuru TEXT NOT NULL,
+                        BoyutBayt INTEGER NOT NULL,
+                        YuklenmeUtc TEXT NOT NULL,
+                        AiRiskSeviyesi INTEGER NOT NULL,
+                        AiGerekce TEXT NOT NULL,
+                        IncelemeDurumu INTEGER NOT NULL,
+                        KararNotu TEXT NOT NULL,
+                        KararVerenAdminId INTEGER NULL,
+                        KararUtc TEXT NULL,
+                        CONSTRAINT FK_KullaniciVideolari_Biletler_BiletId FOREIGN KEY (BiletId) REFERENCES Biletler (Id) ON DELETE RESTRICT,
+                        CONSTRAINT FK_KullaniciVideolari_Konserler_KonserId FOREIGN KEY (KonserId) REFERENCES Konserler (Id) ON DELETE RESTRICT
+                    );
+                    CREATE INDEX IF NOT EXISTS IX_KullaniciVideolari_IncelemeDurumu_YuklenmeUtc ON KullaniciVideolari(IncelemeDurumu, YuklenmeUtc);
+                    """;
+                create.ExecuteNonQuery();
+                WriteSchemaVersion(connection, 9);
+            }
+
+            if (schemaVersion < 10)
+            {
+                using var migration = connection.CreateCommand();
+                migration.CommandText = """
+                    CREATE TABLE IF NOT EXISTS ToplulukHesaplari (
+                        Id INTEGER NOT NULL CONSTRAINT PK_ToplulukHesaplari PRIMARY KEY AUTOINCREMENT,
+                        Eposta TEXT NOT NULL,
+                        EpostaNorm TEXT NOT NULL,
+                        SifreHash TEXT NOT NULL,
+                        OlusturulduUtc TEXT NOT NULL,
+                        EtkinMi INTEGER NOT NULL DEFAULT 1
+                    );
+                    CREATE UNIQUE INDEX IF NOT EXISTS IX_ToplulukHesaplari_EpostaNorm ON ToplulukHesaplari(EpostaNorm);
+
+                    DROP INDEX IF EXISTS IX_KullaniciVideolari_IncelemeDurumu_YuklenmeUtc;
+                    DROP INDEX IF EXISTS IX_KullaniciVideolari_KonserId_IncelemeDurumu;
+                    ALTER TABLE KullaniciVideolari RENAME TO KullaniciVideolari_v9;
+                    CREATE TABLE KullaniciVideolari (
+                        Id INTEGER NOT NULL CONSTRAINT PK_KullaniciVideolari PRIMARY KEY AUTOINCREMENT,
+                        BiletId INTEGER NULL,
+                        KonserId INTEGER NULL,
+                        YukleyenKullaniciId INTEGER NULL,
+                        Baslik TEXT NOT NULL,
+                        DepolamaAnahtari TEXT NOT NULL,
+                        IcerikTuru TEXT NOT NULL,
+                        BoyutBayt INTEGER NOT NULL,
+                        YuklenmeUtc TEXT NOT NULL,
+                        AiRiskSeviyesi INTEGER NOT NULL,
+                        AiGerekce TEXT NOT NULL,
+                        IncelemeDurumu INTEGER NOT NULL,
+                        KararNotu TEXT NOT NULL,
+                        KararVerenAdminId INTEGER NULL,
+                        KararUtc TEXT NULL,
+                        CONSTRAINT FK_KullaniciVideolari_Biletler_BiletId FOREIGN KEY (BiletId) REFERENCES Biletler (Id) ON DELETE RESTRICT,
+                        CONSTRAINT FK_KullaniciVideolari_Konserler_KonserId FOREIGN KEY (KonserId) REFERENCES Konserler (Id) ON DELETE SET NULL,
+                        CONSTRAINT FK_KullaniciVideolari_ToplulukHesaplari_YukleyenKullaniciId FOREIGN KEY (YukleyenKullaniciId) REFERENCES ToplulukHesaplari (Id) ON DELETE SET NULL
+                    );
+                    INSERT INTO KullaniciVideolari (Id, BiletId, KonserId, YukleyenKullaniciId, Baslik, DepolamaAnahtari, IcerikTuru, BoyutBayt, YuklenmeUtc, AiRiskSeviyesi, AiGerekce, IncelemeDurumu, KararNotu, KararVerenAdminId, KararUtc)
+                    SELECT Id, BiletId, KonserId, NULL, Baslik, DepolamaAnahtari, IcerikTuru, BoyutBayt, YuklenmeUtc, AiRiskSeviyesi, AiGerekce, IncelemeDurumu, KararNotu, KararVerenAdminId, KararUtc FROM KullaniciVideolari_v9;
+                    DROP TABLE KullaniciVideolari_v9;
+                    CREATE INDEX IF NOT EXISTS IX_KullaniciVideolari_IncelemeDurumu_YuklenmeUtc ON KullaniciVideolari(IncelemeDurumu, YuklenmeUtc);
+                    CREATE INDEX IF NOT EXISTS IX_KullaniciVideolari_KonserId_IncelemeDurumu ON KullaniciVideolari(KonserId, IncelemeDurumu);
+
+                    CREATE TABLE IF NOT EXISTS VideoYorumlari (
+                        Id INTEGER NOT NULL CONSTRAINT PK_VideoYorumlari PRIMARY KEY AUTOINCREMENT,
+                        VideoId INTEGER NOT NULL,
+                        KullaniciId INTEGER NOT NULL,
+                        Icerik TEXT NOT NULL,
+                        OlusturulduUtc TEXT NOT NULL,
+                        FOREIGN KEY (VideoId) REFERENCES KullaniciVideolari(Id) ON DELETE CASCADE,
+                        FOREIGN KEY (KullaniciId) REFERENCES ToplulukHesaplari(Id) ON DELETE CASCADE
+                    );
+                    CREATE INDEX IF NOT EXISTS IX_VideoYorumlari_VideoId_OlusturulduUtc ON VideoYorumlari(VideoId, OlusturulduUtc);
+
+                    CREATE TABLE IF NOT EXISTS VideoBegenileri (
+                        Id INTEGER NOT NULL CONSTRAINT PK_VideoBegenileri PRIMARY KEY AUTOINCREMENT,
+                        VideoId INTEGER NOT NULL,
+                        KullaniciId INTEGER NOT NULL,
+                        OlusturulduUtc TEXT NOT NULL,
+                        FOREIGN KEY (VideoId) REFERENCES KullaniciVideolari(Id) ON DELETE CASCADE,
+                        FOREIGN KEY (KullaniciId) REFERENCES ToplulukHesaplari(Id) ON DELETE CASCADE
+                    );
+                    CREATE UNIQUE INDEX IF NOT EXISTS IX_VideoBegenileri_VideoId_KullaniciId ON VideoBegenileri(VideoId, KullaniciId);
+
+                    CREATE TABLE IF NOT EXISTS VideoSikayetleri (
+                        Id INTEGER NOT NULL CONSTRAINT PK_VideoSikayetleri PRIMARY KEY AUTOINCREMENT,
+                        VideoId INTEGER NOT NULL,
+                        KullaniciId INTEGER NOT NULL,
+                        Neden TEXT NOT NULL,
+                        OlusturulduUtc TEXT NOT NULL,
+                        IncelendiMi INTEGER NOT NULL DEFAULT 0,
+                        FOREIGN KEY (VideoId) REFERENCES KullaniciVideolari(Id) ON DELETE CASCADE,
+                        FOREIGN KEY (KullaniciId) REFERENCES ToplulukHesaplari(Id) ON DELETE CASCADE
+                    );
+                    CREATE UNIQUE INDEX IF NOT EXISTS IX_VideoSikayetleri_VideoId_KullaniciId ON VideoSikayetleri(VideoId, KullaniciId);
+
+                    CREATE TABLE IF NOT EXISTS GrupBasvurulari (
+                        Id INTEGER NOT NULL CONSTRAINT PK_GrupBasvurulari PRIMARY KEY AUTOINCREMENT,
+                        KullaniciId INTEGER NOT NULL,
+                        GrupAdi TEXT NOT NULL,
+                        Tur TEXT NOT NULL,
+                        Mesaj TEXT NOT NULL,
+                        OlusturulduUtc TEXT NOT NULL,
+                        Durum TEXT NOT NULL DEFAULT 'Bekliyor',
+                        FOREIGN KEY (KullaniciId) REFERENCES ToplulukHesaplari(Id) ON DELETE CASCADE
+                    );
+                    CREATE INDEX IF NOT EXISTS IX_GrupBasvurulari_Durum_OlusturulduUtc ON GrupBasvurulari(Durum, OlusturulduUtc);
+                    PRAGMA user_version = 10;
+                    """;
+                migration.ExecuteNonQuery();
+            }
+
+            if (schemaVersion < 11)
+            {
+                var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                using (var check = connection.CreateCommand())
+                {
+                    check.CommandText = "PRAGMA table_info('Sanatcilar')";
+                    using var reader = check.ExecuteReader();
+                    while (reader.Read()) columns.Add(reader.GetString(1));
+                }
+                if (!columns.Contains("Eposta")) AddColumn(connection, "ALTER TABLE Sanatcilar ADD COLUMN Eposta TEXT NOT NULL DEFAULT ''");
+                if (!columns.Contains("EpostaNorm")) AddColumn(connection, "ALTER TABLE Sanatcilar ADD COLUMN EpostaNorm TEXT NOT NULL DEFAULT ''");
+                using var index = connection.CreateCommand();
+                index.CommandText = "CREATE UNIQUE INDEX IF NOT EXISTS IX_Sanatcilar_EpostaNorm ON Sanatcilar(EpostaNorm) WHERE EpostaNorm <> ''";
+                index.ExecuteNonQuery();
+                WriteSchemaVersion(connection, 11);
+            }
+
+            if (schemaVersion < 12)
+            {
+                var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                using (var check = connection.CreateCommand())
+                {
+                    check.CommandText = "PRAGMA table_info('ToplulukHesaplari')";
+                    using var reader = check.ExecuteReader();
+                    while (reader.Read()) columns.Add(reader.GetString(1));
+                }
+                if (!columns.Contains("Rol")) AddColumn(connection, "ALTER TABLE ToplulukHesaplari ADD COLUMN Rol TEXT NOT NULL DEFAULT 'Uye'");
+                if (!columns.Contains("SanatciId")) AddColumn(connection, "ALTER TABLE ToplulukHesaplari ADD COLUMN SanatciId INTEGER NULL");
+                using var index = connection.CreateCommand();
+                index.CommandText = "CREATE UNIQUE INDEX IF NOT EXISTS IX_ToplulukHesaplari_SanatciId ON ToplulukHesaplari(SanatciId) WHERE SanatciId IS NOT NULL";
+                index.ExecuteNonQuery();
+                WriteSchemaVersion(connection, 12);
+            }
         }
         finally { if (!wasOpen) connection.Close(); }
     }
@@ -282,6 +454,19 @@ public class KonserDbContext(DbContextOptions<KonserDbContext> options) : DbCont
         b.Entity<BiletIslemKaydi>().HasOne<Sanatci>().WithMany().HasForeignKey(x => x.SanatciId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<BiletIslemKaydi>().HasOne<Konser>().WithMany().HasForeignKey(x => x.KonserId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<BiletIslemKaydi>().HasIndex(x => new { x.KonserId, x.IslemTarihiUtc });
+        b.Entity<AdminHesabi>().HasIndex(x => x.EpostaNorm).IsUnique();
+        b.Entity<AdminHesabi>().Property(x => x.EpostaNorm).HasMaxLength(254).IsRequired();
+        b.Entity<KullaniciVideosu>().HasIndex(x => new { x.IncelemeDurumu, x.YuklenmeUtc });
+        b.Entity<KullaniciVideosu>().HasOne<Bilet>().WithMany().HasForeignKey(x => x.BiletId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<KullaniciVideosu>().HasOne<Konser>().WithMany().HasForeignKey(x => x.KonserId).OnDelete(DeleteBehavior.SetNull);
+        b.Entity<KullaniciVideosu>().HasOne<ToplulukHesabi>().WithMany().HasForeignKey(x => x.YukleyenKullaniciId).OnDelete(DeleteBehavior.SetNull);
+        b.Entity<ToplulukHesabi>().HasIndex(x => x.EpostaNorm).IsUnique();
+        b.Entity<Sanatci>().HasIndex(x => x.EpostaNorm).IsUnique().HasFilter("EpostaNorm <> ''");
+        b.Entity<VideoYorumu>().HasIndex(x => new { x.VideoId, x.OlusturulduUtc });
+        b.Entity<VideoYorumu>().HasOne<ToplulukHesabi>().WithMany().HasForeignKey(x => x.KullaniciId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<VideoBegenisi>().HasIndex(x => new { x.VideoId, x.KullaniciId }).IsUnique();
+        b.Entity<VideoSikayeti>().HasIndex(x => new { x.VideoId, x.KullaniciId }).IsUnique();
+        b.Entity<GrupBasvurusu>().HasIndex(x => new { x.Durum, x.OlusturulduUtc });
         b.Entity<Sanatci>().HasMany(x => x.Sarkilar).WithOne(x => x.Sanatci).HasForeignKey(x => x.SanatciId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<Sanatci>().HasMany<Konser>().WithOne(x => x.Sanatci).HasForeignKey(x => x.SanatciId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<Sarki>().Property(x => x.Ad).HasMaxLength(160); b.Entity<Bilet>().Property(x => x.SeriNo).HasMaxLength(40).IsRequired();

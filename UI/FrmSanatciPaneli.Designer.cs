@@ -57,7 +57,7 @@ partial class FrmSanatciPaneli
             Dock = DockStyle.Right,
             Width = 180,
             Height = 40,
-            Appearance = { BackColor = Color.FromArgb(73, 59, 128), ForeColor = Color.White }
+            Appearance = { BackColor = Color.FromArgb(42, 38, 64), ForeColor = Color.White }
         };
         sifreDegistir.Appearance.Options.UseBackColor = true;
         sifreDegistir.Appearance.Options.UseForeColor = true;
@@ -72,7 +72,7 @@ partial class FrmSanatciPaneli
         headerStrip.Appearance.Options.UseBackColor = true;
         var headerTitle = new LabelControl
         {
-            Text = "SANATÇI / GRUP YÖNETİMİ",
+            Text = "Sanatçı / grup yönetimi",
             Dock = DockStyle.Left,
             Width = 320,
             AutoSizeMode = LabelAutoSizeMode.None,
@@ -108,7 +108,7 @@ partial class FrmSanatciPaneli
         limitVazgec = MakeButton("Vazgeç", new Point(518, 17), 72);
         limitKaydet.Enabled = false;
         limitVazgec.Enabled = false;
-        yenile = MakeButton("Yenile (5 sn)", new Point(596, 17), 84, Color.FromArgb(73, 59, 128));
+        yenile = MakeButton("Yenile · 5 sn", new Point(596, 17), 84, Color.FromArgb(42, 38, 64));
         pdf = MakeButton("PDF dışa aktar", new Point(686, 17), 108);
         UiTheme.SetSvgIcon(pdf, "svgimages/export/exporttopdf.svg", new Size(18, 18), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
         pdf.ImageOptions.ImageToTextAlignment = DevExpress.XtraEditors.ImageAlignToText.LeftCenter;
@@ -142,7 +142,7 @@ partial class FrmSanatciPaneli
         setlistKesinlestir = MakeButton("Setlisti kesinleştir", new Point(840, 48), 188, Color.FromArgb(191, 48, 111));
         setlistKesinlestir.Enabled = false;
         setlistKesinlestir.ToolTip = "Oylamayı kapatır ve sıralamayı bu konser için kalıcı olarak sabitler.";
-        sarkiCalindiIsaretle = MakeButton("Şarkı çalındı", new Point(864, 16), 200, Color.FromArgb(73, 59, 128));
+        sarkiCalindiIsaretle = MakeButton("Şarkı çalındı", new Point(864, 16), 200, Color.FromArgb(42, 38, 64));
         sarkiCalindiIsaretle.Enabled = false;
         sarkiCalindiIsaretle.Visible = false;
         sarkiCalindiIsaretle.ToolTip = "Kesinleşmiş setlistte seçili şarkının çalındı durumunu işaretler veya geri alır.";
@@ -156,7 +156,7 @@ partial class FrmSanatciPaneli
         oylamaBitisDuzenle.Location = new Point(272, 96);
         oylamaBitisDuzenle.Size = new Size(240, 32);
         oylamaBitisDuzenle.Enabled = false;
-        oylamaSaatleriKaydet = MakeButton("Saatleri kaydet", new Point(528, 96), 150, Color.FromArgb(73, 59, 128));
+        oylamaSaatleriKaydet = MakeButton("Saatleri kaydet", new Point(528, 96), 150, Color.FromArgb(42, 38, 64));
         oylamaSaatleriKaydet.Enabled = false;
         oylamaSaatleriVazgec = MakeButton("Vazgeç", new Point(688, 96), 96);
         oylamaSaatleriVazgec.Enabled = false;
@@ -263,7 +263,7 @@ partial class FrmSanatciPaneli
 
         var ticketTitle = new LabelControl
         {
-            Text = "BİLET AKTARIM KAPISI",
+            Text = "Bilet aktarım kapısı",
             Location = new Point(26, 34),
             Size = new Size(650, 40),
             AutoSizeMode = LabelAutoSizeMode.None,
@@ -295,7 +295,7 @@ partial class FrmSanatciPaneli
         biletKonserSec.Properties.ValueMember = "Id";
         biletKonserSec.Properties.NullText = "Önce konser seçin";
 
-        biletCsvSablon = MakeButton("CSV şablonu indir", new Point(30, 260), 190, Color.FromArgb(73, 59, 128));
+        biletCsvSablon = MakeButton("CSV şablonu indir", new Point(30, 260), 190, Color.FromArgb(42, 38, 64));
         UiTheme.SetSvgIcon(biletCsvSablon, "svgimages/export/exporttocsv.svg", new Size(20, 20), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
         biletCsvSablon.ImageOptions.ImageToTextAlignment = DevExpress.XtraEditors.ImageAlignToText.LeftCenter;
         biletCsvAktar = MakeButton("Bilet CSV dosyası yükle", new Point(238, 260), 230, Color.FromArgb(191, 48, 111));
@@ -333,7 +333,7 @@ partial class FrmSanatciPaneli
         var historyCard = new GlassCardPanel { Dock = DockStyle.Fill, Padding = new Padding(24) };
         var historyTitle = new LabelControl
         {
-            Text = "BİLET İŞLEM GEÇMİŞİ",
+            Text = "Bilet işlem geçmişi",
             Dock = DockStyle.Top,
             Height = 48,
             Appearance = { Font = new Font("Segoe UI", 18F, FontStyle.Bold), ForeColor = Color.White }
@@ -358,7 +358,7 @@ partial class FrmSanatciPaneli
             Appearance = { BackColor = Color.Transparent }
         };
         historyToolbar.Appearance.Options.UseBackColor = true;
-        biletGecmisYenile = MakeButton("Geçmişi yenile", Point.Empty, 152, Color.FromArgb(73, 59, 128));
+        biletGecmisYenile = MakeButton("Geçmişi yenile", Point.Empty, 152, Color.FromArgb(42, 38, 64));
         biletGecmisYenile.Dock = DockStyle.Right;
         historyToolbar.Controls.Add(biletGecmisYenile);
         biletIslemGrid = new GridControl { Name = "biletIslemGrid", Dock = DockStyle.Fill, MinimumSize = new Size(0, 220) };
@@ -414,7 +414,11 @@ partial class FrmSanatciPaneli
         konserOlustur = MakeButton("Konseri oluştur", Point.Empty, 180, Color.FromArgb(191, 48, 111));
         konserOlustur.Height = 46;
 
-        var concertLayout = new LayoutControl { Dock = DockStyle.Fill };
+        var concertLayout = new LayoutControl
+        {
+            Dock = DockStyle.Fill,
+            Root = new LayoutControlGroup()
+        };
         concertLayout.Root.Padding = new DevExpress.XtraLayout.Utils.Padding(0);
         concertLayout.Root.GroupBordersVisible = false;
         concertLayout.Controls.AddRange([yeniKonserAdi, yeniKonserMekani, yeniKonserTarihi, yeniOylamaBaslangic, yeniOylamaBitis, yeniKonserLimiti, konserOlustur]);
@@ -431,7 +435,7 @@ partial class FrmSanatciPaneli
         concertBackdrop.Controls.Add(concertCard);
         concertPage.Controls.Add(concertBackdrop);
 
-        ekle = MakeButton("Şarkı / Cover ekle", Point.Empty, 170, Color.FromArgb(73, 59, 128));
+        ekle = MakeButton("Şarkı / Cover ekle", Point.Empty, 170, Color.FromArgb(42, 38, 64));
         UiTheme.SetSvgIcon(ekle, "svgimages/actions/new.svg", new Size(20, 20), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
         ekle.ImageOptions.ImageToTextAlignment = DevExpress.XtraEditors.ImageAlignToText.LeftCenter;
         duzenle = MakeButton("Seçileni düzenle", Point.Empty, 130);

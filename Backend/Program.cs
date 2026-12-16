@@ -1,0 +1,803 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading.RateLimiting;
+using KonserSetlist.Business;
+using KonserSetlist.DataAccess;
+using KonserSetlist.Entities;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.EntityFrameworkCore;
+using System.Net.Mail;
+using KonserSetlist.Backend;
+
+var builder = WebApplication.CreateBuilder(args);
+var dataDirectory = Environment.GetEnvironmentVariable("KONSERSETLIST_DATA_DIRECTORY")
+    ?? Environment.GetEnvironmentVariable("KONSER_SETLIST_DATA_DIR")
+    ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KonserSetlist");
+Directory.CreateDirectory(dataDirectory);
+var databasePath = Path.Combine(dataDirectory, "konser-setlist.db");
+var videoStorageDirectory = Path.GetFullPath(Environment.GetEnvironmentVariable("KONSERSETLIST_VIDEO_DIRECTORY") ?? Path.Combine(dataDirectory, "videos"));
+var dbOptions = new DbContextOptionsBuilder<KonserDbContext>()
+    .UseSqlite($"Data Source={databasePath};Default Timeout=10")
+    .Options;
+var aiHttpClient = new HttpClient { Timeout = TimeSpan.FromMinutes(3) };
+var adminPassword = Environment.GetEnvironmentVariable("KONSERSETLIST_ADMIN_PASSWORD");
+var adminEmail = Environment.GetEnvironmentVariable("KONSERSETLIST_ADMIN_EMAIL")?.Trim();
+if (string.IsNullOrWhiteSpace(adminEmail))
+{
+    if (builder.Environment.IsDevelopment()) adminEmail = "admin@local";
+    else if (!string.IsNullOrWhiteSpace(adminPassword)) throw new InvalidOperationException("Production ortamında KONSERSETLIST_ADMIN_EMAIL tanımlanmalı.");
+}
+var adminSessions = new ConcurrentDictionary<string, AdminSession>(StringComparer.Ordinal);
+var artistSessions = new ConcurrentDictionary<string, ArtistSession>(StringComparer.Ordinal);
+var ticketVoteSessions = new ConcurrentDictionary<string, TicketVoteSession>(StringComparer.Ordinal);
+if (!builder.Environment.IsDevelopment() && !string.IsNullOrEmpty(adminPassword) && adminPassword.Length < 16)
+    throw new InvalidOperationException("Production ortamında yönetici parolası en az 16 karakter olmalı.");
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+    options.KnownProxies.Clear();
+    foreach (var proxyAddress in (Environment.GetEnvironmentVariable("KONSERSETLIST_TRUSTED_PROXIES") ?? "")
+                 .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+    {
+        if (!IPAddress.TryParse(proxyAddress, out var address))
+            throw new InvalidOperationException("KONSERSETLIST_TRUSTED_PROXIES yalnızca virgülle ayrılmış proxy IP adresleri içermeli.");
+        options.KnownProxies.Add(address);
+    }
+});
+
+builder.WebHost.ConfigureKestrel(options =>
+{
+        options.Limits.MaxRequestBodySize = 42 * 1024 * 1024;
+    options.Limits.MaxConcurrentConnections = 200;
+    options.Limits.KeepAliveTimeout = TimeSpan.FromSeconds(30);
+    options.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(15);
+});
+builder.Services.Configure<FormOptions>(options => options.MultipartBodyLengthLimit = 42 * 1024 * 1024);
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+        RateLimitPartition.GetFixedWindowLimiter(ClientAddress(context), _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 120,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        }));
+    options.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(ClientAddress(context), _ => new FixedWindowRateLimiterOptions
+    {
+        PermitLimit = 5,
+        Window = TimeSpan.FromMinutes(1),
+        QueueLimit = 0,
+        AutoReplenishment = true
+    }));
+    options.AddPolicy("ticket", context => RateLimitPartition.GetFixedWindowLimiter(ClientAddress(context), _ => new FixedWindowRateLimiterOptions
+    {
+        PermitLimit = 20,
+        Window = TimeSpan.FromMinutes(1),
+        QueueLimit = 0,
+        AutoReplenishment = true
+    }));
+    options.AddPolicy("ai", context => RateLimitPartition.GetFixedWindowLimiter(ClientAddress(context), _ => new FixedWindowRateLimiterOptions
+    {
+        PermitLimit = 10,
+        Window = TimeSpan.FromHours(1),
+        QueueLimit = 0,
+        AutoReplenishment = true
+    }));
+    options.AddPolicy("video", context => RateLimitPartition.GetFixedWindowLimiter(ClientAddress(context), _ => new FixedWindowRateLimiterOptions
+    {
+        PermitLimit = 5, Window = TimeSpan.FromHours(1), QueueLimit = 0, AutoReplenishment = true
+    }));
+    options.AddPolicy("social", context => RateLimitPartition.GetFixedWindowLimiter(ClientAddress(context), _ => new FixedWindowRateLimiterOptions
+    {
+        PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true
+    }));
+});
+
+var app = builder.Build();
+app.UseForwardedHeaders();
+app.Use(async (context, next) =>
+{
+    var sizeFeature = context.Features.Get<IHttpMaxRequestBodySizeFeature>();
+    if (sizeFeature is { IsReadOnly: false })
+    {
+        var isVideoUpload = HttpMethods.IsPost(context.Request.Method) && context.Request.Path.Equals("/api/tickets/videos", StringComparison.OrdinalIgnoreCase);
+        var isCommunityVideoUpload = HttpMethods.IsPost(context.Request.Method) && context.Request.Path.Equals("/api/community/videos", StringComparison.OrdinalIgnoreCase);
+        sizeFeature.MaxRequestBodySize = isVideoUpload ? 26 * 1024 * 1024 : isCommunityVideoUpload ? 42 * 1024 * 1024 : 2 * 1024 * 1024;
+    }
+    await next();
+});
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
+app.UseRateLimiter();
+
+using (var db = new KonserDbContext(dbOptions))
+{
+    db.Database.EnsureCreated();
+    db.EnsureSchemaUpdates();
+    if (!string.IsNullOrWhiteSpace(adminEmail) && !string.IsNullOrWhiteSpace(adminPassword))
+    {
+        var normalizedEmail = AdminHesabiGuvenligi.EpostayiNormallestir(adminEmail);
+        if (!db.AdminHesaplari.Any(account => account.EpostaNorm == normalizedEmail))
+        {
+            db.AdminHesaplari.Add(new AdminHesabi
+            {
+                Eposta = adminEmail,
+                EpostaNorm = normalizedEmail,
+                SifreHash = AdminHesabiGuvenligi.SifreHashle(adminPassword)
+            });
+            db.SaveChanges();
+        }
+    }
+}
+
+app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+
+app.MapPost("/api/admin/login", async (AdminLoginRequest request, CancellationToken cancellationToken) =>
+{
+    if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password)) return Results.Unauthorized();
+    await using var db = new KonserDbContext(dbOptions);
+    var email = AdminHesabiGuvenligi.EpostayiNormallestir(request.Email);
+    var account = await db.AdminHesaplari.AsNoTracking().SingleOrDefaultAsync(x => x.EpostaNorm == email && x.EtkinMi, cancellationToken);
+    if (account is null || !AdminHesabiGuvenligi.SifreyiDogrula(request.Password, account.SifreHash)) return Results.Unauthorized();
+
+    foreach (var expired in adminSessions.Where(pair => pair.Value.ExpiresAtUtc <= DateTime.UtcNow).Select(pair => pair.Key))
+        adminSessions.TryRemove(expired, out _);
+    var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+    adminSessions[token] = new AdminSession(account.Id, account.Eposta, DateTime.UtcNow.AddMinutes(30));
+    return Results.Ok(new AdminLoginResponse(token, 1800, account.Id, account.Eposta));
+}).RequireRateLimiting("login");
+
+app.MapGet("/api/artists", () =>
+{
+    using var db = new KonserDbContext(dbOptions);
+    var artists = db.Sanatcilar.AsNoTracking().OrderBy(x => x.Ad)
+        .Select(x => new { x.Id, x.Ad, x.Tur }).ToList();
+    return Results.Ok(artists);
+});
+
+app.MapPost("/api/artists/login", async (ArtistLoginRequest request, CancellationToken cancellationToken) =>
+{
+    await using var db = new KonserDbContext(dbOptions);
+    var result = await new SanatciGirisServisi(db).GirisDogrulaAsync(request.ArtistId, request.Password ?? "");
+    if (!result.Basarili) return Results.Unauthorized();
+    foreach (var expired in artistSessions.Where(pair => pair.Value.ExpiresAtUtc <= DateTime.UtcNow).Select(pair => pair.Key))
+        artistSessions.TryRemove(expired, out _);
+    var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+    artistSessions[token] = new ArtistSession(request.ArtistId, DateTime.UtcNow.AddMinutes(30), result.IlkGirisSifreDegisimiZorunlu);
+    var artist = await db.Sanatcilar.AsNoTracking().Where(x => x.Id == request.ArtistId)
+        .Select(x => new { x.Id, x.Ad, x.IlkGirisSifreDegisimiZorunlu }).SingleAsync(cancellationToken);
+    return Results.Ok(new ArtistLoginResponse(token, 1800, artist.Id, artist.Ad, artist.IlkGirisSifreDegisimiZorunlu));
+}).RequireRateLimiting("login");
+
+app.MapPost("/api/artists/login-by-email", async (ArtistEmailLoginRequest request, CancellationToken cancellationToken) =>
+{
+    var email = AdminHesabiGuvenligi.EpostayiNormallestir(request.Email ?? "");
+    await using var db = new KonserDbContext(dbOptions);
+    var artist = await db.Sanatcilar.AsNoTracking().SingleOrDefaultAsync(x => x.EpostaNorm == email && email != "", cancellationToken);
+    if (artist is null) return Results.Unauthorized();
+    var result = await new SanatciGirisServisi(db).GirisDogrulaAsync(artist.Id, request.Password ?? "");
+    if (!result.Basarili) return Results.Unauthorized();
+    var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+    artistSessions[token] = new ArtistSession(artist.Id, DateTime.UtcNow.AddMinutes(30), result.IlkGirisSifreDegisimiZorunlu);
+    return Results.Ok(new ArtistLoginResponse(token, 1800, artist.Id, artist.Ad, result.IlkGirisSifreDegisimiZorunlu));
+}).RequireRateLimiting("login");
+
+var artistApi = app.MapGroup("/api/artist").AddEndpointFilter(async (context, next) =>
+{
+    var header = context.HttpContext.Request.Headers.Authorization.ToString();
+    var token = header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header[7..].Trim() : string.Empty;
+    if (!artistSessions.TryGetValue(token, out var session) || session.ExpiresAtUtc <= DateTime.UtcNow)
+    {
+        artistSessions.TryRemove(token, out _);
+        return Results.Unauthorized();
+    }
+    var currentPath = context.HttpContext.Request.Path.Value ?? string.Empty;
+    if (session.MustChangePassword && !currentPath.EndsWith("/password", StringComparison.OrdinalIgnoreCase) &&
+        !currentPath.EndsWith("/logout", StringComparison.OrdinalIgnoreCase))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    context.HttpContext.Items["artist-id"] = session.ArtistId;
+    return await next(context);
+});
+
+artistApi.MapPost("/ai/setlist-order", async (ArtistSetlistAiRequest request, HttpContext context, CancellationToken cancellationToken) =>
+{
+    var artistId = (int)context.Items["artist-id"]!;
+    if (request.SelectedSongIds is null || request.SelectedSongIds.Count is < 1 or > 50 || request.SelectedSongIds.Distinct().Count() != request.SelectedSongIds.Count)
+        return Results.BadRequest(new { message = "Setlist için 1–50 benzersiz şarkı seçin." });
+    await using var db = new KonserDbContext(dbOptions);
+    var concert = await db.Konserler.SingleOrDefaultAsync(x => x.Id == request.ConcertId && x.SanatciId == artistId, cancellationToken);
+    if (concert is null) return Results.NotFound(new { message = "Konser bulunamadı." });
+    if (request.SelectedSongIds.Count > concert.MaxSetlistSarkiSayisi)
+        return Results.BadRequest(new { message = "Seçilen şarkı sayısı konserin setlist limitini aşamaz." });
+    var songs = await db.Sarkilar.AsNoTracking().Where(x => request.SelectedSongIds.Contains(x.Id) && x.SanatciId == artistId).ToListAsync(cancellationToken);
+    if (songs.Count != request.SelectedSongIds.Count) return Results.BadRequest(new { message = "Yalnızca bu grubun repertuvarındaki şarkılar kullanılabilir." });
+    var ai = new GeminiAiServisi(aiHttpClient, Environment.GetEnvironmentVariable("GEMINI_API_KEY"), Environment.GetEnvironmentVariable("GEMINI_MODEL") ?? "gemini-3.8-flash");
+    var advice = await ai.SetlistOptimizeEtAsync(concert, request.SelectedSongIds.Select(id => songs.Single(song => song.Id == id)).ToList());
+    return Results.Ok(new { advice, advisoryOnly = true });
+}).RequireRateLimiting("ai");
+
+artistApi.MapPost("/ai/cover-suggestions", async (HttpContext context, CancellationToken cancellationToken) =>
+{
+    var artistId = (int)context.Items["artist-id"]!;
+    await using var db = new KonserDbContext(dbOptions);
+    var artist = await db.Sanatcilar.AsNoTracking().Include(x => x.Sarkilar).SingleOrDefaultAsync(x => x.Id == artistId, cancellationToken);
+    if (artist is null) return Results.NotFound();
+    var ai = new GeminiAiServisi(aiHttpClient, Environment.GetEnvironmentVariable("GEMINI_API_KEY"), Environment.GetEnvironmentVariable("GEMINI_MODEL") ?? "gemini-3.8-flash");
+    return Results.Ok(new { suggestions = await ai.CoverOnerisiGetirAsync(artist) });
+}).RequireRateLimiting("ai");
+
+artistApi.MapPost("/logout", (HttpContext context) =>
+{
+    artistSessions.TryRemove(BearerToken(context), out _);
+    return Results.NoContent();
+});
+
+artistApi.MapGet("/me", async (HttpContext context, CancellationToken cancellationToken) =>
+{
+    var artistId = (int)context.Items["artist-id"]!;
+    await using var db = new KonserDbContext(dbOptions);
+    var artist = await db.Sanatcilar.AsNoTracking().Where(x => x.Id == artistId)
+        .Select(x => new { x.Id, x.Ad, x.Tur, x.IlkGirisSifreDegisimiZorunlu }).SingleOrDefaultAsync(cancellationToken);
+    return artist is null ? Results.NotFound() : Results.Ok(artist);
+});
+
+artistApi.MapPost("/password", async (PasswordChangeRequest request, HttpContext context, CancellationToken cancellationToken) =>
+{
+    var artistId = (int)context.Items["artist-id"]!;
+    await using var db = new KonserDbContext(dbOptions);
+    var result = await new SanatciSifreDegistirmeServisi(db).SifreDegistirAsync(
+        artistId, request.CurrentPassword ?? "", request.NewPassword ?? "", request.ConfirmPassword ?? "",
+        cancellationToken, kurtarilabilirKopyaSakla: false);
+    if (!result.Basarili) return Results.BadRequest(new { message = result.Mesaj });
+    var artistPasswordHash = await db.Sanatcilar.AsNoTracking().Where(x => x.Id == artistId).Select(x => x.SifreHash).SingleAsync(cancellationToken);
+    var linkedAccount = await db.ToplulukHesaplari.SingleOrDefaultAsync(x => x.SanatciId == artistId, cancellationToken);
+    if (linkedAccount is not null)
+    {
+        linkedAccount.SifreHash = artistPasswordHash;
+        await db.SaveChangesAsync(cancellationToken);
+    }
+    var token = BearerToken(context);
+    if (artistSessions.TryGetValue(token, out var session))
+        artistSessions[token] = session with { MustChangePassword = false };
+    return Results.Ok(new { message = result.Mesaj });
+});
+
+artistApi.MapGet("/dashboard", async (HttpContext context, CancellationToken cancellationToken) =>
+{
+    var artistId = (int)context.Items["artist-id"]!;
+    await using var db = new KonserDbContext(dbOptions);
+    var concerts = await db.Konserler.AsNoTracking().Where(x => x.SanatciId == artistId)
+        .OrderBy(x => x.KonserTarihi)
+        .Select(x => new
+        {
+            x.Id,
+            x.KonserAdi,
+            x.Mekan,
+            x.KonserTarihi,
+            x.MaxSetlistSarkiSayisi,
+            BiletSayisi = db.Biletler.Count(ticket => ticket.KonserId == x.Id),
+            OyKullananBilet = db.Biletler.Count(ticket => ticket.KonserId == x.Id && ticket.OyKullanildiMi),
+            OySayisi = db.Oylar.Count(vote => vote.KonserId == x.Id)
+        }).ToListAsync(cancellationToken);
+    return Results.Ok(new { concerts });
+});
+
+var admin = app.MapGroup("/api/admin").AddEndpointFilter(async (context, next) =>
+{
+    var header = context.HttpContext.Request.Headers.Authorization.ToString();
+    var token = header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header[7..].Trim() : string.Empty;
+    if (!adminSessions.TryGetValue(token, out var session) || session.ExpiresAtUtc <= DateTime.UtcNow)
+    {
+        adminSessions.TryRemove(token, out _);
+        return Results.Unauthorized();
+    }
+    return await next(context);
+});
+
+admin.MapPost("/logout", (HttpContext context) =>
+{
+    adminSessions.TryRemove(BearerToken(context), out _);
+    return Results.NoContent();
+});
+
+admin.MapGet("/admins", () =>
+{
+    using var db = new KonserDbContext(dbOptions);
+    var accounts = db.AdminHesaplari.AsNoTracking().OrderBy(x => x.Eposta)
+        .Select(x => new { x.Id, x.Eposta, x.OlusturulduUtc, x.EtkinMi }).ToList();
+    return Results.Ok(accounts);
+});
+
+admin.MapPost("/ai/chat", async (AdminChatRequest request, CancellationToken cancellationToken) =>
+{
+    if (string.IsNullOrWhiteSpace(request.Message) || request.Message.Length > 1000)
+        return Results.BadRequest(new { message = "Mesaj 1–1000 karakter arasında olmalı." });
+    await using var db = new KonserDbContext(dbOptions);
+    var videos = await db.KullaniciVideolari.AsNoTracking()
+        .Where(x => x.IncelemeDurumu == VideoIncelemeDurumu.Bekliyor || x.AiRiskSeviyesi != VideoRiskSeviyesi.Dusuk)
+        .OrderBy(x => x.YuklenmeUtc).Take(100)
+        .Select(x => new { x.Id, x.Baslik, Status = x.IncelemeDurumu.ToString(), Risk = x.AiRiskSeviyesi.ToString(), x.AiGerekce, x.KonserId })
+        .ToListAsync(cancellationToken);
+    var reports = await db.VideoSikayetleri.AsNoTracking().Where(x => !x.IncelendiMi)
+        .OrderBy(x => x.OlusturulduUtc).Take(200)
+        .Select(x => new { x.VideoId, x.Neden, x.OlusturulduUtc }).ToListAsync(cancellationToken);
+    var context = System.Text.Json.JsonSerializer.Serialize(new { videos, openReports = reports });
+    var ai = new GeminiAiServisi(aiHttpClient, Environment.GetEnvironmentVariable("GEMINI_API_KEY"), Environment.GetEnvironmentVariable("GEMINI_MODEL") ?? "gemini-3.8-flash");
+    var reply = await ai.YoneticiSohbetiAsync(context, request.Message);
+    return Results.Ok(new { reply, advisoryOnly = true });
+}).RequireRateLimiting("ai");
+
+admin.MapGet("/videos/pending", async (CancellationToken cancellationToken) =>
+{
+    await using var db = new KonserDbContext(dbOptions);
+    var pending = await db.KullaniciVideolari.AsNoTracking()
+        .Where(video => video.IncelemeDurumu == VideoIncelemeDurumu.Bekliyor)
+        .OrderBy(video => video.YuklenmeUtc)
+        .Select(video => new
+        {
+            video.Id,
+            video.KonserId,
+            Concert = db.Konserler.Where(concert => concert.Id == video.KonserId).Select(concert => concert.KonserAdi).FirstOrDefault(),
+            Artist = db.Konserler.Where(concert => concert.Id == video.KonserId).Select(concert => concert.Sanatci!.Ad).FirstOrDefault(),
+            video.Baslik,
+            video.IcerikTuru,
+            video.BoyutBayt,
+            video.YuklenmeUtc,
+            AiRisk = video.AiRiskSeviyesi.ToString(),
+            video.AiGerekce
+        }).ToListAsync(cancellationToken);
+    return Results.Ok(pending);
+});
+
+admin.MapGet("/videos/{id:int}/content", async Task<IResult> (int id, CancellationToken cancellationToken) =>
+{
+    await using var db = new KonserDbContext(dbOptions);
+    var video = await db.KullaniciVideolari.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
+    if (video is null) return Results.NotFound(new { message = "Video bulunamadı." });
+    var safeName = Path.GetFileName(video.DepolamaAnahtari);
+    var path = Path.Combine(videoStorageDirectory, safeName);
+    if (!File.Exists(path)) return Results.NotFound(new { message = "Video dosyası depolamada bulunamadı." });
+    return Results.File(path, video.IcerikTuru, enableRangeProcessing: true);
+});
+
+admin.MapPost("/videos/{id:int}/decision", async (int id, VideoDecisionRequest request, HttpContext context, CancellationToken cancellationToken) =>
+{
+    if (request.Note?.Length > 500) return Results.BadRequest(new { message = "Admin notu en fazla 500 karakter olabilir." });
+    var decision = request.Decision?.Trim().ToLowerInvariant();
+    if (decision is not ("approve" or "reject")) return Results.BadRequest(new { message = "Karar approve veya reject olmalı." });
+    await using var db = new KonserDbContext(dbOptions);
+    var video = await db.KullaniciVideolari.SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
+    if (video is null) return Results.NotFound(new { message = "Video bulunamadı." });
+    if (video.IncelemeDurumu != VideoIncelemeDurumu.Bekliyor) return Results.Conflict(new { message = "Video için insan admin kararı daha önce verilmiş." });
+    var session = adminSessions.GetValueOrDefault(BearerToken(context));
+    if (session is null) return Results.Unauthorized();
+    video.IncelemeDurumu = decision == "approve" ? VideoIncelemeDurumu.Onaylandi : VideoIncelemeDurumu.Reddedildi;
+    video.KararNotu = request.Note?.Trim() ?? "";
+    video.KararVerenAdminId = session.AdminId;
+    video.KararUtc = DateTime.UtcNow;
+    await db.SaveChangesAsync(cancellationToken);
+    return Results.Ok(new { video.Id, decision = video.IncelemeDurumu.ToString(), message = "Admin kararı kaydedildi." });
+});
+
+CommunityApi.Map(app, dbOptions, videoStorageDirectory, aiHttpClient,
+    context => adminSessions.TryGetValue(BearerToken(context), out var session) && session.ExpiresAtUtc > DateTime.UtcNow ? session.AdminId : null);
+
+admin.MapPost("/admins", (CreateAdminRequest request) =>
+{
+    var email = request.Email?.Trim() ?? "";
+    if (email.Length > 254 || !MailAddress.TryCreate(email, out var address) || !string.Equals(address.Address, email, StringComparison.OrdinalIgnoreCase))
+        return Results.BadRequest(new { message = "Geçerli bir e-posta adresi yazın." });
+    if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length is < 12 or > 128)
+        return Results.BadRequest(new { message = "Admin parolası 12–128 karakter arasında olmalı." });
+    using var db = new KonserDbContext(dbOptions);
+    var normalizedEmail = AdminHesabiGuvenligi.EpostayiNormallestir(email);
+    if (db.AdminHesaplari.Any(account => account.EpostaNorm == normalizedEmail))
+        return Results.Conflict(new { message = "Bu e-posta için admin hesabı zaten var." });
+    var adminAccount = new AdminHesabi
+    {
+        Eposta = email,
+        EpostaNorm = normalizedEmail,
+        SifreHash = AdminHesabiGuvenligi.SifreHashle(request.Password)
+    };
+    db.AdminHesaplari.Add(adminAccount);
+    db.SaveChanges();
+    return Results.Created($"/api/admin/admins/{adminAccount.Id}", new { adminAccount.Id, adminAccount.Eposta, adminAccount.OlusturulduUtc });
+});
+
+admin.MapGet("/dashboard", () =>
+{
+    using var db = new KonserDbContext(dbOptions);
+    return Results.Ok(new
+    {
+        groups = db.Sanatcilar.Count(),
+        concerts = db.Konserler.Count(),
+        tickets = db.Biletler.Count(),
+        votes = db.Oylar.Count()
+    });
+});
+
+admin.MapGet("/groups", () =>
+{
+    using var db = new KonserDbContext(dbOptions);
+    var groups = db.Sanatcilar.AsNoTracking().OrderBy(x => x.Ad).Select(x => new
+    {
+        x.Id,
+        x.Ad,
+        x.Tur,
+        KonserSayisi = x.Konserler.Count,
+        SarkiSayisi = x.Sarkilar.Count,
+        BiletSayisi = db.Biletler.Count(ticket => ticket.Konser != null && ticket.Konser.SanatciId == x.Id),
+        OySayisi = db.Oylar.Count(vote => db.Konserler.Any(concert => concert.Id == vote.KonserId && concert.SanatciId == x.Id))
+    }).ToList();
+    return Results.Ok(groups);
+});
+
+admin.MapPost("/groups", async (CreateGroupRequest request, CancellationToken cancellationToken) =>
+{
+    if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Trim().Length > 120)
+        return Results.BadRequest(new { message = "Grup adı 1–120 karakter arasında olmalı." });
+    var email = request.Email?.Trim() ?? "";
+    if (email.Length > 254 || !MailAddress.TryCreate(email, out var parsedEmail) || !string.Equals(parsedEmail.Address, email, StringComparison.OrdinalIgnoreCase))
+        return Results.BadRequest(new { message = "Grup hesabı için geçerli bir e-posta adresi zorunlu." });
+    using var db = new KonserDbContext(dbOptions);
+    var name = request.Name.Trim();
+    if (db.Sanatcilar.Any(x => x.Ad.ToLower() == name.ToLower()))
+        return Results.Conflict(new { message = "Bu grup adı zaten kayıtlı." });
+    var normalizedEmail = AdminHesabiGuvenligi.EpostayiNormallestir(email);
+    if (db.Sanatcilar.Any(x => x.EpostaNorm == normalizedEmail && x.EpostaNorm != ""))
+        return Results.Conflict(new { message = "Bu e-posta başka bir grup hesabına bağlı." });
+
+    var temporaryPassword = Convert.ToHexString(RandomNumberGenerator.GetBytes(6));
+    var group = new Sanatci
+    {
+        Ad = name,
+        Eposta = email,
+        EpostaNorm = normalizedEmail,
+        Tur = string.IsNullOrWhiteSpace(request.Genre) ? "Belirtilmedi" : request.Genre.Trim(),
+        YeniGrupMu = true
+    };
+    group.SifreBelirle(temporaryPassword, ilkGirisSifreDegisimiZorunlu: true, kurtarilabilirKopyaSakla: false);
+    db.Sanatcilar.Add(group);
+    await db.SaveChangesAsync(cancellationToken);
+    var emailSent = await MailGonderimServisi.GrupDavetiniGonderAsync(email, name, temporaryPassword, cancellationToken);
+    return Results.Created($"/api/admin/groups/{group.Id}", new
+    {
+        group.Id,
+        group.Ad,
+        email = group.Eposta,
+        invitationEmailSent = emailSent,
+        temporaryPassword = emailSent ? null : temporaryPassword,
+        mustChangePasswordAtFirstLogin = true
+    });
+});
+
+admin.MapPost("/concerts", (CreateConcertRequest request) =>
+{
+    if (string.IsNullOrWhiteSpace(request.Name) || string.IsNullOrWhiteSpace(request.Venue))
+        return Results.BadRequest(new { message = "Konser adı ve mekan zorunludur." });
+    if (request.MaxSongs is < 1 or > 50)
+        return Results.BadRequest(new { message = "Setlist limiti 1–50 arasında olmalı." });
+    using var db = new KonserDbContext(dbOptions);
+    if (!db.Sanatcilar.Any(x => x.Id == request.ArtistId)) return Results.NotFound(new { message = "Grup bulunamadı." });
+    var concert = new Konser
+    {
+        KonserAdi = request.Name.Trim(),
+        Mekan = request.Venue.Trim(),
+        KonserTarihi = request.Date,
+        MaxSetlistSarkiSayisi = request.MaxSongs,
+        SanatciId = request.ArtistId
+    };
+    db.Konserler.Add(concert);
+    db.SaveChanges();
+    return Results.Created($"/api/admin/concerts/{concert.Id}", new { concert.Id, concert.KonserAdi });
+});
+
+admin.MapPost("/ai/summary", async (CancellationToken cancellationToken) =>
+{
+    using var db = new KonserDbContext(dbOptions);
+    var overview = db.Sanatcilar.AsNoTracking().OrderBy(x => x.Ad).Select(x => new
+    {
+        x.Ad,
+        x.Tur,
+        Concerts = x.Konserler.Count,
+        Songs = x.Sarkilar.Count,
+        Tickets = db.Biletler.Count(ticket => ticket.Konser != null && ticket.Konser.SanatciId == x.Id),
+        Votes = db.Oylar.Count(vote => db.Konserler.Any(concert => concert.Id == vote.KonserId && concert.SanatciId == x.Id))
+    }).ToList();
+    var ai = new GeminiAiServisi(aiHttpClient,
+        Environment.GetEnvironmentVariable("GEMINI_API_KEY"),
+        Environment.GetEnvironmentVariable("GEMINI_MODEL") ?? "gemini-3.8-flash");
+    var response = await ai.SistemOzetiniAnalizEtAsync(System.Text.Json.JsonSerializer.Serialize(overview));
+    return Results.Ok(new { summary = response });
+}).RequireRateLimiting("ai");
+
+admin.MapPost("/ai/vote-review", async (CancellationToken cancellationToken) =>
+{
+    await using var db = new KonserDbContext(dbOptions);
+    var concerts = await db.Konserler.AsNoTracking().OrderByDescending(concert => concert.KonserTarihi).ToListAsync(cancellationToken);
+    var metrics = new List<object>();
+    foreach (var concert in concerts)
+    {
+        var votes = await db.Oylar.AsNoTracking().Where(vote => vote.KonserId == concert.Id)
+            .Select(vote => new { vote.BiletId, vote.SarkiId, vote.OyTarihi }).ToListAsync(cancellationToken);
+        if (votes.Count == 0) continue;
+        var sameSelectionGroups = votes.GroupBy(vote => vote.BiletId)
+            .Select(group => string.Join(',', group.Select(vote => vote.SarkiId).OrderBy(id => id)))
+            .GroupBy(selection => selection).Select(group => group.Count()).ToList();
+        var busiestMinute = votes.GroupBy(vote => new DateTime(vote.OyTarihi.Year, vote.OyTarihi.Month, vote.OyTarihi.Day, vote.OyTarihi.Hour, vote.OyTarihi.Minute, 0, vote.OyTarihi.Kind))
+            .Select(group => group.Count()).DefaultIfEmpty(0).Max();
+        metrics.Add(new
+        {
+            concert = concert.KonserAdi,
+            voteCount = votes.Count,
+            voterCount = votes.Select(vote => vote.BiletId).Distinct().Count(),
+            busiestMinuteVoteCount = busiestMinute,
+            largestRepeatedSelectionGroup = sameSelectionGroups.DefaultIfEmpty(0).Max(),
+            repeatedSelectionGroups = sameSelectionGroups.Count(group => group > 1)
+        });
+    }
+    var json = System.Text.Json.JsonSerializer.Serialize(new { concerts = metrics });
+    var ai = new GeminiAiServisi(aiHttpClient, Environment.GetEnvironmentVariable("GEMINI_API_KEY"), Environment.GetEnvironmentVariable("GEMINI_MODEL") ?? "gemini-3.8-flash");
+    var summary = await ai.OySupheleriniOzetleAsync(json);
+    return Results.Ok(new { summary, metrics });
+}).RequireRateLimiting("ai");
+
+app.MapPost("/api/tickets/validate", async (TicketRequest request, CancellationToken cancellationToken) =>
+{
+    if (string.IsNullOrWhiteSpace(request.Serial)) return Results.BadRequest(new { message = "Seri numarası gerekli." });
+    await using var db = new KonserDbContext(dbOptions);
+    var ticket = await new BiletBulmaServisi(db).SeriNoIleGetirAsync(request.Serial, cancellationToken);
+    if (ticket?.Konser is null || ticket.GecersizMi || ticket.OyKullanildiMi || ticket.Konser.KonserTarihi.Date < DateTime.Today)
+        return Results.NotFound(new { message = "Bilet bulunamadı veya kullanılamıyor." });
+    foreach (var expired in ticketVoteSessions.Where(pair => pair.Value.ExpiresAtUtc <= DateTime.UtcNow).Select(pair => pair.Key))
+        ticketVoteSessions.TryRemove(expired, out _);
+    var voteToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+    ticketVoteSessions[voteToken] = new TicketVoteSession(ticket.Id, ticket.KonserId, DateTime.UtcNow.AddMinutes(10));
+    var concert = ticket.Konser;
+    var songs = await db.Sarkilar.AsNoTracking().Where(song => song.SanatciId == concert.SanatciId)
+        .OrderBy(song => song.Ad)
+        .Select(song => new { song.Id, song.Ad, song.Tur, song.SureSaniye })
+        .ToListAsync(cancellationToken);
+    return Results.Ok(new
+    {
+        voteToken,
+        expiresInSeconds = 600,
+        concert.KonserAdi,
+        concert.Mekan,
+        concert.KonserTarihi,
+        artist = concert.Sanatci == null ? "" : concert.Sanatci.Ad,
+        concert.MaxSetlistSarkiSayisi,
+        songs
+    });
+}).RequireRateLimiting("ticket");
+
+app.MapPost("/api/tickets/ai/video-titles", async (TicketTitleSuggestionRequest request, CancellationToken cancellationToken) =>
+{
+    if (string.IsNullOrWhiteSpace(request.Serial) || request.Description?.Length > 1_000)
+        return Results.BadRequest(new { message = "Bilet seri numarası gerekli; açıklama en fazla 1.000 karakter olabilir." });
+    await using var db = new KonserDbContext(dbOptions);
+    var ticket = await new BiletBulmaServisi(db).SeriNoIleGetirAsync(request.Serial, cancellationToken);
+    if (!VideoBiletGecerli(ticket, request.Serial)) return Results.NotFound(new { message = "Geçerli bilet bulunamadı." });
+    var concert = ticket!.Konser!;
+    var ai = new GeminiAiServisi(aiHttpClient, Environment.GetEnvironmentVariable("GEMINI_API_KEY"), Environment.GetEnvironmentVariable("GEMINI_MODEL") ?? "gemini-3.8-flash");
+    var suggestions = await ai.VideoBaslikOnerileriGetirAsync(concert.Sanatci?.Ad ?? "Sanatçı", concert.KonserAdi, request.Description ?? "");
+    return Results.Ok(new { suggestions });
+}).RequireRateLimiting("ai");
+
+app.MapPost("/api/tickets/ai/song-suggestions", async (SongSuggestionRequest request, CancellationToken cancellationToken) =>
+{
+    if (string.IsNullOrWhiteSpace(request.Serial) || request.SelectedSongIds is null || request.SelectedSongIds.Count is < 1 or > 50)
+        return Results.BadRequest(new { message = "Bilet seri numarası ve en az bir seçilmiş şarkı gerekli." });
+    await using var db = new KonserDbContext(dbOptions);
+    var ticket = await new BiletBulmaServisi(db).SeriNoIleGetirAsync(request.Serial, cancellationToken);
+    if (!VideoBiletGecerli(ticket, request.Serial) || ticket!.OyKullanildiMi)
+        return Results.NotFound(new { message = "Öneri almak için kullanılmamış geçerli bilet gerekli." });
+    var concert = ticket.Konser!;
+    var selectedIds = request.SelectedSongIds.Distinct().ToArray();
+    if (selectedIds.Length != request.SelectedSongIds.Count || selectedIds.Length > concert.MaxSetlistSarkiSayisi)
+        return Results.BadRequest(new { message = "Şarkı seçimi konser limitini aşıyor veya tekrar içeriyor." });
+    var catalog = await db.Sarkilar.AsNoTracking().Where(song => song.SanatciId == concert.SanatciId)
+        .OrderBy(song => song.Ad).Select(song => new { song.Id, song.Ad, song.Tur }).ToListAsync(cancellationToken);
+    var chosen = catalog.Where(song => selectedIds.Contains(song.Id)).ToList();
+    if (chosen.Count != selectedIds.Length) return Results.BadRequest(new { message = "Seçimde konsere ait olmayan şarkı var." });
+    var candidates = catalog.Where(song => !selectedIds.Contains(song.Id)).ToList();
+    if (candidates.Count == 0) return Results.Ok(new { suggestions = Array.Empty<object>() });
+    var ai = new GeminiAiServisi(aiHttpClient, Environment.GetEnvironmentVariable("GEMINI_API_KEY"), Environment.GetEnvironmentVariable("GEMINI_MODEL") ?? "gemini-3.8-flash");
+    var raw = await ai.SarkiOnerileriGetirAsync(
+        concert.Sanatci?.Ad ?? "Sanatçı",
+        concert.Sanatci?.Tur ?? "Belirtilmedi",
+        System.Text.Json.JsonSerializer.Serialize(chosen),
+        System.Text.Json.JsonSerializer.Serialize(candidates));
+    var safeSuggestions = ParseSongSuggestions(raw, candidates.Select(song => song.Id).ToHashSet());
+    return Results.Ok(new { suggestions = safeSuggestions });
+}).RequireRateLimiting("ai");
+
+app.MapPost("/api/tickets/videos", async (HttpContext context, CancellationToken cancellationToken) =>
+{
+    if (!context.Request.HasFormContentType) return Results.BadRequest(new { message = "Video ve form alanları multipart olarak gönderilmeli." });
+    var form = await context.Request.ReadFormAsync(cancellationToken);
+    var serial = form["serial"].ToString();
+    var title = form["title"].ToString().Trim();
+    var consent = bool.TryParse(form["aiConsent"], out var consentValue) && consentValue;
+    if (!consent) return Results.BadRequest(new { message = "AI ön incelemesi için video gönderme onayı gerekli." });
+    if (title.Length is < 3 or > 120) return Results.BadRequest(new { message = "Video başlığı 3–120 karakter arasında olmalı." });
+    if (form.Files.Count != 1) return Results.BadRequest(new { message = "Tek bir video dosyası seçin." });
+    var file = form.Files[0];
+    if (file.Length is <= 0 or > 25 * 1024 * 1024) return Results.BadRequest(new { message = "Video 1 bayt ile 25 MB arasında olmalı." });
+
+    await using var db = new KonserDbContext(dbOptions);
+    var ticket = await new BiletBulmaServisi(db).SeriNoIleGetirAsync(serial, cancellationToken);
+    if (!VideoBiletGecerli(ticket, serial)) return Results.NotFound(new { message = "Geçerli bilet bulunamadı." });
+    var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+    var mimeType = extension switch { ".mp4" => "video/mp4", ".mov" => "video/quicktime", ".webm" => "video/webm", _ => "" };
+    if (mimeType.Length == 0) return Results.BadRequest(new { message = "Yalnız MP4, MOV veya WebM videoları kabul edilir." });
+
+    Directory.CreateDirectory(videoStorageDirectory);
+    var storageKey = $"{Guid.NewGuid():N}{extension}";
+    var fullPath = Path.Combine(videoStorageDirectory, storageKey);
+    try
+    {
+        await using (var source = file.OpenReadStream())
+        {
+            var signature = new byte[12];
+            var read = await source.ReadAsync(signature, cancellationToken);
+            if (!VideoImzasiGecerli(extension, signature, read))
+                return Results.BadRequest(new { message = "Dosya uzantısı içerik türüyle uyuşmuyor." });
+            source.Position = 0;
+            await using var destination = new FileStream(fullPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            await source.CopyToAsync(destination, cancellationToken);
+        }
+
+        var ai = new GeminiVideoDenetimServisi(aiHttpClient, Environment.GetEnvironmentVariable("GEMINI_API_KEY"), Environment.GetEnvironmentVariable("GEMINI_MODEL") ?? "gemini-3.8-flash");
+        var rawReview = await ai.InceleAsync(fullPath, storageKey, storageKey, mimeType, title, cancellationToken);
+        var (risk, reason) = ParseVideoRisk(rawReview);
+        var video = new KullaniciVideosu
+        {
+            BiletId = ticket!.Id,
+            KonserId = ticket.KonserId,
+            Baslik = title,
+            DepolamaAnahtari = storageKey,
+            IcerikTuru = mimeType,
+            BoyutBayt = file.Length,
+            AiRiskSeviyesi = risk,
+            AiGerekce = reason,
+            IncelemeDurumu = VideoIncelemeDurumu.Bekliyor
+        };
+        db.KullaniciVideolari.Add(video);
+        await db.SaveChangesAsync(cancellationToken);
+        return Results.Accepted($"/api/tickets/videos/{video.Id}", new
+        {
+            video.Id,
+            video.Baslik,
+            aiRisk = risk.ToString(),
+            aiReason = reason,
+            reviewStatus = "Admin kararı bekliyor"
+        });
+    }
+    catch
+    {
+        try { if (File.Exists(fullPath)) File.Delete(fullPath); } catch (IOException) { }
+        throw;
+    }
+}).RequireRateLimiting("ai");
+
+app.MapPost("/api/votes", async (VoteRequest request, CancellationToken cancellationToken) =>
+{
+    if (string.IsNullOrWhiteSpace(request.VoteToken) || request.SongIds is null || request.SongIds.Count == 0)
+        return Results.BadRequest(new { message = "Bilet doğrulaması ve en az bir şarkı seçimi gerekli." });
+    if (!ticketVoteSessions.TryRemove(request.VoteToken, out var voteSession) || voteSession.ExpiresAtUtc <= DateTime.UtcNow)
+        return Results.Unauthorized();
+    await using var db = new KonserDbContext(dbOptions);
+    var ticket = await db.Biletler.AsNoTracking().SingleOrDefaultAsync(x => x.Id == voteSession.TicketId && x.KonserId == voteSession.ConcertId, cancellationToken);
+    if (ticket is null || ticket.GecersizMi || ticket.OyKullanildiMi) return Results.Unauthorized();
+    try
+    {
+        await new OyKullanmaServisi(db).OyVerAsync(ticket.Id, request.SongIds, cancellationToken);
+        return Results.Ok(new { message = "Oylar kaydedildi." });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { message = ex.Message });
+    }
+}).RequireRateLimiting("ticket");
+
+app.Run();
+
+static bool VideoBiletGecerli(Bilet? ticket, string suppliedSerial) =>
+    ticket?.Konser is not null &&
+    string.Equals(ticket.SeriNo, suppliedSerial.Trim().ToUpperInvariant(), StringComparison.Ordinal) &&
+    !ticket.GecersizMi && ticket.Konser.KonserTarihi.Date >= DateTime.Today;
+
+static bool VideoImzasiGecerli(string extension, byte[] bytes, int read) => extension switch
+{
+    ".mp4" or ".mov" => read >= 8 && bytes[4] == (byte)'f' && bytes[5] == (byte)'t' && bytes[6] == (byte)'y' && bytes[7] == (byte)'p',
+    ".webm" => read >= 4 && bytes[0] == 0x1A && bytes[1] == 0x45 && bytes[2] == 0xDF && bytes[3] == 0xA3,
+    _ => false
+};
+
+static IReadOnlyList<object> ParseSongSuggestions(string response, HashSet<int> allowedIds)
+{
+    try
+    {
+        var start = response.IndexOf('{');
+        var end = response.LastIndexOf('}');
+        if (start < 0 || end < start) return [];
+        using var document = System.Text.Json.JsonDocument.Parse(response[start..(end + 1)]);
+        if (!document.RootElement.TryGetProperty("songs", out var songs) || songs.ValueKind != System.Text.Json.JsonValueKind.Array) return [];
+        var suggestions = new List<object>();
+        var seen = new HashSet<int>();
+        foreach (var item in songs.EnumerateArray())
+        {
+            if (!item.TryGetProperty("id", out var idValue) || !idValue.TryGetInt32(out var id) || !allowedIds.Contains(id) || !seen.Add(id)) continue;
+            var reason = item.TryGetProperty("reason", out var reasonValue) ? (reasonValue.GetString() ?? "").Trim() : "";
+            if (reason.Length > 240) reason = reason[..240];
+            suggestions.Add(new { id, reason });
+            if (suggestions.Count == 5) break;
+        }
+        return suggestions;
+    }
+    catch (System.Text.Json.JsonException) { return []; }
+}
+
+static (VideoRiskSeviyesi Risk, string Reason) ParseVideoRisk(string response)
+{
+    try
+    {
+        var start = response.IndexOf('{');
+        var end = response.LastIndexOf('}');
+        if (start < 0 || end < start) return (VideoRiskSeviyesi.Bilinmiyor, response.Length > 500 ? response[..500] : response);
+        using var document = System.Text.Json.JsonDocument.Parse(response[start..(end + 1)]);
+        if (!document.RootElement.TryGetProperty("risk", out var riskElement) || riskElement.ValueKind != System.Text.Json.JsonValueKind.String)
+            return (VideoRiskSeviyesi.Bilinmiyor, "AI sonucu doğrulanamadı; insan admin incelemesi gerekli.");
+        var risk = riskElement.GetString()?.Trim().ToLowerInvariant() switch
+        {
+            "dusuk" or "low" => VideoRiskSeviyesi.Dusuk,
+            "orta" or "medium" => VideoRiskSeviyesi.Orta,
+            "yuksek" or "high" => VideoRiskSeviyesi.Yuksek,
+            _ => VideoRiskSeviyesi.Bilinmiyor
+        };
+        var reason = document.RootElement.TryGetProperty("reason", out var reasonElement) ? reasonElement.GetString() ?? "" : "";
+        return (risk, reason.Length > 500 ? reason[..500] : reason);
+    }
+    catch (System.Text.Json.JsonException) { return (VideoRiskSeviyesi.Bilinmiyor, "AI sonucu doğrulanamadı; insan admin incelemesi gerekli."); }
+}
+
+static string ClientAddress(HttpContext context) =>
+    context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+static string BearerToken(HttpContext context)
+{
+    var header = context.Request.Headers.Authorization.ToString();
+    return header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header[7..].Trim() : string.Empty;
+}
+
+internal sealed record AdminLoginRequest(string Email, string Password);
+internal sealed record AdminChatRequest(string Message);
+internal sealed record AdminLoginResponse(string AccessToken, int ExpiresInSeconds, int AdminId, string Email);
+internal sealed record AdminSession(int AdminId, string Email, DateTime ExpiresAtUtc);
+internal sealed record CreateAdminRequest(string Email, string Password);
+internal sealed record ArtistLoginRequest(int ArtistId, string Password);
+internal sealed record ArtistEmailLoginRequest(string? Email, string? Password);
+internal sealed record ArtistSetlistAiRequest(int ConcertId, List<int>? SelectedSongIds);
+internal sealed record ArtistLoginResponse(string AccessToken, int ExpiresInSeconds, int ArtistId, string ArtistName, bool MustChangePassword);
+internal sealed record PasswordChangeRequest(string CurrentPassword, string NewPassword, string ConfirmPassword);
+internal sealed record ArtistSession(int ArtistId, DateTime ExpiresAtUtc, bool MustChangePassword);
+internal sealed record CreateGroupRequest(string Name, string? Genre, string? Email);
+internal sealed record CreateConcertRequest(int ArtistId, string Name, string Venue, DateTime Date, int MaxSongs = 15);
+internal sealed record TicketRequest(string Serial);
+internal sealed record VoteRequest(string VoteToken, List<int> SongIds);
+internal sealed record TicketVoteSession(int TicketId, int ConcertId, DateTime ExpiresAtUtc);
+internal sealed record TicketTitleSuggestionRequest(string Serial, string? Description);
+internal sealed record SongSuggestionRequest(string Serial, List<int> SelectedSongIds);
+internal sealed record VideoDecisionRequest(string Decision, string? Note);

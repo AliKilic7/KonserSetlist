@@ -63,7 +63,7 @@ internal static class BiletSifrePdfRaporu
         var header = new ReportHeaderBand { HeightF = 204 };
         header.Controls.Add(new XRLabel
         {
-            Text = "KONSER SETLİSTİ - BİLET VE GİRİŞ BİLGİLERİ",
+            Text = "ÇAL BAKALIM - BİLET VE GİRİŞ BİLGİLERİ",
             BoundsF = new RectangleF(0, 0, printableWidth, 28),
             Font = new Font("Arial", 16, FontStyle.Bold),
             ForeColor = Color.FromArgb(29, 48, 74),

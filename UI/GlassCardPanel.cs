@@ -3,10 +3,19 @@ using DevExpress.XtraEditors;
 
 namespace KonserSetlist.UI;
 
-/// <summary>A rounded, translucent panel that lets its parent background show through.</summary>
+/// <summary>A warm concert card with a crisp Tracklist-style frame.</summary>
 internal sealed class GlassCardPanel : PanelControl
 {
-    private const int LogicalCornerRadius = 24;
+    private const int LogicalCornerRadius = 3;
+    private bool _useAccentFrame;
+
+    [System.ComponentModel.Browsable(false)]
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public bool UseAccentFrame
+    {
+        get => _useAccentFrame;
+        set { _useAccentFrame = value; Invalidate(); }
+    }
 
     public GlassCardPanel()
     {
@@ -39,8 +48,10 @@ internal sealed class GlassCardPanel : PanelControl
         var bounds = ClientRectangle;
         bounds.Inflate(-1, -1);
         using var path = CreateRoundedPath(bounds, radius);
-        using var fill = new SolidBrush(Color.FromArgb(158, 12, 16, 35));
-        using var border = new Pen(Color.FromArgb(72, 230, 226, 255), 1.2f * scale);
+        using var fill = new SolidBrush(UiTheme.Surface);
+        using var border = new Pen(
+            UseAccentFrame ? UiTheme.Primary : UiTheme.Hairline,
+            UseAccentFrame ? Math.Max(1.5f, 1.5f * scale) : Math.Max(1f, scale));
         e.Graphics.FillPath(fill, path);
         e.Graphics.DrawPath(border, path);
     }

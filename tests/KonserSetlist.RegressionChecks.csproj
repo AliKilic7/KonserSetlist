@@ -7,6 +7,6 @@
     <UseWindowsForms>true</UseWindowsForms>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\KonserSetlist.csproj" />
+    <ProjectReference Include="..\CalBakalim.csproj" />
   </ItemGroup>
 </Project>

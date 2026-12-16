@@ -30,6 +30,7 @@ public class Sanatci : IEntity
     public const int EnFazlaBasarisizGiris = 5;
     public static readonly TimeSpan GirisKilitSuresi = TimeSpan.FromMinutes(15);
     public int Id { get; set; } public string Ad { get; set; } = ""; public bool YeniGrupMu { get; set; }
+    public string Eposta { get; set; } = ""; public string EpostaNorm { get; set; } = "";
     public string Biyografi { get; set; } = ""; public string Tur { get; set; } = "Rock";
     public string SifreHash { get; private set; } = "";
     public string SifreKasa { get; private set; } = "";
@@ -39,7 +40,7 @@ public class Sanatci : IEntity
     public bool SifreTanimliMi => !string.IsNullOrWhiteSpace(SifreHash);
     public virtual ICollection<Sarki> Sarkilar { get; set; } = new List<Sarki>(); public virtual ICollection<Konser> Konserler { get; set; } = new List<Konser>();
 
-    public void SifreBelirle(string sifre, bool ilkGirisSifreDegisimiZorunlu = false)
+    public void SifreBelirle(string sifre, bool ilkGirisSifreDegisimiZorunlu = false, bool kurtarilabilirKopyaSakla = true)
     {
         if (string.IsNullOrWhiteSpace(sifre) || sifre.Length < 6)
             throw new ArgumentException("Şifre en az 6 karakter olmalı.", nameof(sifre));
@@ -47,16 +48,24 @@ public class Sanatci : IEntity
         const int iterations = 120_000;
         var hash = Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(sifre), salt, iterations, HashAlgorithmName.SHA256, 32);
         SifreHash = $"pbkdf2-sha256${iterations}${Convert.ToBase64String(salt)}${Convert.ToBase64String(hash)}";
-        SifreKasa = WindowsSifreKoruma.Koru(sifre);
+        SifreKasa = kurtarilabilirKopyaSakla && OperatingSystem.IsWindows() ? WindowsSifreKoruma.Koru(sifre) : "";
         IlkGirisSifreDegisimiZorunlu = ilkGirisSifreDegisimiZorunlu;
+    }
+
+    public void SifreHashiniAyarla(string hash)
+    {
+        SifreHash = string.IsNullOrWhiteSpace(hash) ? throw new ArgumentException("Şifre özeti boş olamaz.", nameof(hash)) : hash;
+        SifreKasa = "";
+        IlkGirisSifreDegisimiZorunlu = false;
     }
 
     public void IlkGirisSifreDegisiminiZorunluYap() => IlkGirisSifreDegisimiZorunlu = true;
 
-    public void SifreKasala(string sifre) => SifreKasa = WindowsSifreKoruma.Koru(sifre);
+    public void SifreKasala(string sifre) => SifreKasa = OperatingSystem.IsWindows() ? WindowsSifreKoruma.Koru(sifre) : "";
 
     public string? SifreyiCoz()
     {
+        if (!OperatingSystem.IsWindows()) return null;
         if (string.IsNullOrWhiteSpace(SifreKasa)) return null;
         try { return WindowsSifreKoruma.Coz(SifreKasa); }
         catch (CryptographicException) { return null; }
@@ -125,6 +134,39 @@ public class Bilet : IEntity
     public void OyHakkiKullan() { if (OyKullanildiMi) throw new InvalidOperationException("Bu biletle daha önce oy kullanılmış."); OyKullanildiMi = true; }
 }
 public class Oy : IEntity { public int Id { get; set; } public int BiletId { get; set; } public int KonserId { get; set; } public int SarkiId { get; set; } public DateTime OyTarihi { get; set; } = DateTime.UtcNow; }
+
+public class AdminHesabi : IEntity
+{
+    public int Id { get; set; }
+    public string Eposta { get; set; } = "";
+    public string EpostaNorm { get; set; } = "";
+    public string SifreHash { get; set; } = "";
+    public DateTime OlusturulduUtc { get; set; } = DateTime.UtcNow;
+    public bool EtkinMi { get; set; } = true;
+}
+
+public enum VideoIncelemeDurumu { Bekliyor, Onaylandi, Reddedildi }
+public enum VideoRiskSeviyesi { Bilinmiyor, Dusuk, Orta, Yuksek }
+
+/// <summary>Stores private user video metadata; binary files stay outside the web root.</summary>
+public class KullaniciVideosu : IEntity
+{
+    public int Id { get; set; }
+    public int? BiletId { get; set; }
+    public int? KonserId { get; set; }
+    public int? YukleyenKullaniciId { get; set; }
+    public string Baslik { get; set; } = "";
+    public string DepolamaAnahtari { get; set; } = "";
+    public string IcerikTuru { get; set; } = "";
+    public long BoyutBayt { get; set; }
+    public DateTime YuklenmeUtc { get; set; } = DateTime.UtcNow;
+    public VideoRiskSeviyesi AiRiskSeviyesi { get; set; }
+    public string AiGerekce { get; set; } = "";
+    public VideoIncelemeDurumu IncelemeDurumu { get; set; } = VideoIncelemeDurumu.Bekliyor;
+    public string KararNotu { get; set; } = "";
+    public int? KararVerenAdminId { get; set; }
+    public DateTime? KararUtc { get; set; }
+}
 
 public class KonserSarkiTercihi : IEntity
 {

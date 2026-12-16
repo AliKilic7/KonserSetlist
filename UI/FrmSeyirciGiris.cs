@@ -8,21 +8,26 @@ namespace KonserSetlist.UI;
 
 public partial class FrmSeyirciGiris : XtraForm
 {
+    private sealed record AktifKonserSatiri(int Id, string Etiket);
+
     private readonly DbContextOptions<KonserDbContext> _options;
+    private readonly int? _selectedConcertId;
     [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Action<XtraForm>? NavigateToPage { get; set; }
     [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Action? BackRequested { get; set; }
 
-    public FrmSeyirciGiris(DbContextOptions<KonserDbContext> options)
+    public FrmSeyirciGiris(DbContextOptions<KonserDbContext> options, int? selectedConcertId = null)
     {
         _options = options;
+        _selectedConcertId = selectedConcertId;
         InitializeComponent();
         UiTheme.Apply(this);
         AcceptButton = null;
         girisBtn.NotifyDefault(false);
         girisBtn.Click += async (_, _) => await BiletleGirAsync();
         geriBtn.Click += (_, _) => BackRequested?.Invoke();
+        Load += (_, _) => KonserleriYukle();
         seriNo.KeyDown += (_, e) =>
         {
             if (e.Control && e.KeyCode == Keys.V || e.Shift && e.KeyCode == Keys.Insert)
@@ -57,16 +62,61 @@ public partial class FrmSeyirciGiris : XtraForm
         };
     }
 
+    private void KonserleriYukle()
+    {
+        try
+        {
+            using var db = new KonserDbContext(_options);
+            var now = DateTime.UtcNow;
+            var concerts = db.Konserler
+                .AsNoTracking()
+                .Include(concert => concert.Sanatci)
+                .Where(concert => concert.KonserTarihi.Date >= DateTime.Today)
+                .ToList()
+                .Where(concert => OylamaZamanPenceresi.MesajGetir(concert, now) is null)
+                .OrderBy(concert => concert.KonserTarihi)
+                .Select(concert => new AktifKonserSatiri(
+                    concert.Id,
+                    $"{concert.Sanatci?.Ad ?? "Sanatçı"} · {concert.KonserAdi} · {concert.Mekan} · {concert.KonserTarihi:dd.MM.yyyy}"))
+                .ToList();
+
+            konserSec.Properties.DataSource = concerts;
+            if (_selectedConcertId is int selectedId && concerts.Any(item => item.Id == selectedId))
+                konserSec.EditValue = selectedId;
+            konserSec.Properties.NullText = concerts.Count == 0
+                ? "Şu anda açık oylama yok"
+                : "Oylaması açık konseri seçin";
+            girisBtn.Enabled = concerts.Count > 0;
+        }
+        catch (Exception ex)
+        {
+            KonserMesajKutusu.Show(ex.Message, "Konserler yüklenemedi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            girisBtn.Enabled = false;
+        }
+    }
+
     private async Task BiletleGirAsync()
     {
         try
         {
+            if (konserSec.EditValue is not int selectedConcertId)
+            {
+                XtraMessageBox.Show("Önce oylaması açık konseri seç.", "Konser seçilmedi");
+                konserSec.Focus();
+                return;
+            }
+
             using var db = new KonserDbContext(_options);
             var serial = seriNo.Text.Trim().ToUpperInvariant();
             var ticket = await new BiletBulmaServisi(db).SeriNoIleGetirAsync(serial);
             if (ticket is null)
             {
                 XtraMessageBox.Show("Bu seri numarasına ait bilet bulunamadı.", "Geçersiz bilet");
+                return;
+            }
+            if (ticket.KonserId != selectedConcertId)
+            {
+                XtraMessageBox.Show("Bu bilet seçtiğin konsere ait değil. Biletindeki seri numarasını ve konser seçimini kontrol et.", "Konser eşleşmedi");
                 return;
             }
             if (ticket.GecersizMi || ticket.Konser?.KonserTarihi.Date < DateTime.Today)
@@ -84,7 +134,7 @@ public partial class FrmSeyirciGiris : XtraForm
                 XtraMessageBox.Show("Bu biletle daha önce oy kullanılmış.", "Oy hakkı kullanıldı");
                 return;
             }
-            NavigateToPage?.Invoke(new FrmSeyirciOylama(_options, ticket.Id));
+            NavigateToPage?.Invoke(new FrmSeyirciOylama(_options, ticket.Id, serial));
         }
         catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Seyirci girişi hatası"); }
     }
