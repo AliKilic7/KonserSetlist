@@ -21,6 +21,8 @@ internal static class UiTheme
     private static Color SurfaceAlternate => _darkMode ? Color.FromArgb(28, 28, 28) : Color.FromArgb(244, 241, 236);
     private static Color SurfaceRaised => _darkMode ? Color.FromArgb(42, 42, 42) : Color.FromArgb(235, 232, 227);
     internal static Color Primary => Color.FromArgb(215, 38, 30);
+    /// <summary>Red used for text (eyebrows, step markers). Dark mode lifts it so small bold labels keep 4.5:1 on anthracite.</summary>
+    internal static Color PrimaryText => _darkMode ? Color.FromArgb(240, 84, 76) : Color.FromArgb(215, 38, 30);
     private static Color Secondary => _darkMode ? Color.FromArgb(183, 187, 192) : Color.FromArgb(20, 20, 20);
     private static Color QuietButton => _darkMode ? Color.FromArgb(57, 61, 66) : Color.FromArgb(244, 241, 236);
     internal static Color Hairline => _darkMode ? Color.FromArgb(42, 42, 42) : Color.FromArgb(229, 229, 229);
@@ -40,6 +42,9 @@ internal static class UiTheme
 
     public static bool IsDarkMode => _darkMode;
 
+    /// <summary>Raised after the light/dark mode changes and every open form is restyled.</summary>
+    public static event Action? ModeChanged;
+
     public static void ToggleMode()
     {
         SetMode(!_darkMode);
@@ -56,6 +61,7 @@ internal static class UiTheme
             form.Invalidate(true);
             form.Update();
         }
+        ModeChanged?.Invoke();
     }
 
     public static void Apply(Control root)
@@ -153,7 +159,7 @@ internal static class UiTheme
     private static Color NormalizeTextColor(Color color)
     {
         if (ColorsAreClose(color, LegacyPrimary) || color.R > color.G + 40 && color.R > color.B + 25)
-            return Primary;
+            return PrimaryText;
         if (color.B > color.R + 10 && color.B > color.G + 12)
             return MutedText;
         if (color.R < 80 && color.G < 80 && color.B < 90 || color.R > 235 && color.G > 235 && color.B > 235) return Text;
@@ -174,11 +180,48 @@ internal static class UiTheme
 
     public static SvgImage GetSvgImage(string resourceKey) => ImageResourceCache.Default.GetSvgImage(resourceKey);
 
+    private static readonly Dictionary<(string Key, int Color), SvgImage?> TintedIcons = new();
+    private static readonly ConditionalWeakTable<SimpleButton, string> ButtonIconKeys = new();
+
+    /// <summary>
+    /// Returns a single-colour copy of a DevExpress SVG icon. White cut-outs become
+    /// transparent so the button surface shows through. The result is still an
+    /// <see cref="SvgImage"/>, so it stays sharp at every DPI.
+    /// </summary>
+    public static SvgImage? GetTintedSvgImage(string resourceKey, Color color)
+    {
+        var cacheKey = (resourceKey, color.ToArgb());
+        if (TintedIcons.TryGetValue(cacheKey, out var cached)) return cached;
+        SvgImage? tinted = null;
+        var source = GetSvgImage(resourceKey);
+        if (source is not null)
+        {
+            using var original = new MemoryStream();
+            source.Save(original);
+            var xml = System.Text.Encoding.UTF8.GetString(original.ToArray());
+            var hex = $"#{color.R:X2}{color.G:X2}{color.B:X2}";
+            xml = System.Text.RegularExpressions.Regex.Replace(xml, "#[0-9A-Fa-f]{6}\\b",
+                match => string.Equals(match.Value, "#FFFFFF", StringComparison.OrdinalIgnoreCase) ? "none" : hex);
+            using var recolored = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml));
+            tinted = SvgImage.FromStream(recolored);
+        }
+        TintedIcons[cacheKey] = tinted;
+        return tinted;
+    }
+
     public static void SetSvgIcon(SimpleButton button, string resourceKey, Size size, ImageLocation location = ImageLocation.MiddleCenter)
     {
-        button.ImageOptions.SvgImage = GetSvgImage(resourceKey);
+        ButtonIconKeys.AddOrUpdate(button, resourceKey);
+        // Icons take the button's own text colour (white on red, near-black on
+        // paper) instead of the SVG's built-in blue/green palette; StyleButton
+        // re-tints them whenever the theme changes.
+        var foreground = button.Appearance.Options.UseForeColor ? button.Appearance.ForeColor : Text;
+        button.ImageOptions.SvgImage = GetTintedSvgImage(resourceKey, foreground) ?? GetSvgImage(resourceKey);
         button.ImageOptions.SvgImageSize = size;
         button.ImageOptions.Location = location;
+        button.ImageOptions.SvgImageColorizationMode = DevExpress.Utils.SvgImageColorizationMode.None;
+        if (location is ImageLocation.MiddleLeft or ImageLocation.MiddleRight)
+            button.ImageOptions.ImageToTextAlignment = location == ImageLocation.MiddleLeft ? ImageAlignToText.LeftCenter : ImageAlignToText.RightCenter;
     }
 
     public static void ApplyRoundedWindowCorners(XtraForm form, int logicalRadius = 4)
@@ -313,6 +356,13 @@ internal static class UiTheme
         button.AppearanceDisabled.Options.UseBorderColor = false;
         button.AppearanceDisabled.Options.UseForeColor = true;
 
+        if (ButtonIconKeys.TryGetValue(button, out var iconKey) &&
+            GetTintedSvgImage(iconKey, isPrimaryAction ? Color.White : Text) is { } icon)
+        {
+            button.ImageOptions.SvgImage = icon;
+            button.ImageOptions.SvgImageColorizationMode = DevExpress.Utils.SvgImageColorizationMode.None;
+        }
+
         ApplyRoundedRegion(button, 4);
     }
 
@@ -414,6 +464,55 @@ internal static class UiTheme
         view.Appearance.FooterPanel.ForeColor = Text;
         view.Appearance.FooterPanel.Options.UseBackColor = true;
         view.Appearance.FooterPanel.Options.UseForeColor = true;
+    }
+
+    private static readonly Dictionary<string, string> ColumnCaptions = new(StringComparer.Ordinal)
+    {
+        ["Ad"] = "Ad", ["Tur"] = "Tür", ["KonserSayisi"] = "Konser", ["SarkiSayisi"] = "Şarkı", ["BiletSayisi"] = "Bilet", ["OySayisi"] = "Oy",
+        ["Concert"] = "Konser", ["Artist"] = "Sanatçı", ["Baslik"] = "Başlık", ["Title"] = "Video", ["BoyutBayt"] = "Boyut (bayt)",
+        ["YuklenmeUtc"] = "Yüklenme", ["AiRisk"] = "AI risk", ["AiGerekce"] = "AI gerekçesi", ["Reason"] = "Şikayet nedeni",
+        ["Reporter"] = "Bildiren", ["CreatedAtUtc"] = "Tarih", ["GrupAdi"] = "Grup", ["Mesaj"] = "Mesaj", ["Durum"] = "Durum",
+        ["OlusturulduUtc"] = "Başvuru tarihi", ["Eposta"] = "E-posta", ["VoteCount"] = "Oy", ["VoterCount"] = "Bilet",
+        ["BusiestMinuteVoteCount"] = "En yoğun dakika", ["LargestRepeatedSelectionGroup"] = "En büyük aynı seçim",
+        ["RepeatedSelectionGroups"] = "Tekrarlanan seçim grubu", ["Sarki"] = "Şarkı", ["Neden"] = "Neden",
+    };
+
+    /// <summary>
+    /// Gives API/record columns readable Turkish captions and hides technical
+    /// identifier columns (Id, VideoId, KonserId, IcerikTuru).
+    /// </summary>
+    public static void ApplyTurkishCaptions(GridView view)
+    {
+        foreach (DevExpress.XtraGrid.Columns.GridColumn column in view.Columns)
+        {
+            if (column.FieldName is "Id" or "VideoId" or "KonserId" or "IcerikTuru") { column.Visible = false; continue; }
+            if (ColumnCaptions.TryGetValue(column.FieldName, out var caption)) column.Caption = caption;
+            if (column.ColumnType == typeof(DateTime) || column.ColumnType == typeof(DateTime?))
+            {
+                column.DisplayFormat.FormatType = DevExpress.Utils.FormatType.DateTime;
+                column.DisplayFormat.FormatString = "dd.MM.yyyy HH:mm";
+            }
+        }
+    }
+
+    /// <summary>
+    /// Keeps numeric and check columns compact and centred so a lone number does
+    /// not float at the far edge of a wide column (e.g. "Sıra", "Oy").
+    /// </summary>
+    public static void CompactNumericColumns(GridView view)
+    {
+        foreach (DevExpress.XtraGrid.Columns.GridColumn column in view.Columns)
+        {
+            if (!column.Visible) continue;
+            var type = Nullable.GetUnderlyingType(column.ColumnType) ?? column.ColumnType;
+            if (type != typeof(int) && type != typeof(bool)) continue;
+            column.OptionsColumn.FixedWidth = true;
+            column.Width = Math.Max(88, TextRenderer.MeasureText(column.GetCaption(), GridHeaderFont).Width + 32);
+            column.AppearanceCell.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Center;
+            column.AppearanceCell.Options.UseTextOptions = true;
+            column.AppearanceHeader.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Center;
+            column.AppearanceHeader.Options.UseTextOptions = true;
+        }
     }
 
     private static void StyleTabs(XtraTabControl tabs)

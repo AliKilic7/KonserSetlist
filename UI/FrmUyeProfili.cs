@@ -35,7 +35,7 @@ internal sealed class FrmUyeProfili : XtraForm
         };
         new DikeyYigin(card)
             .Ekle(SayfaDuzeni.Baslik("Görünüm", SayfaDuzeni.BolumBasligiYazisi))
-            .Ekle(SayfaDuzeni.Aciklama("Uygulamanın tamamı için açık veya koyu temayı seç. Seçimin bu bilgisayarda saklanır."), SayfaDuzeni.Bosluk1)
+            .Ekle(SayfaDuzeni.Aciklama("Uygulamanın tamamı için açık veya koyu temayı seç. Üst çubuktaki ay/güneş düğmesiyle her sayfadan da değiştirebilirsin; seçimin bu bilgisayarda saklanır."), SayfaDuzeni.Bosluk1)
             .Ekle(choices, SayfaDuzeni.Bosluk3, SayfaDuzeni.IkincilButonYuksekligi)
             .Yerlestir();
 
@@ -48,6 +48,10 @@ internal sealed class FrmUyeProfili : XtraForm
         }
         light.Click += (_, _) => { UiTheme.SetMode(false); MarkSelection(); };
         dark.Click += (_, _) => { UiTheme.SetMode(true); MarkSelection(); };
+        // The top bar has the same switch; keep the selected state in sync.
+        void OnModeChanged() { if (!IsDisposed) MarkSelection(); }
+        UiTheme.ModeChanged += OnModeChanged;
+        Disposed += (_, _) => UiTheme.ModeChanged -= OnModeChanged;
 
         body.Controls.Add(card);
         body.Resize += (_, _) =>

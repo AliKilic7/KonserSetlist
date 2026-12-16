@@ -411,6 +411,27 @@ internal sealed class FrmTopluluk : XtraForm
     }
 }
 
+/// <summary>Shared shell for the small community dialogs: one card, stacked fields, actions bottom-right.</summary>
+internal static class KucukDialog
+{
+    public static DikeyYigin Kur(XtraForm form, string caption, int width)
+    {
+        form.Text = caption;
+        form.StartPosition = FormStartPosition.CenterParent;
+        form.AutoScaleMode = AutoScaleMode.Font;
+        form.MaximizeBox = false;
+        form.MinimizeBox = false;
+        form.FormBorderStyle = FormBorderStyle.FixedDialog;
+        var card = new GlassCardPanel { Location = new Point(SayfaDuzeni.Bosluk2, SayfaDuzeni.Bosluk2), Size = new Size(width - 2 * SayfaDuzeni.Bosluk2, 200) };
+        form.Controls.Add(card);
+        card.SizeChanged += (_, _) => form.ClientSize = new Size(card.Right + SayfaDuzeni.Olcekle(form, SayfaDuzeni.Bosluk2), card.Bottom + SayfaDuzeni.Olcekle(form, SayfaDuzeni.Bosluk2));
+        return new DikeyYigin(card, SayfaDuzeni.Bosluk3);
+    }
+
+    /// <summary>Right-aligned action row: secondary first, primary last (rightmost).</summary>
+    public static PanelControl Eylemler(params SimpleButton[] buttons) => SayfaDuzeni.AracCubugu([], buttons, bottomGap: 0);
+}
+
 internal sealed class VideoSikayetDialog : XtraForm
 {
     private readonly ComboBoxEdit _reason = new();
@@ -419,24 +440,23 @@ internal sealed class VideoSikayetDialog : XtraForm
 
     public VideoSikayetDialog()
     {
-        Text = "Videoyu şikayet et";
-        ClientSize = new Size(480, 300);
-        MinimumSize = new Size(480, 300);
-        StartPosition = FormStartPosition.CenterParent;
-        var heading = new LabelControl { Text = "Şikayet nedeni", Location = new Point(24, 24), Size = new Size(420, 24), AutoSizeMode = LabelAutoSizeMode.None };
-        _reason.Location = new Point(24, 56);
-        _reason.Size = new Size(420, 38);
         _reason.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
         _reason.Properties.Items.AddRange(["Uygunsuz içerik", "Taciz veya nefret", "Konserle ilgisiz", "Gizlilik ihlali", "Diğer"]);
         _reason.SelectedIndex = 0;
-        _details.Location = new Point(24, 112);
-        _details.Size = new Size(420, 96);
         _details.Properties.MaxLength = 450;
         _details.Properties.NullValuePrompt = "Kısa açıklama (isteğe bağlı)";
         _details.Properties.NullValuePromptShowForEmptyValue = true;
-        var send = new SimpleButton { Text = "Şikayeti gönder", DialogResult = DialogResult.OK, Location = new Point(264, 232), Size = new Size(180, 40) };
-        Controls.AddRange([heading, _reason, _details, send]);
+        var cancel = SayfaDuzeni.Ikincil(new SimpleButton { Text = "Vazgeç", Width = 112, DialogResult = DialogResult.Cancel });
+        var send = SayfaDuzeni.Birincil(new SimpleButton { Text = "Şikayeti gönder", Width = 176, DialogResult = DialogResult.OK });
+        KucukDialog.Kur(this, "Videoyu şikayet et", 480)
+            .Ekle(SayfaDuzeni.Baslik("Videoyu şikayet et", SayfaDuzeni.KartBasligiYazisi))
+            .Ekle(SayfaDuzeni.Aciklama("Şikayetin admin inceleme kuyruğuna gider."), SayfaDuzeni.Bosluk1)
+            .Alan("Şikayet nedeni", _reason)
+            .Alan("Açıklama", _details, editorHeight: 96)
+            .Ekle(KucukDialog.Eylemler(cancel, send), SayfaDuzeni.Bosluk3, SayfaDuzeni.IkincilButonYuksekligi)
+            .Yerlestir();
         AcceptButton = send;
+        CancelButton = cancel;
         UiTheme.Apply(this);
     }
 }
@@ -448,31 +468,24 @@ internal sealed class VideoYorumlariDialog : XtraForm
 
     public VideoYorumlariDialog(string title, IReadOnlyList<CommunityComment> comments, bool signedIn)
     {
-        Text = "Video yorumları";
-        ClientSize = new Size(580, 440);
-        MinimumSize = new Size(520, 400);
-        StartPosition = FormStartPosition.CenterParent;
-        var heading = new LabelControl { Text = title, Location = new Point(24, 20), Size = new Size(520, 36), AutoSizeMode = LabelAutoSizeMode.None };
-        heading.Appearance.Font = new Font("Segoe UI", 16, FontStyle.Bold);
-        heading.Appearance.ForeColor = Color.FromArgb(20, 20, 20);
-        heading.Appearance.Options.UseFont = true;
-        heading.Appearance.Options.UseForeColor = true;
-        var list = new MemoEdit { Location = new Point(24, 68), Size = new Size(520, 240), ReadOnly = true };
+        var list = new MemoEdit { ReadOnly = true };
         list.Text = comments.Count == 0 ? "Henüz yorum yok. İlk yorumu sen yaz!" : string.Join(Environment.NewLine + Environment.NewLine,
-            comments.Select(comment => $"{comment.Author} · {comment.CreatedAtUtc.ToLocalTime():dd.MM.yyyy HH:mm}\n{comment.Content}"));
-        _newComment.Location = new Point(24, 324);
-        _newComment.Size = new Size(520, 40);
+            comments.Select(comment => $"{comment.Author} · {comment.CreatedAtUtc.ToLocalTime():dd.MM.yyyy HH:mm}{Environment.NewLine}{comment.Content}"));
         _newComment.Enabled = signedIn;
         _newComment.Properties.MaxLength = 500;
         _newComment.Properties.NullValuePrompt = signedIn ? "Yorumunu yaz" : "Yorum için giriş yap";
         _newComment.Properties.NullValuePromptShowForEmptyValue = true;
-        var save = new SimpleButton { Text = "Yorum gönder", DialogResult = DialogResult.OK, Location = new Point(372, 376), Size = new Size(172, 40), Enabled = signedIn };
-        save.Appearance.BackColor = Color.FromArgb(215, 38, 30);
-        save.Appearance.ForeColor = Color.White;
-        save.Appearance.Options.UseBackColor = true;
-        save.Appearance.Options.UseForeColor = true;
-        Controls.AddRange([heading, list, _newComment, save]);
+        var close = SayfaDuzeni.Ikincil(new SimpleButton { Text = "Kapat", Width = 112, DialogResult = DialogResult.Cancel });
+        var save = SayfaDuzeni.Birincil(new SimpleButton { Text = "Yorum gönder", Width = 160, DialogResult = DialogResult.OK, Enabled = signedIn });
+        KucukDialog.Kur(this, "Video yorumları", 600)
+            .Ekle(SayfaDuzeni.UstEtiket($"Yorumlar · {comments.Count}"))
+            .Ekle(SayfaDuzeni.Baslik(title, SayfaDuzeni.KartBasligiYazisi), SayfaDuzeni.Bosluk1)
+            .Ekle(list, SayfaDuzeni.Bosluk2, 224)
+            .Alan("Yeni yorum", _newComment)
+            .Ekle(KucukDialog.Eylemler(close, save), SayfaDuzeni.Bosluk3, SayfaDuzeni.IkincilButonYuksekligi)
+            .Yerlestir();
         AcceptButton = save;
+        CancelButton = close;
         UiTheme.Apply(this);
     }
 
@@ -494,31 +507,25 @@ internal sealed class GrupBasvuruDialog : XtraForm
 
     public GrupBasvuruDialog()
     {
-        Text = "Grup başvurusu";
-        ClientSize = new Size(600, 512);
-        MinimumSize = new Size(560, 472);
-        StartPosition = FormStartPosition.CenterParent;
-        var title = new LabelControl { Text = "Grup başvurusu", Location = new Point(24, 20), Size = new Size(536, 36), AutoSizeMode = LabelAutoSizeMode.None };
-        title.Appearance.Font = new Font("Segoe UI", 18, FontStyle.Bold);
-        title.Appearance.ForeColor = Color.FromArgb(20, 20, 20);
-        title.Appearance.Options.UseFont = true;
-        title.Appearance.Options.UseForeColor = true;
-        var explanation = new LabelControl
-        {
-            Text = "Grupları sadece adminler açar. Grubunu eklemek için başvur; onaylanınca bu hesap grubunun hesabı olur ve panelden şarkılarını, konserlerini ve bilet seri numaralarını yönetirsin.",
-            Location = new Point(24, 64), Size = new Size(536, 64), AutoSizeMode = LabelAutoSizeMode.None
-        };
-        explanation.Appearance.Font = new Font("Segoe UI", 9F);
-        explanation.Appearance.ForeColor = Color.FromArgb(104, 104, 104);
-        explanation.Appearance.Options.UseFont = true;
-        explanation.Appearance.Options.UseForeColor = true;
-        _name.Location = new Point(24, 144); _name.Size = new Size(536, 40); _name.Properties.NullValuePrompt = "Grup adı"; _name.Properties.NullValuePromptShowForEmptyValue = true; _name.Properties.MaxLength = 120;
-        _genre.Location = new Point(24, 200); _genre.Size = new Size(536, 40); _genre.Properties.NullValuePrompt = "Tür (Rock, Pop…)"; _genre.Properties.NullValuePromptShowForEmptyValue = true; _genre.Properties.MaxLength = 80;
-        _message.Location = new Point(24, 256); _message.Size = new Size(536, 168); _message.Properties.NullValuePrompt = "Admine mesajın: grubunu tanıt, sosyal medya hesaplarını ekle…"; _message.Properties.NullValuePromptShowForEmptyValue = true; _message.Properties.MaxLength = 1000;
-        var send = new SimpleButton { Text = "Başvuruyu gönder", DialogResult = DialogResult.OK, Location = new Point(360, 448), Size = new Size(200, 40) };
-        send.Appearance.BackColor = Color.FromArgb(215, 38, 30); send.Appearance.ForeColor = Color.White; send.Appearance.Options.UseBackColor = true; send.Appearance.Options.UseForeColor = true;
-        Controls.AddRange([title, explanation, _name, _genre, _message, send]);
+        _name.Properties.MaxLength = 120;
+        _genre.Properties.NullValuePrompt = "Rock, Pop…";
+        _genre.Properties.NullValuePromptShowForEmptyValue = true;
+        _genre.Properties.MaxLength = 80;
+        _message.Properties.NullValuePrompt = "Grubunu tanıt, sosyal medya hesaplarını ekle…";
+        _message.Properties.NullValuePromptShowForEmptyValue = true;
+        _message.Properties.MaxLength = 1000;
+        var cancel = SayfaDuzeni.Ikincil(new SimpleButton { Text = "Vazgeç", Width = 112, DialogResult = DialogResult.Cancel });
+        var send = SayfaDuzeni.Birincil(new SimpleButton { Text = "Başvuruyu gönder", Width = 184, DialogResult = DialogResult.OK });
+        KucukDialog.Kur(this, "Grup başvurusu", 600)
+            .Ekle(SayfaDuzeni.Baslik("Grup başvurusu", SayfaDuzeni.KartBasligiYazisi))
+            .Ekle(SayfaDuzeni.Aciklama("Grupları sadece adminler açar. Onaylanınca bu hesap grubunun hesabı olur; panelden şarkılarını, konserlerini ve biletlerini yönetirsin."), SayfaDuzeni.Bosluk1)
+            .Alan("Grup adı", _name)
+            .Alan("Tür", _genre)
+            .Alan("Admine mesajın · en az 10 karakter", _message, editorHeight: 128)
+            .Ekle(KucukDialog.Eylemler(cancel, send), SayfaDuzeni.Bosluk3, SayfaDuzeni.IkincilButonYuksekligi)
+            .Yerlestir();
         AcceptButton = send;
+        CancelButton = cancel;
         UiTheme.Apply(this);
     }
 

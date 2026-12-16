@@ -13,27 +13,25 @@ internal sealed class SarkiOneriDialog : XtraForm
     public SarkiOneriDialog(IReadOnlyList<SongSuggestionItem> suggestions, IReadOnlyDictionary<int, string> songNames, int availableSlots)
     {
         Text = "Sana benzeyen şarkılar";
-        ClientSize = new Size(640, 440);
-        MinimumSize = new Size(560, 360);
+        ClientSize = new Size(640, 480);
+        MinimumSize = new Size(560, 400);
         StartPosition = FormStartPosition.CenterParent;
-        var heading = new LabelControl
-        {
-            Text = availableSlots > 0 ? "Seçtiklerine benzeyen şarkılar" : "Öneriler hazır · seçim limitin dolu",
-            Dock = DockStyle.Top,
-            Height = 48,
-            Appearance = { Font = new Font("Segoe UI", 14F, FontStyle.Bold), ForeColor = Color.White }
-        };
-        heading.Appearance.Options.UseFont = true;
-        heading.Appearance.Options.UseForeColor = true;
+        var card = new GlassCardPanel { Dock = DockStyle.Fill, Padding = new Padding(24) };
+        var body = new KonserArkaPlanPanel { Dock = DockStyle.Fill, Padding = new Padding(16) };
+        var heading = SayfaDuzeni.Baslik(availableSlots > 0 ? "Seçtiklerine benzeyen şarkılar" : "Öneriler hazır · seçim limitin dolu", SayfaDuzeni.KartBasligiYazisi);
+        heading.Dock = DockStyle.Top;
+        heading.Height = 48;
         var grid = new GridControl { Dock = DockStyle.Fill, DataSource = suggestions.Select(item => new SuggestionRow(item.Id, songNames.GetValueOrDefault(item.Id, "Repertuvar şarkısı"), item.Reason)).ToList() };
-        _view = new GridView(grid) { OptionsView = { ShowGroupPanel = false, ShowIndicator = false, ShowVerticalLines = DevExpress.Utils.DefaultBoolean.False }, OptionsBehavior = { Editable = false, ReadOnly = true }, RowHeight = 36 };
+        _view = new GridView(grid) { OptionsView = { ShowGroupPanel = false, ShowIndicator = false, ShowVerticalLines = DevExpress.Utils.DefaultBoolean.False, RowAutoHeight = true }, OptionsBehavior = { Editable = false, ReadOnly = true } };
         grid.MainView = _view;
         grid.ViewCollection.Add(_view);
-        var footer = new PanelControl { Dock = DockStyle.Bottom, Height = 64, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
-        var close = new SimpleButton { Text = "Kapat", Dock = DockStyle.Right, Size = new Size(112, 44), DialogResult = DialogResult.Cancel };
-        var choose = new SimpleButton { Text = "Seçime ekle", Dock = DockStyle.Right, Size = new Size(144, 44), Appearance = { BackColor = Color.FromArgb(191, 48, 111), ForeColor = Color.White } };
-        choose.Appearance.Options.UseBackColor = true;
-        choose.Appearance.Options.UseForeColor = true;
+        grid.DataSourceChanged += (_, _) => UiTheme.ApplyTurkishCaptions(_view);
+        UiTheme.ApplyTurkishCaptions(_view);
+        var close = SayfaDuzeni.Ikincil(new SimpleButton { Text = "Kapat", Width = 112, DialogResult = DialogResult.Cancel });
+        var choose = SayfaDuzeni.Birincil(new SimpleButton { Text = "Seçime ekle", Width = 152 });
+        var footer = SayfaDuzeni.AracCubugu([], [close, choose], bottomGap: 0);
+        footer.Dock = DockStyle.Bottom;
+        var gap = new PanelControl { Dock = DockStyle.Bottom, Height = 24, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
         choose.Click += (_, _) =>
         {
             var row = _view.GetFocusedRow() as SuggestionRow;
@@ -43,11 +41,12 @@ internal sealed class SarkiOneriDialog : XtraForm
             DialogResult = DialogResult.OK;
             Close();
         };
-        footer.Controls.Add(close);
-        footer.Controls.Add(choose);
-        Controls.Add(grid);
-        Controls.Add(footer);
-        Controls.Add(heading);
+        card.Controls.Add(grid);
+        card.Controls.Add(gap);
+        card.Controls.Add(footer);
+        card.Controls.Add(heading);
+        body.Controls.Add(card);
+        Controls.Add(body);
         UiTheme.Apply(this);
         AcceptButton = choose;
         CancelButton = close;

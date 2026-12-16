@@ -599,18 +599,20 @@ static Task UiUsesDevExpressControls()
 static Task AuthScreensUseResponsiveCenteredLayouts()
 {
     var uiDirectory = Path.Combine(FindProjectRoot(), "UI");
+    var layout = File.ReadAllText(Path.Combine(uiDirectory, "SayfaDuzeni.cs"));
     var main = File.ReadAllText(Path.Combine(uiDirectory, "FrmGiris.Designer.cs"));
-    var artist = File.ReadAllText(Path.Combine(uiDirectory, "FrmSanatciGiris.Designer.cs"));
-    var audience = File.ReadAllText(Path.Combine(uiDirectory, "FrmSeyirciGiris.Designer.cs"));
-    foreach (var source in new[] { main, artist, audience })
-        Assert(source.Contains("ClientSize.Width - compositionWidth", StringComparison.Ordinal) &&
-               source.Contains(".Resize +=", StringComparison.Ordinal) &&
-               source.Contains("DeviceDpi / 96f", StringComparison.Ordinal),
-            "Her giriş düzeni kullanılabilir alana ve DPI ölçeğine göre yeniden ortalanmalıydı.");
-    Assert(main.Contains("Font = new Font(\"Segoe UI\", 42F, FontStyle.Bold)", StringComparison.Ordinal) &&
-           artist.Contains("Font = new Font(\"Segoe UI\", 26F, FontStyle.Bold)", StringComparison.Ordinal) &&
-           audience.Contains("Font = new Font(\"Segoe UI\", 26F, FontStyle.Bold)", StringComparison.Ordinal),
-        "Üç giriş ekranının kahraman başlığı 26pt kalın olmalıydı.");
+    Assert(main.Contains("pageWidth - padding * 2", StringComparison.Ordinal) &&
+           main.Contains("homePage.Resize +=", StringComparison.Ordinal) &&
+           main.Contains("DeviceDpi / 96f", StringComparison.Ordinal),
+        "Ana sayfa kullanılabilir alana ve DPI ölçeğine göre yeniden yerleşmeliydi.");
+    Assert(layout.Contains("public static void KimlikDuzeni(", StringComparison.Ordinal) &&
+           layout.Contains("host.Resize +=", StringComparison.Ordinal) &&
+           layout.Contains("control.DeviceDpi / 96f", StringComparison.Ordinal),
+        "Ortak giriş düzeni yeniden boyutlandırmada ve DPI değişiminde ortalanmalıydı.");
+    foreach (var file in new[] { "FrmSeyirciGiris.Designer.cs", "FrmSanatciGiris.Designer.cs", "FrmUyeGirisi.cs", "FrmAdminGiris.cs" })
+        Assert(File.ReadAllText(Path.Combine(uiDirectory, file)).Contains("SayfaDuzeni.KimlikDuzeni(", StringComparison.Ordinal) &&
+               File.ReadAllText(Path.Combine(uiDirectory, file)).Contains("SayfaDuzeni.GorunumYazisi", StringComparison.Ordinal),
+            $"{file} ortak giriş düzenini ve aynı büyük başlık yazısını kullanmalıydı.");
     return Task.CompletedTask;
 }
 
@@ -684,9 +686,9 @@ static Task UiThemeAndSvgIconsAreConsistent()
            theme.Contains("AppearanceFocused.BorderColor = Primary", StringComparison.Ordinal) &&
            theme.Contains("AppearancePage.HeaderActive.Font = new Font(\"Segoe UI\", 10F, FontStyle.Bold", StringComparison.Ordinal),
         "Editör çerçeveleri ve sekme başlıkları ortak temaya uymalıydı.");
-    Assert(artist.Contains("Font = new Font(\"Segoe UI\", 8.5F, FontStyle.Bold)", StringComparison.Ordinal) &&
-           artist.Contains("Font = new Font(\"Segoe UI\", 16F, FontStyle.Bold)", StringComparison.Ordinal) &&
-           artist.Contains("new GlassCardPanel { Dock = DockStyle.Fill, Padding = new Padding(24) }", StringComparison.Ordinal),
+    Assert(artist.Contains("CreateMetricCard(\"OY KULLANAN BİLET\"", StringComparison.Ordinal) &&
+           artist.Contains("new Font(\"Segoe UI\", 18F, FontStyle.Bold)", StringComparison.Ordinal) &&
+           artist.Contains("var ticketCard = new GlassCardPanel", StringComparison.Ordinal),
         "KPI kartları belirgin olmalı, CSV aktarımı cam kart içinde kalmalıydı.");
     Assert(main.Contains("UiTheme.SetSvgIcon(backBtn", StringComparison.Ordinal) &&
            !main.Contains("UiTheme.SetSvgIcon(seyirciBtn", StringComparison.Ordinal) &&
@@ -840,9 +842,10 @@ static Task ArtistPanelFitsMainWindow()
 {
     var designer = File.ReadAllText(Path.Combine(FindProjectRoot(), "UI", "FrmSanatciPaneli.Designer.cs"));
     var mainDesigner = File.ReadAllText(Path.Combine(FindProjectRoot(), "UI", "FrmGiris.Designer.cs"));
-    Assert(designer.Contains("MinimumSize = new Size(1100, 600)", StringComparison.Ordinal) &&
-           mainDesigner.Contains("MinimumSize = new Size(1140, 700)", StringComparison.Ordinal) &&
-           mainDesigner.Contains("Height = 56", StringComparison.Ordinal),
+    Assert(designer.Contains("MinimumSize = new Size(720, 560)", StringComparison.Ordinal) &&
+           mainDesigner.Contains("MinimumSize = new Size(720, 560)", StringComparison.Ordinal) &&
+           mainDesigner.Contains("Height = 56", StringComparison.Ordinal) &&
+           designer.Contains("SayfaDuzeni.AracCubugu(", StringComparison.Ordinal),
         "Dock edilen sanatçı ekranının minimum yüksekliği ana pencere ve navigasyon alanından küçük olmalıydı.");
     return Task.CompletedTask;
 }
@@ -876,9 +879,9 @@ static Task AudienceVoteScreenHasClearHierarchy()
 {
     var designer = File.ReadAllText(Path.Combine(FindProjectRoot(), "UI", "FrmSeyirciOylama.Designer.cs"));
     var form = File.ReadAllText(Path.Combine(FindProjectRoot(), "UI", "FrmSeyirciOylama.cs"));
-    Assert(designer.Contains("konserBaslik = new LabelControl", StringComparison.Ordinal) &&
-           designer.Contains("Font = new Font(\"Segoe UI\", 18F, FontStyle.Bold)", StringComparison.Ordinal) &&
-           designer.Contains("konserDetay = new LabelControl", StringComparison.Ordinal) &&
+    Assert(designer.Contains("SayfaDuzeni.BaslikBandi(", StringComparison.Ordinal) &&
+           designer.Contains("out konserBaslik", StringComparison.Ordinal) &&
+           designer.Contains("konserDetay = detail!", StringComparison.Ordinal) &&
            form.Contains("konserBaslik.Text = _konser.KonserAdi", StringComparison.Ordinal) &&
            form.Contains("konserDetay.Text =", StringComparison.Ordinal),
         "Konser adı, sanatçı/mekan ve seçim limiti ayrı başlık katmanlarında görünmeliydi.");
@@ -1184,7 +1187,7 @@ static Task BackupExportIsAvailableFromAdmin()
     var homeDesigner = File.ReadAllText(Path.Combine(uiDirectory, "FrmGiris.Designer.cs"));
     var adminPanel = File.ReadAllText(Path.Combine(uiDirectory, "FrmAdminPaneli.cs"));
     Assert(!homeDesigner.Contains("Şifreli yedek", StringComparison.Ordinal) &&
-           adminPanel.Contains("Text = \"Şifreli yedek\"", StringComparison.Ordinal) &&
+           adminPanel.Contains("\"Şifreli yedek\"", StringComparison.Ordinal) &&
            adminPanel.Contains("YedegiDisariAktar", StringComparison.Ordinal) &&
            adminPanel.Contains("bilet seri numaraları ve hesap bilgileri", StringComparison.Ordinal) &&
            adminPanel.Contains("YedekSifreDialog", StringComparison.Ordinal),

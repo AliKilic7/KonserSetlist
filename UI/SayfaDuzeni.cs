@@ -99,6 +99,66 @@ internal static class SayfaDuzeni
     }
 
     /// <summary>
+    /// A transparent toolbar row: <paramref name="left"/> controls flow from the
+    /// left edge, <paramref name="right"/> from the right, all 40px tall with 8px
+    /// gaps. When both groups do not fit, the right group drops to a second line
+    /// and the row grows, so nothing is clipped in narrow windows.
+    /// </summary>
+    public static PanelControl AracCubugu(Control[] left, Control[] right, int bottomGap = Bosluk2)
+    {
+        var row = new PanelControl
+        {
+            Dock = DockStyle.Top,
+            Height = IkincilButonYuksekligi + bottomGap,
+            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+            Appearance = { BackColor = Color.Transparent }
+        };
+        row.Controls.AddRange(left);
+        row.Controls.AddRange(right);
+        var logicalWidths = left.Concat(right).ToDictionary(control => control, control => control.Width);
+
+        void Layout()
+        {
+            int S(int value) => Olcekle(row, value);
+            int W(Control control) => S(logicalWidths[control]);
+            var gap = S(Bosluk1);
+            var height = S(IkincilButonYuksekligi);
+            // Before the page is shown every child reports Visible = false; lay
+            // everything out then and correct it once VisibleChanged fires.
+            bool Shown(Control control) => !row.Visible || control.Visible;
+            var visibleLeft = left.Where(Shown).ToList();
+            var visibleRight = right.Where(Shown).ToList();
+            var leftWidth = visibleLeft.Sum(c => W(c) + gap) - (visibleLeft.Count > 0 ? gap : 0);
+            var rightWidth = visibleRight.Sum(c => W(c) + gap) - (visibleRight.Count > 0 ? gap : 0);
+            var oneLine = leftWidth + S(Bosluk3) + rightWidth <= row.ClientSize.Width;
+            var x = 0;
+            foreach (var control in visibleLeft)
+            {
+                var top = control is LabelControl ? (height - S(20)) / 2 : 0;
+                control.SetBounds(x, top, W(control), control is LabelControl ? S(20) : height);
+                x += W(control) + gap;
+            }
+            var rightTop = oneLine || visibleLeft.Count == 0 ? 0 : height + gap;
+            x = row.ClientSize.Width;
+            foreach (var control in Enumerable.Reverse(visibleRight))
+            {
+                x -= W(control);
+                control.SetBounds(Math.Max(0, x), rightTop, W(control), height);
+                x -= gap;
+            }
+            var total = rightTop + height + S(bottomGap);
+            if (row.Height != total) row.Height = total;
+        }
+
+        row.Resize += (_, _) => Layout();
+        row.DpiChangedAfterParent += (_, _) => Layout();
+        foreach (var control in left.Concat(right)) control.VisibleChanged += (_, _) => Layout();
+        row.VisibleChanged += (_, _) => Layout();
+        Layout();
+        return row;
+    }
+
+    /// <summary>
     /// Builds the shared header band used by every content page: eyebrow, page
     /// title, one-line description and optional right-aligned actions, with a
     /// hairline below. Actions drop under the title when the window is narrow.
@@ -255,6 +315,7 @@ internal sealed class DikeyYigin
     public DikeyYigin Ekle(Control control, int gapBefore = 0, int? height = null)
     {
         _items.Add((control, gapBefore, height));
+        control.Dock = DockStyle.None;
         if (!_host.Controls.Contains(control)) _host.Controls.Add(control);
         return this;
     }

@@ -33,92 +33,69 @@ internal sealed class FrmAdminAiInceleme : XtraForm
         Text = "Çal Bakalım · AI ve içerik incelemesi";
         ClientSize = new Size(1120, 720);
         MinimumSize = new Size(920, 600);
-        var header = new PanelControl { Dock = DockStyle.Top, Height = 72, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
-        var title = new LabelControl { Text = "AI ön inceleme · insan admin kararı", Location = new Point(16, 18), Size = new Size(600, 36), Appearance = { Font = new Font("Segoe UI", 18F, FontStyle.Bold), ForeColor = Color.White } };
-        title.Appearance.Options.UseFont = true;
-        title.Appearance.Options.UseForeColor = true;
-        // Back navigation comes from the app's top bar.
-        header.Controls.Add(title);
+        var header = SayfaDuzeni.BaslikBandi("Yönetim", "AI ve içerik incelemesi",
+            "AI yalnızca ön inceleme yapar; videolar, şikayetler ve başvurular için son kararı insan admin verir.");
 
         var tabs = new XtraTabControl { Dock = DockStyle.Fill };
-        var videoTab = new XtraTabPage { Text = "Videolar" };
-        var reportTab = new XtraTabPage { Text = "Video şikayetleri" };
-        var requestTab = new XtraTabPage { Text = "Grup başvuruları" };
-        var voteTab = new XtraTabPage { Text = "Şüpheli oy örüntüleri" };
+        var videoTab = new XtraTabPage { Text = "Videolar", Padding = new Padding(0, 16, 0, 0) };
+        var reportTab = new XtraTabPage { Text = "Video şikayetleri", Padding = new Padding(0, 16, 0, 0) };
+        var requestTab = new XtraTabPage { Text = "Grup başvuruları", Padding = new Padding(0, 16, 0, 0) };
+        var voteTab = new XtraTabPage { Text = "Şüpheli oy örüntüleri", Padding = new Padding(0, 16, 0, 0) };
+
+        // Every tab: toolbar (refresh on the left, decisions on the right) above a grid card.
         _videos = new GridControl { Dock = DockStyle.Fill };
-        _videoView = new GridView(_videos) { OptionsView = { ShowGroupPanel = false, ShowIndicator = false, ShowVerticalLines = DevExpress.Utils.DefaultBoolean.False }, OptionsBehavior = { Editable = false, ReadOnly = true }, RowHeight = 36 };
-        _videos.MainView = _videoView;
-        _videos.ViewCollection.Add(_videoView);
-        _note = new TextEdit { Dock = DockStyle.Bottom, Height = 36, Properties = { NullValuePrompt = "İnsan admin inceleme notu (isteğe bağlı)" } };
-        var videoActions = new PanelControl { Dock = DockStyle.Bottom, Height = 56, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
-        _refresh = Button("Videoları yenile", 136);
-        _open = Button("Videoyu aç", 120);
-        _approve = Button("Onayla", 104, UiTheme.Primary);
-        _reject = Button("Reddet", 104, Color.FromArgb(180, 56, 70));
+        _videoView = NewView(_videos);
+        _note = new TextEdit { Width = 360, Properties = { NullValuePrompt = "İnsan admin inceleme notu (isteğe bağlı)", NullValuePromptShowForEmptyValue = true } };
+        _refresh = Button("Videoları yenile", 168, "svgimages/icon%20builder/actions_refresh.svg");
+        _open = Button("Videoyu aç", 136, "svgimages/xaf/action_debug_start.svg");
+        _approve = Button("Onayla", 112, "svgimages/diagramicons/check.svg", primary: true);
+        _reject = Button("Reddet", 112, "svgimages/outlook%20inspired/close.svg");
         _refresh.Click += async (_, _) => await LoadVideosAsync();
         _open.Click += async (_, _) => await OpenSelectedVideoAsync();
         _approve.Click += async (_, _) => await DecideVideoAsync("Onaylandi");
         _reject.Click += async (_, _) => await DecideVideoAsync("Reddedildi");
-        videoActions.Controls.AddRange([_refresh, _open, _approve, _reject]);
-        _reject.Location = new Point(368, 8);
-        _approve.Location = new Point(256, 8);
-        _open.Location = new Point(128, 8);
-        _refresh.Location = new Point(16, 8);
-        videoTab.Controls.Add(_videos);
-        videoTab.Controls.Add(_note);
-        videoTab.Controls.Add(videoActions);
+        videoTab.Controls.Add(GridCard(_videos));
+        videoTab.Controls.Add(SayfaDuzeni.AracCubugu([_refresh, _open], [_note, _reject, _approve]));
 
         _reports = new GridControl { Dock = DockStyle.Fill };
-        _reportView = new GridView(_reports) { OptionsView = { ShowGroupPanel = false, ShowIndicator = false, ShowVerticalLines = DevExpress.Utils.DefaultBoolean.False }, OptionsBehavior = { Editable = false, ReadOnly = true }, RowHeight = 36 };
-        _reports.MainView = _reportView;
-        _reports.ViewCollection.Add(_reportView);
-        var reportActions = new PanelControl { Dock = DockStyle.Bottom, Height = 56, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
-        var reportRefresh = Button("Şikayetleri yenile", 150);
-        var reportReviewed = Button("İncelendi olarak işaretle", 192);
-        var reportRemove = Button("Videoyu kaldır", 144, Color.FromArgb(180, 56, 70));
-        reportRefresh.Location = new Point(16, 8);
-        reportReviewed.Location = new Point(174, 8);
-        reportRemove.Location = new Point(374, 8);
+        _reportView = NewView(_reports);
+        var reportRefresh = Button("Şikayetleri yenile", 176, "svgimages/icon%20builder/actions_refresh.svg");
+        var reportReviewed = Button("İncelendi olarak işaretle", 216, "svgimages/diagramicons/check.svg");
+        var reportRemove = Button("Videoyu kaldır", 160, "svgimages/outlook%20inspired/close.svg", primary: true);
         reportRefresh.Click += async (_, _) => await LoadReportsAsync();
         reportReviewed.Click += async (_, _) => await DecideReportAsync(removeVideo: false);
         reportRemove.Click += async (_, _) => await DecideReportAsync(removeVideo: true);
-        reportActions.Controls.AddRange([reportRefresh, reportReviewed, reportRemove]);
-        reportTab.Controls.Add(_reports);
-        reportTab.Controls.Add(reportActions);
+        reportTab.Controls.Add(GridCard(_reports));
+        reportTab.Controls.Add(SayfaDuzeni.AracCubugu([reportRefresh], [reportReviewed, reportRemove]));
 
         _groupRequests = new GridControl { Dock = DockStyle.Fill };
-        _groupRequestView = new GridView(_groupRequests) { OptionsView = { ShowGroupPanel = false, ShowIndicator = false, ShowVerticalLines = DevExpress.Utils.DefaultBoolean.False }, OptionsBehavior = { Editable = false, ReadOnly = true }, RowHeight = 36 };
-        _groupRequests.MainView = _groupRequestView;
-        _groupRequests.ViewCollection.Add(_groupRequestView);
-        var requestActions = new PanelControl { Dock = DockStyle.Bottom, Height = 56, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
-        var requestRefresh = Button("Başvuruları yenile", 160);
-        var requestApprove = Button("Başvuruyu onayla", 156, UiTheme.Primary);
-        var requestReject = Button("Başvuruyu reddet", 156, Color.FromArgb(180, 56, 70));
-        requestRefresh.Location = new Point(16, 8);
-        requestApprove.Location = new Point(184, 8);
-        requestReject.Location = new Point(348, 8);
+        _groupRequestView = NewView(_groupRequests);
+        var requestRefresh = Button("Başvuruları yenile", 184, "svgimages/icon%20builder/actions_refresh.svg");
+        var requestApprove = Button("Başvuruyu onayla", 176, "svgimages/diagramicons/check.svg", primary: true);
+        var requestReject = Button("Başvuruyu reddet", 176, "svgimages/outlook%20inspired/close.svg");
         requestRefresh.Click += async (_, _) => await LoadGroupRequestsAsync();
         requestApprove.Click += async (_, _) => await DecideGroupRequestAsync(approve: true);
         requestReject.Click += async (_, _) => await DecideGroupRequestAsync(approve: false);
-        requestActions.Controls.AddRange([requestRefresh, requestApprove, requestReject]);
-        requestTab.Controls.Add(_groupRequests);
-        requestTab.Controls.Add(requestActions);
+        requestTab.Controls.Add(GridCard(_groupRequests));
+        requestTab.Controls.Add(SayfaDuzeni.AracCubugu([requestRefresh], [requestReject, requestApprove]));
 
         _votes = new GridControl { Dock = DockStyle.Fill };
-        var voteView = new GridView(_votes) { OptionsView = { ShowGroupPanel = false, ShowIndicator = false, ShowVerticalLines = DevExpress.Utils.DefaultBoolean.False }, OptionsBehavior = { Editable = false, ReadOnly = true }, RowHeight = 36 };
-        _votes.MainView = voteView;
-        _votes.ViewCollection.Add(voteView);
-        _voteSummary = new MemoEdit { Dock = DockStyle.Bottom, Height = 180, Properties = { ReadOnly = true, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.Simple } };
-        var voteActions = new PanelControl { Dock = DockStyle.Bottom, Height = 56, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
-        _analyze = Button("Anonim oy örüntülerini AI ile özetle", 280, Color.FromArgb(191, 48, 111));
-        _analyze.Location = new Point(16, 8);
+        NewView(_votes);
+        _voteSummary = new MemoEdit { Dock = DockStyle.Bottom, Height = 176, Properties = { ReadOnly = true, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.Simple } };
+        _voteSummary.Text = "Analiz sonuçları burada görünür. Oy ve bilet kayıtları otomatik olarak değiştirilmez.";
+        _analyze = Button("Anonim oy örüntülerini AI ile özetle", 320, "svgimages/miscellaneous/ai.svg", primary: true);
         _analyze.Click += async (_, _) => await AnalyzeVotesAsync();
-        voteActions.Controls.Add(_analyze);
-        voteTab.Controls.Add(_votes);
-        voteTab.Controls.Add(_voteSummary);
-        voteTab.Controls.Add(voteActions);
+        var voteCard = GridCard(_votes);
+        var voteGap = new PanelControl { Dock = DockStyle.Bottom, Height = 16, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
+        voteCard.Controls.Add(voteGap);
+        voteCard.Controls.Add(_voteSummary);
+        voteTab.Controls.Add(voteCard);
+        voteTab.Controls.Add(SayfaDuzeni.AracCubugu([_analyze], []));
         tabs.TabPages.AddRange([videoTab, reportTab, requestTab, voteTab]);
-        Controls.Add(tabs);
+
+        var body = new KonserArkaPlanPanel { Dock = DockStyle.Fill, Padding = new Padding(48, 16, 48, 24) };
+        body.Controls.Add(tabs);
+        Controls.Add(body);
         Controls.Add(header);
         UiTheme.Apply(this);
         Load += async (_, _) => await LoadVideosAsync();
@@ -126,17 +103,33 @@ internal sealed class FrmAdminAiInceleme : XtraForm
         Load += async (_, _) => await LoadGroupRequestsAsync();
     }
 
-    private static SimpleButton Button(string text, int width, Color? color = null)
+    private static SimpleButton Button(string text, int width, string svg, bool primary = false)
     {
-        var button = new SimpleButton { Text = text, Size = new Size(width, 40) };
-        if (color is { } value)
-        {
-            button.Appearance.BackColor = value;
-            button.Appearance.ForeColor = Color.White;
-            button.Appearance.Options.UseBackColor = true;
-            button.Appearance.Options.UseForeColor = true;
-        }
+        var button = new SimpleButton { Text = text, Size = new Size(width, SayfaDuzeni.IkincilButonYuksekligi) };
+        if (primary) SayfaDuzeni.Birincil(button);
+        else SayfaDuzeni.Ikincil(button);
+        UiTheme.SetSvgIcon(button, svg, new Size(16, 16), ImageLocation.MiddleLeft);
         return button;
+    }
+
+    private static GridView NewView(GridControl grid)
+    {
+        var view = new GridView(grid)
+        {
+            OptionsView = { ShowGroupPanel = false, ShowIndicator = false, ShowVerticalLines = DevExpress.Utils.DefaultBoolean.False },
+            OptionsBehavior = { Editable = false, ReadOnly = true },
+        };
+        grid.MainView = view;
+        grid.ViewCollection.Add(view);
+        view.DataSourceChanged += (_, _) => UiTheme.ApplyTurkishCaptions(view);
+        return view;
+    }
+
+    private static GlassCardPanel GridCard(GridControl grid)
+    {
+        var card = new GlassCardPanel { Dock = DockStyle.Fill, Padding = new Padding(16) };
+        card.Controls.Add(grid);
+        return card;
     }
 
     private async Task LoadVideosAsync()
@@ -144,6 +137,7 @@ internal sealed class FrmAdminAiInceleme : XtraForm
         try
         {
             _videos.DataSource = await BackendApiClient.BekleyenVideolariGetirAsync(_session);
+            UiTheme.ApplyTurkishCaptions(_videoView);
             _videoView.BestFitColumns();
             if (_videoView.Columns[nameof(VideoIncelemeSatiri.Id)] is { } id) id.Visible = false;
             if (_videoView.Columns[nameof(VideoIncelemeSatiri.IcerikTuru)] is { } mime) mime.Visible = false;
@@ -157,6 +151,7 @@ internal sealed class FrmAdminAiInceleme : XtraForm
         try
         {
             _reports.DataSource = await BackendApiClient.BekleyenSikayetleriGetirAsync(_session);
+            UiTheme.ApplyTurkishCaptions(_reportView);
             _reportView.BestFitColumns();
             if (_reportView.Columns[nameof(VideoSikayetSatiri.Id)] is { } id) id.Visible = false;
         }
@@ -181,6 +176,7 @@ internal sealed class FrmAdminAiInceleme : XtraForm
         try
         {
             _groupRequests.DataSource = await BackendApiClient.GrupBasvurulariniGetirAsync(_session);
+            UiTheme.ApplyTurkishCaptions(_groupRequestView);
             _groupRequestView.BestFitColumns();
             if (_groupRequestView.Columns[nameof(GrupBasvuruSatiri.Id)] is { } id) id.Visible = false;
         }
@@ -236,7 +232,7 @@ internal sealed class FrmAdminAiInceleme : XtraForm
         {
             var result = await BackendApiClient.OyRiskAnaliziAlAsync(_session);
             _votes.DataSource = result.Metrics;
-            if (_votes.MainView is GridView view) view.BestFitColumns();
+            if (_votes.MainView is GridView view) { UiTheme.ApplyTurkishCaptions(view); view.BestFitColumns(); }
             _voteSummary.Text = result.Summary + Environment.NewLine + Environment.NewLine + "Bu yalnızca anonim örüntü uyarısıdır; karar ve işlem admin tarafından verilir. Bilet/oy kayıtları otomatik değiştirilmez.";
         }
         catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Oy örüntüsü analizi alınamadı", MessageBoxButtons.OK, MessageBoxIcon.Error); }

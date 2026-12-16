@@ -187,8 +187,9 @@ public sealed class FrmAdminPaneli : XtraForm
         {
             OturumuDogrula();
             _grid.DataSource = await BackendApiClient.GruplariGetirAsync(_session);
+            UiTheme.ApplyTurkishCaptions(_view);
             _view.BestFitColumns();
-            if (_view.Columns[nameof(GrupOzetSatiri.Id)] is { } idColumn) idColumn.Visible = false;
+            UiTheme.CompactNumericColumns(_view);
         }
         catch (Exception ex)
         {

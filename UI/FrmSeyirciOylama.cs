@@ -176,6 +176,7 @@ public partial class FrmSeyirciOylama : XtraForm
             view.Columns[nameof(SarkiSatiri.Tur)].Caption = "Tür";
             view.Columns[nameof(SarkiSatiri.KayitTuru)].Caption = "Kayıt türü";
             view.BestFitColumns();
+            UiTheme.CompactNumericColumns(view);
             SecimDurumunuGuncelle();
         }
         catch (Exception ex)
