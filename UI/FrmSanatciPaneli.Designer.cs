@@ -118,11 +118,11 @@ partial class FrmSanatciPaneli
             for (var i = 0; i < cards.Length; i++) cards[i].SetBounds(i * (tileWidth + S(8)), 0, tileWidth, tileHeight);
             var switchesLeft = 3 * (tileWidth + S(8)) + S(16);
             var actionsWidth = S(160) + S(8) + S(200);
-            var stacked = width - switchesLeft - actionsWidth - S(24) < S(300);
+            var stacked = width - switchesLeft - actionsWidth - S(24) < S(280);
             var switchesTop = stacked ? tileHeight + S(16) : S(4);
             var switchesX = stacked ? 0 : switchesLeft;
-            oylamaAcik.SetBounds(switchesX, switchesTop, S(300), S(28));
-            esitOylarinTamaminiDahilEt.SetBounds(switchesX, switchesTop + S(36), S(320), S(28));
+            oylamaAcik.SetBounds(switchesX, switchesTop, S(280), S(28));
+            esitOylarinTamaminiDahilEt.SetBounds(switchesX, switchesTop + S(36), S(280), S(28));
             var actionsTop = stacked ? switchesTop + S(12) : S(16);
             setlistKesinlestir.SetBounds(width - S(200), actionsTop, S(200), S(40));
             sarkiCalindiIsaretle.SetBounds(width - S(176), actionsTop, S(176), S(40));
@@ -147,7 +147,7 @@ partial class FrmSanatciPaneli
         oylamaSaatleriVazgec = MakeButton("Vazgeç", 88);
         oylamaSaatleriVazgec.Enabled = false;
         oylamaDurumLabel = SayfaDuzeni.Etiket("Oylama durumu", SayfaDuzeni.NotYazisi, Color.FromArgb(104, 104, 104), 20);
-        oylamaDurumLabel.Width = 320;
+        oylamaDurumLabel.Width = 280;
         var scheduleLabel = SayfaDuzeni.Etiket("Oylama saatleri", SayfaDuzeni.AlanEtiketiYazisi, Color.FromArgb(20, 20, 20), 20);
         scheduleLabel.Width = 120;
         var scheduleRow = SayfaDuzeni.AracCubugu([scheduleLabel, oylamaBaslangicDuzenle, oylamaBitisDuzenle, oylamaSaatleriKaydet, oylamaSaatleriVazgec], [oylamaDurumLabel]);
@@ -178,6 +178,7 @@ partial class FrmSanatciPaneli
         setlistSure.Appearance.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Center;
         setlistSure.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
         setlistSure.Appearance.Options.UseTextOptions = true;
+        grid.MinimumSize = new Size(0, 128);
         var gridCard = new GlassCardPanel { Dock = DockStyle.Fill, Padding = new Padding(16) };
         gridCard.Controls.Add(grid);
         gridCard.Controls.Add(setlistSure);
@@ -189,8 +190,8 @@ partial class FrmSanatciPaneli
         setlistContent.Controls.Add(scheduleRow);
         setlistContent.Controls.Add(setlistMetrics);
         setlistContent.Controls.Add(setlistToolbar);
-        // Grid card: 32 padding + 40 duration line + 200 rows.
-        setlistPage.Controls.Add(SayfaDuzeni.KaydirilabilirGovde(setlistContent, 272));
+        // Grid card keeps 32 padding + 40 duration line + ~3 rows before the tab scrolls.
+        setlistPage.Controls.Add(SayfaDuzeni.KaydirilabilirGovde(setlistContent, 200));
 
         // ── Bilet aktarım kapısı ─────────────────────────────────────────
         biletKonserSec = new LookUpEdit { Enabled = false };

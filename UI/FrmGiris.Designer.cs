@@ -288,15 +288,18 @@ partial class FrmGiris
             // Single column (small windows): the hero drops its top offset and the
             // vote card follows the subtitle directly, so "Şimdi oy ver" and the
             // ticket button stay above the fold at 960×640.
-            var heroTop = twoColumns ? top + (int)Math.Round(144 * scale) : top;
-            var cardTop = twoColumns ? top : heroTop + (int)Math.Round(232 * scale);
+            int L(int value) => (int)Math.Round(value * scale);
+            var heroTop = twoColumns ? top + L(144) : top;
             homeLayout.Width = pageWidth;
             brand.Location = new Point(left, heroTop);
-            brand.Size = new Size(leftWidth, (int)Math.Round(28 * scale));
-            title.Location = new Point(left, heroTop + (int)Math.Round(40 * scale));
-            title.Size = new Size(leftWidth, (int)Math.Round(96 * scale));
-            subtitle.Location = new Point(left, heroTop + (int)Math.Round(144 * scale));
-            subtitle.Size = new Size(leftWidth, (int)Math.Round(96 * scale));
+            brand.Size = new Size(leftWidth, L(28));
+            title.Location = new Point(left, heroTop + (twoColumns ? L(48) : L(32)));
+            title.Size = new Size(leftWidth, twoColumns ? L(96) : L(80));
+            subtitle.Location = new Point(left, title.Bottom + (twoColumns ? L(24) : L(8)));
+            subtitle.Size = new Size(leftWidth, twoColumns ? L(96) : L(56));
+            // Single column: the card starts 24px under the two-line subtitle, so
+            // its frame and "Şimdi oy ver" are never covered by the hero text.
+            var cardTop = twoColumns ? top : subtitle.Bottom + L(24);
             card.Location = new Point(twoColumns ? left + leftWidth + gap : left, cardTop);
             card.Size = new Size(cardWidth, (int)Math.Round(504 * scale));
             var cardContentWidth = Math.Max(0, cardWidth - (int)Math.Round(64 * scale));

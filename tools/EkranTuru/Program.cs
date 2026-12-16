@@ -47,6 +47,7 @@ internal static class Program
 
         WindowsFormsSettings.ForceDirectXPaint();
         UserLookAndFeel.Default.SetSkinStyle("WXI");
+        UiTheme.ApplySkinPalette();
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);

@@ -25,12 +25,13 @@ internal sealed class SarkiOneriDialog : XtraForm
         _view = new GridView(grid) { OptionsView = { ShowGroupPanel = false, ShowIndicator = false, ShowVerticalLines = DevExpress.Utils.DefaultBoolean.False, RowAutoHeight = true }, OptionsBehavior = { Editable = false, ReadOnly = true } };
         grid.MainView = _view;
         grid.ViewCollection.Add(_view);
-        // Columns only exist once populated; captioning before that left the raw
-        // "Id" and "Sarki" headers visible.
-        _view.PopulateColumns();
-        UiTheme.ApplyTurkishCaptions(_view);
-        grid.DataSourceChanged += (_, _) => UiTheme.ApplyTurkishCaptions(_view);
-        Load += (_, _) => UiTheme.ApplyTurkishCaptions(_view);
+        // Explicit columns: auto-populated ones showed the raw "Id" and "Sarki"
+        // headers. The Id stays on the row object for the "Seçime ekle" action.
+        _view.OptionsBehavior.AutoPopulateColumns = false;
+        _view.Columns.Clear();
+        _view.Columns.AddVisible(nameof(SuggestionRow.Sarki), "Şarkı").Width = 200;
+        _view.Columns.AddVisible(nameof(SuggestionRow.Neden), "Neden").Width = 360;
+        _view.OptionsView.ColumnAutoWidth = true;
         var close = SayfaDuzeni.Ikincil(new SimpleButton { Text = "Kapat", Width = 112, DialogResult = DialogResult.Cancel });
         var choose = SayfaDuzeni.Birincil(new SimpleButton { Text = "Seçime ekle", Width = 152 });
         var footer = SayfaDuzeni.AracCubugu([], [close, choose], bottomGap: 0);

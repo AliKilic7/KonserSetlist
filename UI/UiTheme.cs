@@ -55,6 +55,23 @@ internal static class UiTheme
     /// <summary>Raised after the light/dark mode changes and every open form is restyled.</summary>
     public static event Action? ModeChanged;
 
+    /// <summary>
+    /// Switches the WXI skin between its light and dark ("Darkness") palettes, so
+    /// skin-drawn parts the theme cannot recolour one by one (window caption,
+    /// scrollbars, dropdown arrows, grid frames) follow the light/dark mode.
+    /// </summary>
+    public static void ApplySkinPalette()
+    {
+        try
+        {
+            UserLookAndFeel.Default.SetSkinStyle(_darkMode ? SkinSvgPalette.WXI.Darkness : SkinSvgPalette.WXI.Default);
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
+        {
+            // Palette not available in this skin build: keep the base WXI palette.
+        }
+    }
+
     public static void ToggleMode()
     {
         SetMode(!_darkMode);
@@ -65,6 +82,7 @@ internal static class UiTheme
         if (_darkMode == isDark) return;
         _darkMode = isDark;
         SaveMode();
+        ApplySkinPalette();
         foreach (XtraForm form in Application.OpenForms)
         {
             Apply(form);
@@ -222,8 +240,18 @@ internal static class UiTheme
             var xml = System.Text.Encoding.UTF8.GetString(original.ToArray());
             var hex = $"#{color.R:X2}{color.G:X2}{color.B:X2}";
             var cut = cutout is { } white ? $"#{white.R:X2}{white.G:X2}{white.B:X2}" : "none";
+            // Status icons draw their inner glyph ("!" in warning.svg) with the
+            // DevExpress grey "Black" class (#727272): in cutout mode that grey
+            // becomes the cutout colour so the glyph stays visible on the tint.
             xml = System.Text.RegularExpressions.Regex.Replace(xml, "#[0-9A-Fa-f]{6}\\b",
-                match => string.Equals(match.Value, "#FFFFFF", StringComparison.OrdinalIgnoreCase) ? cut : hex);
+                match => string.Equals(match.Value, "#FFFFFF", StringComparison.OrdinalIgnoreCase) ? cut
+                    : cutout is not null && string.Equals(match.Value, "#727272", StringComparison.OrdinalIgnoreCase) ? cut
+                    : hex);
+            // Fluent icons use named colours (fill="black"); tint those too.
+            xml = System.Text.RegularExpressions.Regex.Replace(xml, "(fill|stroke)(=\"|:\\s*)(black|currentColor)\\b", match => match.Groups[1].Value + match.Groups[2].Value + hex,
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+            xml = System.Text.RegularExpressions.Regex.Replace(xml, "(fill|stroke)(=\"|:\\s*)white\\b", match => match.Groups[1].Value + match.Groups[2].Value + cut,
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
             // Shapes without a fill attribute default to black: give the root a
             // fill so they inherit the tint (some fluent icons stayed black in dark mode).
             xml = System.Text.RegularExpressions.Regex.Replace(xml, "<svg\\b(?![^>]*\\bfill=)", $"<svg fill=\"{hex}\"", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1));
@@ -398,6 +426,16 @@ internal static class UiTheme
 
     private static void StyleEditor(BaseEdit editor)
     {
+        if (editor is CheckEdit check)
+        {
+            // Check boxes sit directly on cards and canvases: no lighter box behind the label.
+            check.BackColor = Color.Transparent;
+            check.Properties.Appearance.BackColor = Color.Transparent;
+            check.Properties.Appearance.Options.UseBackColor = true;
+            check.Properties.Appearance.ForeColor = Text;
+            check.Properties.Appearance.Options.UseForeColor = true;
+            return;
+        }
         if (editor is PictureEdit picture)
         {
             picture.Properties.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
