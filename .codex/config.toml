@@ -1,5 +1,4 @@
-# Project-local Codex settings.
-# These settings are loaded only after this repository is trusted in Codex.
+# Project-local Codex settings. Agent descriptions live in .codex/agents/.
 [agents]
 enabled = true
 max_concurrent_threads_per_session = 2
