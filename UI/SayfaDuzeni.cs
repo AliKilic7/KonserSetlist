@@ -104,6 +104,11 @@ internal static class SayfaDuzeni
     /// hairline below. Actions drop under the title when the window is narrow.
     /// </summary>
     public static PanelControl BaslikBandi(string eyebrow, string title, string? subtitle, params SimpleButton[] actions)
+        => BaslikBandi(eyebrow, title, subtitle, out _, out _, actions);
+
+    /// <summary>Header band that also returns its title and description labels so the page can update them.</summary>
+    public static PanelControl BaslikBandi(string eyebrow, string title, string? subtitle,
+        out LabelControl titleLabel, out LabelControl? subtitleLabel, params SimpleButton[] actions)
     {
         var band = new PanelControl
         {
@@ -168,7 +173,11 @@ internal static class SayfaDuzeni
 
         band.Resize += (_, _) => Layout();
         band.DpiChangedAfterParent += (_, _) => Layout();
+        heading.TextChanged += (_, _) => Layout();
+        if (description is not null) description.TextChanged += (_, _) => Layout();
         Layout();
+        titleLabel = heading;
+        subtitleLabel = description;
         return band;
     }
 

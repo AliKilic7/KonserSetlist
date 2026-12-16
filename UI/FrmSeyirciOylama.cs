@@ -151,7 +151,7 @@ public partial class FrmSeyirciOylama : XtraForm
                 ?? throw new InvalidOperationException("Biletin bağlı olduğu konser bulunamadı.");
 
             konserBaslik.Text = _konser.KonserAdi;
-            konserDetay.Text = $"ADIM 2 / 2  ·  {_konser.Sanatci?.Ad}  ·  {_konser.Mekan}\nEn fazla {Math.Min(8, _konser.MaxSetlistSarkiSayisi)} şarkı seç. Oyun gönderilince değiştirilemez.";
+            konserDetay.Text = $"{_konser.Sanatci?.Ad}  ·  {_konser.Mekan}  ·  {_konser.KonserTarihi:dd.MM.yyyy}. En fazla {Math.Min(8, _konser.MaxSetlistSarkiSayisi)} şarkı seç; oyun gönderilince değiştirilemez.";
 
             var songs = db.Sarkilar
                 .AsNoTracking()
