@@ -10,6 +10,9 @@ public partial class FrmSeyirciGiris : XtraForm
 {
     private sealed record AktifKonserSatiri(int Id, string Etiket);
 
+    // Shared across page instances so going back and reopening the page does not reset the limit.
+    private static readonly GirisDenemeSiniri SeriDenemeSiniri = new();
+
     private readonly DbContextOptions<KonserDbContext> _options;
     private readonly int? _selectedConcertId;
     [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -106,17 +109,31 @@ public partial class FrmSeyirciGiris : XtraForm
                 return;
             }
 
+            if (SeriDenemeSiniri.KalanBekleme is { } wait && wait > TimeSpan.Zero)
+            {
+                XtraMessageBox.Show(GirisDenemeSiniri.BeklemeMesaji(wait), "Lütfen bekleyin");
+                return;
+            }
+
             using var db = new KonserDbContext(_options);
             var serial = seriNo.Text.Trim().ToUpperInvariant();
             var ticket = await new BiletBulmaServisi(db).SeriNoIleGetirAsync(serial);
             if (ticket is null)
             {
+                SeriDenemeSiniri.HataKaydet();
                 XtraMessageBox.Show("Bu seri numarasına ait bilet bulunamadı.", "Geçersiz bilet");
                 return;
             }
             if (ticket.KonserId != selectedConcertId)
             {
+                SeriDenemeSiniri.HataKaydet();
                 XtraMessageBox.Show("Bu bilet seçtiğin konsere ait değil. Biletindeki seri numarasını ve konser seçimini kontrol et.", "Konser eşleşmedi");
+                return;
+            }
+            SeriDenemeSiniri.BasariKaydet();
+            if (ticket.GecersizMi && ticket.Konser?.KonserTarihi.Date >= DateTime.Today)
+            {
+                XtraMessageBox.Show("Bu seri numarası artık geçerli değil; bilet iptal edilmiş ya da yenilenmiş olabilir. Demo biletleri için güncel bilet PDF'indeki seri numarasını kullan.", "Bilet geçersiz");
                 return;
             }
             if (ticket.GecersizMi || ticket.Konser?.KonserTarihi.Date < DateTime.Today)

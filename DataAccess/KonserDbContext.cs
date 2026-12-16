@@ -4,7 +4,7 @@ using KonserSetlist.Entities;
 namespace KonserSetlist.DataAccess;
 public class KonserDbContext(DbContextOptions<KonserDbContext> options) : DbContext(options)
 {
-    private const int CurrentSchemaVersion = 12;
+    private const int CurrentSchemaVersion = 13;
     public DbSet<Sanatci> Sanatcilar => Set<Sanatci>(); public DbSet<Konser> Konserler => Set<Konser>(); public DbSet<Sarki> Sarkilar => Set<Sarki>(); public DbSet<Bilet> Biletler => Set<Bilet>(); public DbSet<Oy> Oylar => Set<Oy>(); public DbSet<KonserSarkiTercihi> KonserSarkiTercihleri => Set<KonserSarkiTercihi>(); public DbSet<KonserSetlistSarki> KesinlesmisSetlistSarkilari => Set<KonserSetlistSarki>(); public DbSet<BiletIslemKaydi> BiletIslemKayitlari => Set<BiletIslemKaydi>(); public DbSet<AdminHesabi> AdminHesaplari => Set<AdminHesabi>(); public DbSet<KullaniciVideosu> KullaniciVideolari => Set<KullaniciVideosu>(); public DbSet<ToplulukHesabi> ToplulukHesaplari => Set<ToplulukHesabi>(); public DbSet<VideoYorumu> VideoYorumlari => Set<VideoYorumu>(); public DbSet<VideoBegenisi> VideoBegenileri => Set<VideoBegenisi>(); public DbSet<VideoSikayeti> VideoSikayetleri => Set<VideoSikayeti>(); public DbSet<GrupBasvurusu> GrupBasvurulari => Set<GrupBasvurusu>();
     public void EnsureSchemaUpdates()
     {
@@ -344,6 +344,32 @@ public class KonserDbContext(DbContextOptions<KonserDbContext> options) : DbCont
                 index.ExecuteNonQuery();
                 WriteSchemaVersion(connection, 12);
             }
+
+            if (schemaVersion < 13)
+            {
+                // Admin and community sign-in lockout (same rule as group sign-in).
+                foreach (var table in new[] { "AdminHesaplari", "ToplulukHesaplari" })
+                {
+                    var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    using (var check = connection.CreateCommand())
+                    {
+                        check.CommandText = table == "AdminHesaplari"
+                            ? "PRAGMA table_info('AdminHesaplari')"
+                            : "PRAGMA table_info('ToplulukHesaplari')";
+                        using var reader = check.ExecuteReader();
+                        while (reader.Read()) columns.Add(reader.GetString(1));
+                    }
+                    if (!columns.Contains("BasarisizGirisSayisi"))
+                        AddColumn(connection, table == "AdminHesaplari"
+                            ? "ALTER TABLE AdminHesaplari ADD COLUMN BasarisizGirisSayisi INTEGER NOT NULL DEFAULT 0"
+                            : "ALTER TABLE ToplulukHesaplari ADD COLUMN BasarisizGirisSayisi INTEGER NOT NULL DEFAULT 0");
+                    if (!columns.Contains("GirisKilidiBitisUtc"))
+                        AddColumn(connection, table == "AdminHesaplari"
+                            ? "ALTER TABLE AdminHesaplari ADD COLUMN GirisKilidiBitisUtc TEXT NULL"
+                            : "ALTER TABLE ToplulukHesaplari ADD COLUMN GirisKilidiBitisUtc TEXT NULL");
+                }
+                WriteSchemaVersion(connection, 13);
+            }
         }
         finally { if (!wasOpen) connection.Close(); }
     }
@@ -499,13 +525,6 @@ public class KonserDbContext(DbContextOptions<KonserDbContext> options) : DbCont
                 new OrijinalSarki { Ad="Çilekeş",SureSaniye=221,Tur=cilekes.Tur,SanatciId=cilekes.Id,AlbumAdi="Y.O.K.",CikisYili=2005 },
                 new OrijinalSarki { Ad="Gözaltı",SureSaniye=230,Tur=cilekes.Tur,SanatciId=cilekes.Id,AlbumAdi="Y.O.K.",CikisYili=2005 },
                 new OrijinalSarki { Ad="Sorma",SureSaniye=279,Tur=cilekes.Tur,SanatciId=cilekes.Id,AlbumAdi="Y.O.K.",CikisYili=2005 });
-            db.SaveChanges();
-        }
-
-        if (!db.Biletler.Any(x => x.SeriNo == "CIL-2027-001"))
-        {
-            db.Biletler.Add(new Bilet { SeriNo = "CIL-2027-001", KonserId = demoKonser.Id });
-            db.Biletler.Add(new Bilet { SeriNo = "CIL-2027-002", KonserId = demoKonser.Id });
             db.SaveChanges();
         }
 
