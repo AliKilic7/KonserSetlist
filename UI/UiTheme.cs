@@ -141,7 +141,7 @@ internal static class UiTheme
         // legacy palette or a second toggle leaves stale dark surfaces behind.
         if (ColorsAreClose(color, Color.FromArgb(20, 20, 20))) return Background;
         if (ColorsAreClose(color, Color.FromArgb(28, 28, 28))) return Surface;
-        if (ColorsAreClose(color, Color.FromArgb(42, 42, 42))) return Hairline;
+        if (ColorsAreClose(color, Color.FromArgb(42, 42, 42)) || ColorsAreClose(color, Color.FromArgb(229, 229, 229))) return Hairline;
         if (ColorsAreClose(color, Color.FromArgb(9, 12, 27)) || ColorsAreClose(color, Color.FromArgb(44, 47, 51))) return Background;
         if (ColorsAreClose(color, Color.FromArgb(12, 15, 31)) || ColorsAreClose(color, Color.FromArgb(16, 18, 37)) || ColorsAreClose(color, Color.FromArgb(37, 40, 44))) return HeaderSurface;
         if (ColorsAreClose(color, Color.White)) return _darkMode ? Background : Surface;

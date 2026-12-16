@@ -70,9 +70,9 @@ public sealed class FrmAdminPaneli : XtraForm
         };
         subtitle.Appearance.Options.UseFont = true;
         subtitle.Appearance.Options.UseForeColor = true;
-        _addGroup = CreateButton("Grup hesabı oluştur", 8, 184, "svgimages/actions/add.svg", Color.FromArgb(191, 48, 111));
-        _refresh = CreateButton("Verileri yenile", 200, 152, "svgimages/actions/refresh.svg", Color.FromArgb(73, 59, 128));
-        _ai = CreateButton("AI durum özeti", 360, 168, "svgimages/miscellaneous/smarttag.svg", Color.FromArgb(73, 59, 128));
+        _addGroup = CreateButton("Grup hesabı oluştur", 8, 184, "svgimages/icon%20builder/actions_add.svg", Color.FromArgb(191, 48, 111));
+        _refresh = CreateButton("Verileri yenile", 200, 152, "svgimages/icon%20builder/actions_refresh.svg", Color.FromArgb(73, 59, 128));
+        _ai = CreateButton("AI durum özeti", 360, 168, "svgimages/miscellaneous/ai.svg", Color.FromArgb(73, 59, 128));
         _backup = new SimpleButton
         {
             Text = "Şifreli yedek",
@@ -82,7 +82,7 @@ public sealed class FrmAdminPaneli : XtraForm
         _backup.Appearance.Options.UseFont = true;
         _backup.Appearance.Options.UseBackColor = true;
         _backup.Appearance.Options.UseForeColor = true;
-        _addAdmin = CreateButton("Admin ekle", 704, 112, "svgimages/actions/add.svg", Color.FromArgb(42, 38, 64));
+        _addAdmin = CreateButton("Admin ekle", 704, 112, "svgimages/icon%20builder/actions_add.svg", Color.FromArgb(42, 38, 64));
         _logout = CreateButton("Çıkış", 552, 88, "svgimages/outlook%20inspired/close.svg", Color.FromArgb(42, 38, 64));
         _addGroup.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         _refresh.Anchor = AnchorStyles.Top | AnchorStyles.Right;
@@ -112,7 +112,7 @@ public sealed class FrmAdminPaneli : XtraForm
         // AI tools are grouped in one row under the header so the header keeps
         // account/data actions only and nothing overflows at the minimum width.
         var reviewBar = new PanelControl { Dock = DockStyle.Top, Height = 56, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
-        _review = CreateButton("AI ve video inceleme", 236, 200, "svgimages/miscellaneous/smarttag.svg", Color.FromArgb(42, 38, 64));
+        _review = CreateButton("AI ve video inceleme", 236, 200, "svgimages/miscellaneous/ai.svg", Color.FromArgb(42, 38, 64));
         _review.Location = new Point(24, 8);
         _review.Click += (_, _) => NavigateToPage?.Invoke(new FrmAdminAiInceleme(_session));
         _ai.Location = new Point(_review.Right + 8, 8);

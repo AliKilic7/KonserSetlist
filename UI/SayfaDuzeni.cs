@@ -1,0 +1,296 @@
+using DevExpress.XtraEditors;
+
+namespace KonserSetlist.UI;
+
+/// <summary>
+/// Shared page scaffolding so every screen uses the same spacing, type scale,
+/// header band, sign-in composition and card stacking. Colors are written in the
+/// light palette; <see cref="UiTheme.Apply"/> maps them for dark mode.
+/// </summary>
+internal static class SayfaDuzeni
+{
+    // 8pt spacing scale.
+    public const int Bosluk1 = 8;
+    public const int Bosluk2 = 16;
+    public const int Bosluk3 = 24;
+    public const int Bosluk4 = 32;
+    public const int Bosluk6 = 48;
+
+    /// <summary>Left/right page margin shared by the home page and every content page.</summary>
+    public const int SayfaKenari = 48;
+    public const int KartIcBoslugu = 32;
+    public const int AlanYuksekligi = 40;
+    public const int BirincilButonYuksekligi = 48;
+    public const int IkincilButonYuksekligi = 40;
+    public const int KimlikKartGenisligi = 400;
+
+    // Type scale (Segoe UI): display › page › card › section › lead › body › label › caption.
+    public static readonly Font GorunumYazisi = new("Segoe UI", 32F, FontStyle.Bold);
+    public static readonly Font SayfaBasligiYazisi = new("Segoe UI", 24F, FontStyle.Bold);
+    public static readonly Font KartBasligiYazisi = new("Segoe UI", 18F, FontStyle.Bold);
+    public static readonly Font BolumBasligiYazisi = new("Segoe UI", 14F, FontStyle.Bold);
+    public static readonly Font GirisYazisi = new("Segoe UI", 11F);
+    public static readonly Font GovdeYazisi = new("Segoe UI", 10F);
+    public static readonly Font AlanEtiketiYazisi = new("Segoe UI", 9.5F, FontStyle.Bold);
+    public static readonly Font NotYazisi = new("Segoe UI", 9F);
+    public static readonly Font UstEtiketYazisi = new("Segoe UI", 9F, FontStyle.Bold);
+
+    private static readonly Color Metin = Color.FromArgb(20, 20, 20);
+    private static readonly Color SoluMetin = Color.FromArgb(104, 104, 104);
+    private static readonly Color Vurgu = Color.FromArgb(215, 38, 30);
+
+    public static LabelControl UstEtiket(string text) => Etiket(text.ToUpper(new System.Globalization.CultureInfo("tr-TR")), UstEtiketYazisi, Vurgu, 20);
+    public static LabelControl Baslik(string text, Font? font = null) => Etiket(text, font ?? SayfaBasligiYazisi, Metin, (int)Math.Ceiling((font ?? SayfaBasligiYazisi).GetHeight() + 4));
+    public static LabelControl Aciklama(string text, Font? font = null) => Etiket(text, font ?? GovdeYazisi, SoluMetin, 24, wrap: true);
+    public static LabelControl AlanEtiketi(string text) => Etiket(text, AlanEtiketiYazisi, Metin, 20);
+    public static LabelControl Not(string text) => Etiket(text, NotYazisi, SoluMetin, 20, wrap: true);
+
+    public static LabelControl Etiket(string text, Font font, Color color, int height, bool wrap = false)
+    {
+        var label = new LabelControl
+        {
+            Text = text,
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Size = new Size(320, height),
+            Appearance = { Font = font, ForeColor = color }
+        };
+        label.Appearance.Options.UseFont = true;
+        label.Appearance.Options.UseForeColor = true;
+        label.Appearance.TextOptions.WordWrap = wrap ? DevExpress.Utils.WordWrap.Wrap : DevExpress.Utils.WordWrap.NoWrap;
+        label.Appearance.TextOptions.Trimming = DevExpress.Utils.Trimming.EllipsisCharacter;
+        label.Appearance.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Top;
+        label.Appearance.Options.UseTextOptions = true;
+        return label;
+    }
+
+    /// <summary>Marks a button as the screen's primary (red) action.</summary>
+    public static T Birincil<T>(T button) where T : SimpleButton
+    {
+        button.Appearance.BackColor = Vurgu;
+        button.Appearance.ForeColor = Color.White;
+        button.Appearance.Options.UseBackColor = true;
+        button.Appearance.Options.UseForeColor = true;
+        return button;
+    }
+
+    /// <summary>Marks a button as a quiet secondary action on the warm paper surface.</summary>
+    public static T Ikincil<T>(T button) where T : SimpleButton
+    {
+        button.Appearance.BackColor = Color.FromArgb(244, 241, 236);
+        button.Appearance.ForeColor = Metin;
+        button.Appearance.Options.UseBackColor = true;
+        button.Appearance.Options.UseForeColor = true;
+        return button;
+    }
+
+    /// <summary>Scales a logical (96 DPI) pixel value to the control's current DPI.</summary>
+    public static int Olcekle(Control control, int logical) => (int)Math.Round(logical * control.DeviceDpi / 96f);
+
+    /// <summary>Height a wrapped label needs for <paramref name="width"/>, rounded up to the 8pt grid.</summary>
+    public static int MetinYuksekligi(LabelControl label, int width)
+    {
+        var font = label.Appearance.Options.UseFont ? label.Appearance.Font : label.Font;
+        var flags = TextFormatFlags.WordBreak | TextFormatFlags.NoPadding;
+        var size = TextRenderer.MeasureText(label.Text, font, new Size(Math.Max(1, width), int.MaxValue), flags);
+        var lineHeight = (int)Math.Ceiling(font.GetHeight());
+        var needed = Math.Max(lineHeight, size.Height) + 4;
+        var grid = Olcekle(label, 8);
+        return (needed + grid - 1) / grid * grid;
+    }
+
+    /// <summary>
+    /// Builds the shared header band used by every content page: eyebrow, page
+    /// title, one-line description and optional right-aligned actions, with a
+    /// hairline below. Actions drop under the title when the window is narrow.
+    /// </summary>
+    public static PanelControl BaslikBandi(string eyebrow, string title, string? subtitle, params SimpleButton[] actions)
+    {
+        var band = new PanelControl
+        {
+            Name = "sayfaBasligi",
+            Dock = DockStyle.Top,
+            Height = 136,
+            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+            Appearance = { BackColor = Color.White }
+        };
+        band.Appearance.Options.UseBackColor = true;
+        var over = UstEtiket(eyebrow);
+        var heading = Baslik(title);
+        var description = subtitle is null ? null : Aciklama(subtitle);
+        var rule = new PanelControl
+        {
+            Dock = DockStyle.Bottom,
+            Height = 1,
+            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+            Appearance = { BackColor = Color.FromArgb(229, 229, 229) }
+        };
+        rule.Appearance.Options.UseBackColor = true;
+        band.Controls.Add(rule);
+        band.Controls.AddRange([over, heading]);
+        if (description is not null) band.Controls.Add(description);
+        foreach (var action in actions)
+        {
+            action.Height = IkincilButonYuksekligi;
+            if (action.Width < 96) action.Width = 96;
+            band.Controls.Add(action);
+        }
+
+        void Layout()
+        {
+            int S(int value) => Olcekle(band, value);
+            foreach (var action in actions) action.Height = S(IkincilButonYuksekligi);
+            var width = band.ClientSize.Width;
+            var left = S(SayfaKenari);
+            var right = width - S(SayfaKenari);
+            var actionsWidth = actions.Sum(a => a.Width + S(Bosluk1)) - (actions.Length > 0 ? S(Bosluk1) : 0);
+            var inline = actions.Length == 0 || right - left - actionsWidth - S(Bosluk3) >= S(360);
+            var textWidth = Math.Max(S(160), inline && actions.Length > 0 ? right - left - actionsWidth - S(Bosluk3) : right - left);
+            over.SetBounds(left, S(Bosluk4), textWidth, S(20));
+            heading.SetBounds(left, over.Bottom + S(Bosluk1), textWidth, (int)Math.Ceiling(heading.Appearance.Font.GetHeight() + S(4)));
+            var bottom = heading.Bottom;
+            if (description is not null)
+            {
+                description.SetBounds(left, heading.Bottom + S(4), textWidth, MetinYuksekligi(description, textWidth));
+                bottom = description.Bottom;
+            }
+            var x = right;
+            var y = inline ? heading.Top + (heading.Height - S(IkincilButonYuksekligi)) / 2 : bottom + S(Bosluk2);
+            foreach (var action in actions.Reverse())
+            {
+                x -= action.Width;
+                action.Location = new Point(Math.Max(left, x), y);
+                x -= S(Bosluk1);
+            }
+            var contentBottom = inline || actions.Length == 0 ? bottom : y + S(IkincilButonYuksekligi);
+            var height = contentBottom + S(Bosluk3) + 1;
+            if (band.Height != height) band.Height = height;
+        }
+
+        band.Resize += (_, _) => Layout();
+        band.DpiChangedAfterParent += (_, _) => Layout();
+        Layout();
+        return band;
+    }
+
+    /// <summary>
+    /// The sign-in composition shared by audience, artist, member and admin
+    /// sign-in: editorial copy on the left, a fixed-width card on the right, the
+    /// pair centred in the window. Narrow windows keep only the card.
+    /// </summary>
+    public static void KimlikDuzeni(PanelControl host, LabelControl eyebrow, LabelControl title, LabelControl info, GlassCardPanel card, Action? relayoutCard = null)
+    {
+        title.Appearance.Font = GorunumYazisi;
+        title.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
+        host.Controls.AddRange([eyebrow, title, info, card]);
+        var lastCardHeight = card.Height;
+
+        void Layout()
+        {
+            int S(int value) => Olcekle(host, value);
+            card.Width = S(KimlikKartGenisligi);
+            relayoutCard?.Invoke();
+            var heroWidth = S(KimlikKartGenisligi);
+            var gap = S(64);
+            var width = host.ClientSize.Width;
+            var twoColumns = width >= heroWidth + gap + card.Width + 2 * S(SayfaKenari);
+            eyebrow.Visible = title.Visible = info.Visible = twoColumns;
+            var cardTop = Math.Max(S(Bosluk4), (host.ClientSize.Height - card.Height) / 2);
+            if (!twoColumns)
+            {
+                card.Location = new Point(Math.Max(S(Bosluk3), (width - card.Width) / 2), cardTop);
+                return;
+            }
+
+            var left = (width - (heroWidth + gap + card.Width)) / 2;
+            title.Width = info.Width = eyebrow.Width = heroWidth;
+            eyebrow.Height = S(20);
+            title.Height = MetinYuksekligi(title, heroWidth);
+            info.Height = MetinYuksekligi(info, heroWidth);
+            var heroHeight = eyebrow.Height + S(Bosluk2) + title.Height + S(Bosluk2) + info.Height;
+            var heroTop = cardTop + Math.Max(0, (card.Height - heroHeight) / 2);
+            eyebrow.Location = new Point(left, heroTop);
+            title.Location = new Point(left, eyebrow.Bottom + S(Bosluk2));
+            info.Location = new Point(left, title.Bottom + S(Bosluk2));
+            card.Location = new Point(left + heroWidth + gap, cardTop);
+        }
+
+        host.Resize += (_, _) => Layout();
+        host.DpiChangedAfterParent += (_, _) => Layout();
+        host.VisibleChanged += (_, _) => Layout();
+        // Cards that grow or shrink (e.g. sign-in ↔ register) stay centred.
+        card.SizeChanged += (_, _) => { if (card.Height != lastCardHeight) { lastCardHeight = card.Height; Layout(); } };
+        Layout();
+    }
+}
+
+/// <summary>
+/// Stacks controls vertically inside a card with consistent 8pt gaps and sizes
+/// the card to its content. Hidden controls take no space.
+/// </summary>
+internal sealed class DikeyYigin
+{
+    private readonly Control _host;
+    private readonly int _padding;
+    private readonly List<(Control Control, int GapBefore, int? Height)> _items = [];
+    private readonly HashSet<Control> _hidden = [];
+
+    public DikeyYigin(Control host, int padding = SayfaDuzeni.KartIcBoslugu)
+    {
+        _host = host;
+        _padding = padding;
+        host.Resize += (_, _) => Yerlestir();
+        host.DpiChangedAfterParent += (_, _) => Yerlestir();
+    }
+
+    /// <summary>Adds a control; wrapped labels without <paramref name="height"/> size to their text.</summary>
+    public DikeyYigin Ekle(Control control, int gapBefore = 0, int? height = null)
+    {
+        _items.Add((control, gapBefore, height));
+        if (!_host.Controls.Contains(control)) _host.Controls.Add(control);
+        return this;
+    }
+
+    /// <summary>Label + editor pair with the standard 8px label gap and 16px field gap.</summary>
+    public DikeyYigin Alan(string label, Control editor, bool first = false, int editorHeight = SayfaDuzeni.AlanYuksekligi)
+    {
+        Ekle(SayfaDuzeni.AlanEtiketi(label), first ? 0 : SayfaDuzeni.Bosluk2, 20);
+        return Ekle(editor, SayfaDuzeni.Bosluk1, editorHeight);
+    }
+
+    public bool BoyutAyarla { get; set; } = true;
+
+    /// <summary>Shows or hides a stacked control and closes the gap it leaves.</summary>
+    public void Goster(Control control, bool visible)
+    {
+        control.Visible = visible;
+        if (visible) _hidden.Remove(control);
+        else _hidden.Add(control);
+        Yerlestir();
+    }
+
+    public void Yerlestir()
+    {
+        int S(int value) => SayfaDuzeni.Olcekle(_host, value);
+        var width = Math.Max(0, _host.ClientSize.Width - 2 * S(_padding));
+        var y = S(_padding);
+        var first = true;
+        foreach (var (control, gap, height) in _items)
+        {
+            if (_hidden.Contains(control)) continue;
+            if (!first) y += S(gap);
+            first = false;
+            var h = height is int fixedHeight ? S(fixedHeight)
+                : control is LabelControl label && label.Appearance.TextOptions.WordWrap == DevExpress.Utils.WordWrap.Wrap
+                    ? SayfaDuzeni.MetinYuksekligi(label, width)
+                    : control is LabelControl single ? (int)Math.Ceiling(single.Appearance.Font.GetHeight()) + S(4)
+                    : control.Height;
+            control.SetBounds(S(_padding), y, width, h);
+            y += h;
+        }
+        if (BoyutAyarla)
+        {
+            var total = y + S(_padding);
+            if (_host.Height != total) _host.Height = total;
+        }
+    }
+}

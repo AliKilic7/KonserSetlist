@@ -43,27 +43,25 @@ internal sealed class FrmTopluluk : XtraForm
         // The app's top navigation bar already offers back, the logo and sign-in,
         // so this page no longer repeats them in a second header. Signed-in
         // members keep a single "Hesabım" shortcut to their profile.
-        var top = new PanelControl { Dock = DockStyle.Top, Height = 124, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Padding = new Padding(32, 24, 32, 16) };
-        var overline = MakeLabel("TOPLULUK", 32, 24, 400, 20, 9, true, Color.FromArgb(215, 38, 30));
-        var pageTitle = MakeLabel("Konser videoları", 32, 48, 800, 48, 28, true, Color.FromArgb(20, 20, 20));
-        var subtitle = MakeLabel("Sahneden anları paylaş, diğer dinleyicilerin videolarını keşfet.", 32, 96, 760, 24, 10, false, Color.FromArgb(104, 104, 104));
-        top.Controls.AddRange([overline, pageTitle, subtitle]);
+        SimpleButton[] headerActions = [];
         if (_session is { IsExpired: false } activeSession)
         {
-            var account = new SimpleButton { Text = "Hesabım", Size = new Size(128, 40), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            var account = new SimpleButton { Text = "Hesabım", Width = 128 };
+            UiTheme.SetSvgIcon(account, "svgimages/business%20objects/bo_user.svg", new Size(16, 16), ImageLocation.MiddleLeft);
             account.Click += (_, _) => NavigateToPage?.Invoke(new FrmUyeProfili(activeSession));
-            top.Resize += (_, _) => account.Location = new Point(top.ClientSize.Width - account.Width - 32, 24);
-            top.Controls.Add(account);
+            headerActions = [account];
         }
+        var top = SayfaDuzeni.BaslikBandi("Topluluk", "Konser videoları",
+            "Sahneden anları paylaş, diğer dinleyicilerin videolarını keşfet.", headerActions);
 
         _feed.Dock = DockStyle.Fill;
         _feed.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
-        _feed.Padding = new Padding(24, 8, 24, 24);
+        _feed.Padding = Padding.Empty;
         _feed.Appearance.BackColor = Color.White;
         _feed.Appearance.Options.UseBackColor = true;
 
         _composer.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
-        _composer.Padding = new Padding(20);
+        _composer.Padding = new Padding(0, 0, 0, 24);
         _composer.Appearance.BackColor = Color.White;
         _composer.Appearance.Options.UseBackColor = true;
         _sidebarCard = BuildSidebar();
@@ -72,13 +70,17 @@ internal sealed class FrmTopluluk : XtraForm
         content.Controls.Add(_feed);
         void LayoutColumns()
         {
-            var wide = content.ClientSize.Width >= 900;
+            int S(int value) => SayfaDuzeni.Olcekle(content, value);
+            var wide = content.ClientSize.Width >= S(900);
             _composer.Dock = wide ? DockStyle.Right : DockStyle.Bottom;
-            _composer.Width = wide ? 368 : content.ClientSize.Width;
-            _composer.Height = wide ? content.ClientSize.Height : 210;
-            _sidebarCard.Width = Math.Max(328, _composer.ClientSize.Width - 40);
+            _composer.Width = wide ? S(400) : content.ClientSize.Width;
+            _composer.Height = wide ? content.ClientSize.Height : Math.Max(S(240), content.ClientSize.Height * 45 / 100);
+            var scrollbar = _composer.VerticalScroll.Visible ? SystemInformation.VerticalScrollBarWidth : 0;
+            var sideMargin = wide ? 0 : S(SayfaDuzeni.SayfaKenari);
+            _sidebarCard.Width = Math.Max(S(296), _composer.ClientSize.Width - sideMargin - S(SayfaDuzeni.SayfaKenari) - scrollbar);
+            _sidebarCard.Location = new Point(sideMargin + _composer.AutoScrollPosition.X, S(SayfaDuzeni.Bosluk3) + _composer.AutoScrollPosition.Y);
             _feed.Dock = wide ? DockStyle.Fill : DockStyle.Top;
-            if (!wide) _feed.Height = Math.Max(320, content.ClientSize.Height - _composer.Height);
+            if (!wide) _feed.Height = Math.Max(S(240), content.ClientSize.Height - _composer.Height);
         }
         content.Resize += (_, _) => LayoutColumns();
         content.Controls.Add(_composer);
@@ -93,76 +95,82 @@ internal sealed class FrmTopluluk : XtraForm
 
     private GlassCardPanel BuildSidebar()
     {
-        var card = new GlassCardPanel { UseAccentFrame = true, Location = new Point(16, 12), Size = new Size(328, 840), Padding = new Padding(16), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
-        var title = MakeLabel("Sen de paylaş", 16, 12, 300, 32, 18, true, Color.FromArgb(20, 20, 20));
-        var accountText = MakeLabel(_session is null ? "Konser anını toplulukla paylaş." : $"Oturum: {_session.Email}", 16, 48, 300, 36, 9, false, Color.FromArgb(104, 104, 104));
-        accountText.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
-        accountText.Appearance.Options.UseTextOptions = true;
+        var card = new GlassCardPanel { UseAccentFrame = true, Location = new Point(SayfaDuzeni.Bosluk3, SayfaDuzeni.Bosluk3), Size = new Size(320, 960) };
+        var signedIn = _session is { IsExpired: false };
+        var accountText = SayfaDuzeni.Aciklama(_session is null ? "Konser anını toplulukla paylaş." : $"Oturum: {_session.Email}");
 
-        var titleLabel = MakeLabel("Video başlığı", 16, 92, 300, 20, 9, true, Color.FromArgb(20, 20, 20));
-        _title.Location = new Point(16, 116);
-        _title.Size = new Size(300, 38);
         _title.Properties.MaxLength = 120;
         _title.Properties.NullValuePrompt = "Sahnedeki anı kısaca anlat";
         _title.Properties.NullValuePromptShowForEmptyValue = true;
-
-        var concertLabel = MakeLabel("Konser (isteğe bağlı)", 16, 164, 300, 20, 9, true, Color.FromArgb(20, 20, 20));
-        _concert.Location = new Point(16, 188);
-        _concert.Size = new Size(300, 38);
         _concert.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
-        var choose = new SimpleButton { Text = "Video dosyası seç", Location = new Point(16, 244), Size = new Size(300, 38) };
+        var choose = SayfaDuzeni.Ikincil(new SimpleButton { Text = "Video dosyası seç" });
+        UiTheme.SetSvgIcon(choose, "svgimages/outlook%20inspired/glyph_video.svg", new Size(16, 16), ImageLocation.MiddleLeft);
         choose.Click += (_, _) => VideoDosyasiSec();
-        _selectedFile.Location = new Point(16, 288);
-        _selectedFile.Size = new Size(300, 32);
         _selectedFile.AutoSizeMode = LabelAutoSizeMode.None;
-        _selectedFile.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
+        _selectedFile.Appearance.Font = SayfaDuzeni.NotYazisi;
+        _selectedFile.Appearance.ForeColor = Color.FromArgb(104, 104, 104);
+        _selectedFile.Appearance.Options.UseFont = true;
+        _selectedFile.Appearance.Options.UseForeColor = true;
+        _selectedFile.Appearance.TextOptions.Trimming = DevExpress.Utils.Trimming.EllipsisPath;
         _selectedFile.Appearance.Options.UseTextOptions = true;
-        _upload.Text = _session is null ? "Giriş yap / Kayıt ol" : "Videoyu paylaş";
-        _upload.Location = new Point(16, 332);
-        _upload.Size = new Size(300, 42);
-        _upload.Appearance.BackColor = Color.FromArgb(215, 38, 30);
-        _upload.Appearance.ForeColor = Color.White;
-        _upload.Appearance.Options.UseBackColor = true;
-        _upload.Appearance.Options.UseForeColor = true;
+        _selectedFile.Text = "Dosya seçilmedi";
+        _upload.Text = signedIn ? "Videoyu paylaş" : "Giriş yap / Kayıt ol";
+        SayfaDuzeni.Birincil(_upload);
 
-        var notice = MakeLabel("MP4, MOV veya WEBM · en fazla 40 MB. Seri numarası gerekmez.", 16, 388, 300, 38, 8, false, Color.FromArgb(104, 104, 104));
-        notice.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
-        notice.Appearance.Options.UseTextOptions = true;
-        var footer = MakeLabel("Uygunsuz içerikler yöneticiler ve yapay zeka tarafından incelenip kaldırılır.", 16, 436, 300, 48, 8, false, Color.FromArgb(104, 104, 104));
-        footer.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
-        footer.Appearance.Options.UseTextOptions = true;
-        var assistantTitle = MakeLabel("Konser Asistanı", 16, 496, 300, 28, 16, true, Color.FromArgb(20, 20, 20));
-        var questions = new[] { "Bu ay hangi konsere gitmeliyim?", "Duman konserinde hangi şarkılar çalınır?", "maNga'nın en sevilen şarkıları hangileri?" };
-        for (var i = 0; i < questions.Length; i++)
+        for (var i = 0; i < AssistantQuestions.Length; i++)
         {
-            var question = questions[i];
-            _assistantQuickQuestions[i] = new SimpleButton { Text = question, Location = new Point(16, 532 + i * 40), Size = new Size(300, 36), Enabled = _session is { IsExpired: false } };
+            var question = AssistantQuestions[i];
+            _assistantQuickQuestions[i] = SayfaDuzeni.Ikincil(new SimpleButton { Text = question, Enabled = signedIn });
+            _assistantQuickQuestions[i].Appearance.Font = SayfaDuzeni.NotYazisi;
+            _assistantQuickQuestions[i].Appearance.Options.UseFont = true;
+            _assistantQuickQuestions[i].Appearance.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Near;
+            _assistantQuickQuestions[i].Appearance.Options.UseTextOptions = true;
             _assistantQuickQuestions[i].Click += async (_, _) => await AsistanaSorAsync(question);
         }
-        _assistantPrompt.Location = new Point(16, 660);
-        _assistantPrompt.Size = new Size(300, 64);
         _assistantPrompt.Properties.NullValuePrompt = "Sorunu yaz…";
         _assistantPrompt.Properties.MaxLength = 800;
-        _assistantPrompt.Enabled = _session is { IsExpired: false };
+        _assistantPrompt.Enabled = signedIn;
         _sendPrompt.Text = "Gönder";
-        _sendPrompt.Location = new Point(16, 732);
-        _sendPrompt.Size = new Size(300, 36);
-        _sendPrompt.Enabled = _session is { IsExpired: false };
+        _sendPrompt.Enabled = signedIn;
         _sendPrompt.Click += async (_, _) => await AsistanaSorAsync();
-        _assistantResponse.Location = new Point(16, 776);
-        _assistantResponse.Size = new Size(300, 112);
         _assistantResponse.Properties.ReadOnly = true;
-        _assistantResponse.Text = _session is { IsExpired: false } ? "Konser ve şarkılar hakkında soru sor." : "Asistanı kullanmak için üye girişi yap.";
-        var groupTitle = MakeLabel("Grubun mu var?", 16, 904, 300, 28, 16, true, Color.FromArgb(20, 20, 20));
-        var groupRequest = new SimpleButton { Text = "Grup başvurusu yap", Location = new Point(16, 940), Size = new Size(300, 40) };
+        _assistantResponse.Text = signedIn ? "Konser ve şarkılar hakkında soru sor." : "Asistanı kullanmak için üye girişi yap.";
+        var groupRequest = SayfaDuzeni.Ikincil(new SimpleButton { Text = "Grup başvurusu yap" });
         groupRequest.Click += async (_, _) => await GrupBasvurusuAsync();
-        card.Size = new Size(328, 1008);
-        card.Controls.AddRange([title, accountText, titleLabel, _title, concertLabel, _concert, choose,
-            _selectedFile, _upload, notice, footer, assistantTitle, _assistantPrompt, _sendPrompt, _assistantResponse]);
-        card.Controls.AddRange(_assistantQuickQuestions);
-        card.Controls.AddRange([groupTitle, groupRequest]);
+
+        var stack = new DikeyYigin(card, SayfaDuzeni.Bosluk3)
+            .Ekle(SayfaDuzeni.Baslik("Sen de paylaş", SayfaDuzeni.BolumBasligiYazisi))
+            .Ekle(accountText, SayfaDuzeni.Bosluk1)
+            .Alan("Video başlığı", _title)
+            .Alan("Konser (isteğe bağlı)", _concert)
+            .Ekle(choose, SayfaDuzeni.Bosluk2, SayfaDuzeni.IkincilButonYuksekligi)
+            .Ekle(_selectedFile, SayfaDuzeni.Bosluk1, 20)
+            .Ekle(_upload, SayfaDuzeni.Bosluk2, SayfaDuzeni.BirincilButonYuksekligi)
+            .Ekle(SayfaDuzeni.Not("MP4, MOV veya WEBM · en fazla 40 MB. Seri numarası gerekmez. Uygunsuz içerikler yöneticiler ve yapay zekâ tarafından incelenip kaldırılır."), SayfaDuzeni.Bosluk1)
+            .Ekle(Ayirici(), SayfaDuzeni.Bosluk3, 1)
+            .Ekle(SayfaDuzeni.Baslik("Konser asistanı", SayfaDuzeni.BolumBasligiYazisi), SayfaDuzeni.Bosluk3)
+            .Ekle(SayfaDuzeni.Aciklama("Hazır sorulardan birini seç ya da kendi sorunu yaz."), SayfaDuzeni.Bosluk1);
+        foreach (var button in _assistantQuickQuestions) stack.Ekle(button, SayfaDuzeni.Bosluk1, SayfaDuzeni.IkincilButonYuksekligi);
+        stack.Ekle(_assistantPrompt, SayfaDuzeni.Bosluk2, 72)
+            .Ekle(_sendPrompt, SayfaDuzeni.Bosluk1, SayfaDuzeni.IkincilButonYuksekligi)
+            .Ekle(_assistantResponse, SayfaDuzeni.Bosluk2, 128)
+            .Ekle(Ayirici(), SayfaDuzeni.Bosluk3, 1)
+            .Ekle(SayfaDuzeni.Baslik("Grubun mu var?", SayfaDuzeni.BolumBasligiYazisi), SayfaDuzeni.Bosluk3)
+            .Ekle(SayfaDuzeni.Aciklama("Grubunu Çal Bakalım'a eklemek için yöneticilere başvur."), SayfaDuzeni.Bosluk1)
+            .Ekle(groupRequest, SayfaDuzeni.Bosluk2, SayfaDuzeni.IkincilButonYuksekligi)
+            .Yerlestir();
         _upload.Click += async (_, _) => await VideoYukleAsync();
         return card;
+    }
+
+    private static readonly string[] AssistantQuestions =
+        ["Bu ay hangi konsere gitmeliyim?", "Duman konserinde hangi şarkılar çalınır?", "maNga'nın en sevilen şarkıları hangileri?"];
+
+    private static PanelControl Ayirici()
+    {
+        var rule = new PanelControl { Height = 1, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.FromArgb(229, 229, 229) } };
+        rule.Appearance.Options.UseBackColor = true;
+        return rule;
     }
 
     private async Task FeedYukleAsync()
@@ -186,15 +194,25 @@ internal sealed class FrmTopluluk : XtraForm
 
     private void FeedGoster()
     {
+        int S(int value) => SayfaDuzeni.Olcekle(_feed, value);
         _feed.SuspendLayout();
-        foreach (Control old in _feed.Controls) old.Dispose();
+        foreach (Control old in _feed.Controls.Cast<Control>().ToList()) old.Dispose();
         _feed.Controls.Clear();
-        var y = 8;
+        var left = S(SayfaDuzeni.SayfaKenari);
+        var scrollbar = SystemInformation.VerticalScrollBarWidth;
+        var width = Math.Max(S(320), _feed.ClientSize.Width - left - S(SayfaDuzeni.Bosluk3) - scrollbar);
+        var y = S(SayfaDuzeni.Bosluk3);
+        var heading = SayfaDuzeni.Etiket(_videos.Count == 0 ? "AKIŞ" : $"AKIŞ · {_videos.Count} VİDEO", SayfaDuzeni.UstEtiketYazisi, Color.FromArgb(104, 104, 104), S(20));
+        heading.SetBounds(left, y, width, S(20));
+        _feed.Controls.Add(heading);
+        y = heading.Bottom + S(SayfaDuzeni.Bosluk2);
         if (_videos.Count == 0)
         {
-            var empty = new GlassCardPanel { UseAccentFrame = false, Location = new Point(16, y), Size = new Size(Math.Max(300, _feed.ClientSize.Width - 56), 104) };
-            var label = MakeLabel("Henüz video yok. İlk paylaşan sen ol!", 24, 32, empty.Width - 48, 32, 11, false, Color.FromArgb(104, 104, 104));
-            empty.Controls.Add(label);
+            var empty = new GlassCardPanel { UseAccentFrame = false, Location = new Point(left, y), Size = new Size(width, S(120)) };
+            new DikeyYigin(empty)
+                .Ekle(SayfaDuzeni.Baslik("Henüz video yok", SayfaDuzeni.BolumBasligiYazisi))
+                .Ekle(SayfaDuzeni.Aciklama("İlk paylaşan sen ol: sağdaki formdan konser videonu yükle."), SayfaDuzeni.Bosluk1)
+                .Yerlestir();
             _feed.Controls.Add(empty);
             UiTheme.Apply(empty);
             _feed.ResumeLayout();
@@ -203,26 +221,51 @@ internal sealed class FrmTopluluk : XtraForm
 
         foreach (var video in _videos.Take(50))
         {
-            var width = Math.Max(300, _feed.ClientSize.Width - 56);
-            var card = new GlassCardPanel { UseAccentFrame = false, Location = new Point(16, y), Size = new Size(width, 164) };
-            var title = MakeLabel(video.Title, 20, 16, width - 40, 32, 16, true, Color.FromArgb(20, 20, 20));
-            var details = MakeLabel($"Topluluk üyesi{(string.IsNullOrWhiteSpace(video.ConcertName) ? "" : " · " + video.ConcertName)} · {video.UploadedAtUtc.ToLocalTime():dd.MM.yyyy}", 20, 52, width - 40, 24, 9, false, Color.FromArgb(104, 104, 104));
-            var stat = MakeLabel($"{video.Likes} beğeni   ·   {video.Comments} yorum", 20, 84, width - 40, 24, 9, true, Color.FromArgb(104, 104, 104));
-            var play = new SimpleButton { Text = "Videoyu izle", Location = new Point(20, 116), Size = new Size(144, 34) };
-            UiTheme.SetSvgIcon(play, "svgimages/media/play.svg", new Size(16, 16), ImageLocation.MiddleLeft);
-            var like = new SimpleButton { Text = video.LikedByMe ? "Beğenmekten vazgeç" : "Beğen", Location = new Point(172, 116), Size = new Size(168, 34) };
-            var comments = new SimpleButton { Text = "Yorumlar", Location = new Point(348, 116), Size = new Size(116, 34) };
-            var report = new SimpleButton { Text = "Şikayet Et", Anchor = AnchorStyles.Top | AnchorStyles.Right, Size = new Size(104, 34), Visible = _session is { IsExpired: false } };
-            report.Location = new Point(width - report.Width - 20, 116);
+            // Image-led metadata card: a red video tile, then title, meta and actions.
+            var card = new GlassCardPanel { UseAccentFrame = false, Location = new Point(left, y), Size = new Size(width, S(168)) };
+            var thumb = new PanelControl
+            {
+                Bounds = new Rectangle(S(24), S(24), S(176), S(120)),
+                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+                Appearance = { BackColor = Color.FromArgb(244, 241, 236) }
+            };
+            thumb.Appearance.Options.UseBackColor = true;
+            var glyph = new PictureEdit { Bounds = new Rectangle(S(64), S(36), S(48), S(48)), Properties = { SizeMode = DevExpress.XtraEditors.Controls.PictureSizeMode.Zoom } };
+            glyph.SvgImage = UiTheme.GetSvgImage("svgimages/outlook%20inspired/glyph_video.svg");
+            glyph.SvgImageSize = new Size(S(40), S(40));
+            thumb.Controls.Add(glyph);
+            var textLeft = thumb.Right + S(SayfaDuzeni.Bosluk3);
+            var textWidth = Math.Max(S(160), width - textLeft - S(SayfaDuzeni.Bosluk3));
+            var meta = SayfaDuzeni.Etiket((string.IsNullOrWhiteSpace(video.ConcertName) ? "TOPLULUK" : video.ConcertName.ToUpper(new System.Globalization.CultureInfo("tr-TR"))) + $" · {video.UploadedAtUtc.ToLocalTime():dd.MM.yyyy}",
+                SayfaDuzeni.UstEtiketYazisi, Color.FromArgb(215, 38, 30), S(20));
+            meta.SetBounds(textLeft, S(24), textWidth, S(20));
+            var title = SayfaDuzeni.Baslik(video.Title, SayfaDuzeni.BolumBasligiYazisi);
+            title.SetBounds(textLeft, meta.Bottom + S(4), textWidth, S(32));
+            var stat = SayfaDuzeni.Not($"{video.Likes} beğeni  ·  {video.Comments} yorum");
+            stat.SetBounds(textLeft, title.Bottom, textWidth, S(20));
+            var buttonTop = card.Height - S(24) - S(40);
+            var play = SayfaDuzeni.Birincil(new SimpleButton { Text = "İzle", Bounds = new Rectangle(textLeft, buttonTop, S(104), S(40)) });
+            UiTheme.SetSvgIcon(play, "svgimages/xaf/action_debug_start.svg", new Size(16, 16), ImageLocation.MiddleLeft);
+            var like = new SimpleButton { Text = video.LikedByMe ? "Beğendin" : "Beğen", Bounds = new Rectangle(play.Right + S(8), buttonTop, S(120), S(40)) };
+            UiTheme.SetSvgIcon(like, video.LikedByMe ? "svgimages/outlook%20inspired/unlike.svg" : "svgimages/icon%20builder/shopping_favorites.svg", new Size(16, 16), ImageLocation.MiddleLeft);
+            like.ToolTip = video.LikedByMe ? "Beğenmekten vazgeç" : "Beğen";
+            var comments = new SimpleButton { Text = "Yorumlar", Bounds = new Rectangle(like.Right + S(8), buttonTop, S(128), S(40)) };
+            UiTheme.SetSvgIcon(comments, "svgimages/icon%20builder/actions_comment.svg", new Size(16, 16), ImageLocation.MiddleLeft);
+            var report = new SimpleButton { Text = "Şikayet et", Size = new Size(S(128), S(40)), Visible = _session is { IsExpired: false } };
+            UiTheme.SetSvgIcon(report, "svgimages/icon%20builder/actions_flag.svg", new Size(16, 16), ImageLocation.MiddleLeft);
+            report.Location = new Point(Math.Max(comments.Right + S(8), width - report.Width - S(24)), buttonTop);
+            if (report.Right > width - S(8)) report.Visible = false;
             play.Click += async (_, _) => await VideoAc(video);
             like.Click += async (_, _) => await BegeniDegistirAsync(video);
             comments.Click += async (_, _) => await YorumlariAcAsync(video);
             report.Click += async (_, _) => await VideoBildirAsync(video);
-            card.Controls.AddRange([title, details, stat, play, like, comments, report]);
+            card.Controls.AddRange([thumb, meta, title, stat, play, like, comments, report]);
             _feed.Controls.Add(card);
             UiTheme.Apply(card);
-            y += card.Height + 16;
+            y += card.Height + S(SayfaDuzeni.Bosluk2);
         }
+        var spacer = new LabelControl { Text = "", Bounds = new Rectangle(left, y, 1, S(SayfaDuzeni.Bosluk3)) };
+        _feed.Controls.Add(spacer);
         _feed.ResumeLayout();
     }
 
