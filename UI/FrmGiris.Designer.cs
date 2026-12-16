@@ -38,7 +38,7 @@ partial class FrmGiris
             Dock = DockStyle.Top,
             Height = 56,
             BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
-            Appearance = { BackColor = Color.FromArgb(12, 15, 31) }
+            Appearance = { BackColor = UiTheme.Background }
         };
         navBar.Appearance.Options.UseBackColor = true;
         backBtn = new SimpleButton
@@ -66,7 +66,9 @@ partial class FrmGiris
         brandLogo = new DevExpress.XtraEditors.PictureEdit
         {
             Location = new Point(120, 12),
-            Size = new Size(144, 32),
+            Size = new Size(114, 32),
+            BackColor = UiTheme.Background,
+            Padding = Padding.Empty,
             Image = Image.FromFile(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "brand-wordmark.png")),
             Properties = { SizeMode = DevExpress.XtraEditors.Controls.PictureSizeMode.Zoom, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder }
         };

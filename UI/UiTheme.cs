@@ -302,6 +302,17 @@ internal static class UiTheme
 
     private static void StyleEditor(BaseEdit editor)
     {
+        if (editor is PictureEdit picture)
+        {
+            picture.Properties.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
+            picture.BackColor = Background;
+            picture.Properties.Appearance.BackColor = Background;
+            picture.Properties.Appearance.BorderColor = Background;
+            picture.Properties.Appearance.Options.UseBackColor = true;
+            picture.Properties.Appearance.Options.UseBorderColor = true;
+            return;
+        }
+
         editor.Properties.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.Simple;
         editor.Properties.Appearance.Font = BodyFont;
         editor.Properties.Appearance.Options.UseFont = true;
