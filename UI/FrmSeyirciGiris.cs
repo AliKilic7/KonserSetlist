@@ -11,6 +11,9 @@ public partial class FrmSeyirciGiris : XtraForm
 {
     private sealed record AktifKonserSatiri(int Id, string Etiket);
 
+    // Shared across page instances so going back and reopening the page does not reset the limit.
+    private static readonly GirisDenemeSiniri SeriDenemeSiniri = new();
+
     private readonly DbContextOptions<KonserDbContext> _options;
     private readonly int? _selectedConcertId;
     private bool _dogrulaniyor;
@@ -115,12 +118,29 @@ public partial class FrmSeyirciGiris : XtraForm
 
         try
         {
+            if (SeriDenemeSiniri.KalanBekleme is { } wait && wait > TimeSpan.Zero)
+            {
+                XtraMessageBox.Show(GirisDenemeSiniri.BeklemeMesaji(wait), "Lütfen bekleyin");
+                return;
+            }
+
             _dogrulaniyor = true;
             girisBtn.Enabled = false;
             UseWaitCursor = true;
             // Bilet doğrulama ve oy, IOyKanali üzerinden yürür: önce API, API'ye ulaşılamazsa yerel veritabanı.
             var kanal = BackendApiClient.SeyirciOyKanaliOlustur(_options);
-            var oturum = await kanal.BiletDogrulaAsync(selectedConcertId, seriNo.Text);
+            OyOturumu oturum;
+            try
+            {
+                oturum = await kanal.BiletDogrulaAsync(selectedConcertId, seriNo.Text);
+            }
+            catch (BiletDogrulanamadiException)
+            {
+                // API tüm red nedenleri için aynı genel mesajı döndürdüğünden her reddedilen deneme sayılır.
+                SeriDenemeSiniri.HataKaydet();
+                throw;
+            }
+            SeriDenemeSiniri.BasariKaydet();
             if (oturum.YedekKanalKullanildi)
                 XtraMessageBox.Show("Oy sunucusuna şu anda ulaşılamıyor. Oyun bu bilgisayardaki veritabanına kaydedilecek.", "Yerel veritabanı kullanılıyor");
             NavigateToPage?.Invoke(new FrmSeyirciOylama(_options, kanal, oturum));

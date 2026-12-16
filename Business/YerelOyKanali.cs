@@ -22,6 +22,8 @@ public sealed class YerelOyKanali(DbContextOptions<KonserDbContext> options) : I
         if (ticket.KonserId != konserId)
             throw new BiletDogrulanamadiException("Bu bilet seçtiğin konsere ait değil. Biletindeki seri numarasını ve konser seçimini kontrol et.");
         var concert = ticket.Konser ?? throw new BiletDogrulanamadiException("Biletin bağlı olduğu konser bulunamadı.");
+        if (ticket.GecersizMi && concert.KonserTarihi.Date >= DateTime.Today)
+            throw new BiletDogrulanamadiException("Bu seri numarası artık geçerli değil; bilet iptal edilmiş ya da yenilenmiş olabilir. Demo biletleri için güncel bilet PDF'indeki seri numarasını kullan.");
         if (ticket.GecersizMi || concert.KonserTarihi.Date < DateTime.Today)
             throw new BiletDogrulanamadiException("Bu konserin tarihi geçti. Bu bilet seri numarası artık oy vermek için kullanılamaz.");
         if (OylamaZamanPenceresi.MesajGetir(concert, DateTime.UtcNow) is { } votingMessage)

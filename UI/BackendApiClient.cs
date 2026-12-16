@@ -113,7 +113,7 @@ internal static class BackendApiClient
     {
         var response = await Http.PostAsJsonAsync(new Uri(BaseUrl(), "api/admin/login"), new { email, password }, cancellationToken);
         if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
-            throw new UnauthorizedAccessException("Admin e-posta adresi veya parolası doğrulanamadı.");
+            throw new UnauthorizedAccessException("Admin e-posta adresi veya parolası doğrulanamadı. Art arda 5 hatalı denemeden sonra hesap 15 dakika kilitlenir.");
         await EnsureSuccess(response, cancellationToken);
         var payload = await response.Content.ReadFromJsonAsync<LoginResponse>(cancellationToken: cancellationToken)
             ?? throw new InvalidOperationException("Backend boş oturum yanıtı verdi.");

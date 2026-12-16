@@ -13,9 +13,11 @@ internal static class CommunityApi
 {
     private static readonly ConcurrentDictionary<string, MemberSession> Sessions = new(StringComparer.Ordinal);
     private static readonly TimeSpan SessionLifetime = TimeSpan.FromHours(12);
+    private static DbContextOptions<KonserDbContext>? _dbOptions;
 
     public static void Map(WebApplication app, DbContextOptions<KonserDbContext> dbOptions, string videoDirectory, HttpClient aiHttpClient, Func<HttpContext, int?> getAdminId)
     {
+        _dbOptions = dbOptions;
         app.MapPost("/api/members/register", async (MemberRegisterRequest request, CancellationToken ct) =>
         {
             var email = NormalizeEmail(request.Email);
@@ -35,8 +37,15 @@ internal static class CommunityApi
         {
             var email = NormalizeEmail(request.Email);
             await using var db = new KonserDbContext(dbOptions);
-            var member = await db.ToplulukHesaplari.SingleOrDefaultAsync(x => x.EpostaNorm == email && x.EtkinMi, ct);
-            if (member is null || !AdminHesabiGuvenligi.SifreyiDogrula(request.Password ?? "", member.SifreHash)) return Results.Unauthorized();
+            var member = await db.ToplulukHesaplari.AsNoTracking().SingleOrDefaultAsync(x => x.EpostaNorm == email && x.EtkinMi, ct);
+            if (member is null)
+            {
+                AdminHesabiGuvenligi.SahteDogrulamaYap(request.Password ?? "");
+                return Results.Unauthorized();
+            }
+            var loginResult = await HesapGirisKilidi.DogrulaAsync(db.ToplulukHesaplari, member,
+                () => AdminHesabiGuvenligi.SifreyiDogrula(request.Password ?? "", member.SifreHash), cancellationToken: ct);
+            if (loginResult != HesapGirisDurumu.Basarili) return Results.Unauthorized();
             return Results.Ok(CreateSession(member));
         }).RequireRateLimiting("login");
 
@@ -322,6 +331,15 @@ internal static class CommunityApi
         {
             Sessions.TryRemove(token, out _);
             return Results.Unauthorized();
+        }
+        // A disabled account loses access at once instead of keeping its session until it expires.
+        await using (var db = new KonserDbContext(_dbOptions!))
+        {
+            if (!await db.ToplulukHesaplari.AsNoTracking().AnyAsync(x => x.Id == session.UserId && x.EtkinMi, ctx.HttpContext.RequestAborted))
+            {
+                Sessions.TryRemove(token, out _);
+                return Results.Unauthorized();
+            }
         }
         return await next(ctx);
     }

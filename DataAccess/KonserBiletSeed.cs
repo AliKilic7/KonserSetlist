@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using KonserSetlist.Business;
 using KonserSetlist.Entities;
 
 namespace KonserSetlist.DataAccess;
@@ -68,6 +69,8 @@ internal static class KonserBiletSeed
             .Select(concert => new { concert.Id, concert.SanatciId })
             .ToList();
 
+        EskiSiraliDemoBiletleriniYenile(db, demoConcerts.Select(concert => concert.Id).ToHashSet());
+
         var usedSerialNumbers = db.Biletler.AsNoTracking()
             .Select(ticket => new { ticket.SeriNo, ticket.OncekiSeriNo })
             .ToList()
@@ -80,18 +83,45 @@ internal static class KonserBiletSeed
             var ticketCount = db.Biletler.Count(x => x.KonserId == concert.Id && !x.GecersizMi);
             while (ticketCount < 100)
             {
-                var number = ticketCount + 1;
-                var serial = $"GS{concert.SanatciId:000}-K{concert.Id:00000}-B{number:000}";
+                // Random suffix: a ticket's serial must not reveal its neighbours' serials.
+                var serial = BiletSeriUretici.DemoSeriUret(concert.SanatciId, concert.Id);
                 while (!usedSerialNumbers.Add(serial))
-                {
-                    number++;
-                    serial = $"GS{concert.SanatciId:000}-K{concert.Id:00000}-B{number:000}";
-                }
+                    serial = BiletSeriUretici.DemoSeriUret(concert.SanatciId, concert.Id);
                 db.Biletler.Add(new Bilet { SeriNo = serial, KonserId = concert.Id });
                 ticketCount++;
             }
             db.SaveChanges();
         }
+    }
+
+    /// <summary>
+    /// Older releases numbered demo tickets sequentially (…-B001, …-B002), so one printed
+    /// ticket revealed every other ticket. Unused tickets of that form are archived the
+    /// same way expired tickets are; the seed then issues random replacements. Used
+    /// tickets and their votes stay untouched, and real (non-demo) concerts are skipped.
+    /// </summary>
+    private static void EskiSiraliDemoBiletleriniYenile(KonserDbContext db, HashSet<int> demoKonserIdleri)
+    {
+        if (demoKonserIdleri.Count == 0) return;
+        var predictable = db.Biletler
+            .Where(ticket => demoKonserIdleri.Contains(ticket.KonserId) && !ticket.GecersizMi && !ticket.OyKullanildiMi)
+            .AsEnumerable()
+            .Where(ticket => BiletSeriUretici.TahminEdilebilirDemoSeriMi(ticket.SeriNo))
+            .ToList();
+        if (predictable.Count == 0) return;
+
+        var used = db.Biletler.AsNoTracking().Select(ticket => ticket.SeriNo).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var ticket in predictable)
+        {
+            var archiveSerial = $"ARSIV-{ticket.Id:000000}";
+            var suffix = 1;
+            while (used.Contains(archiveSerial)) archiveSerial = $"ARSIV-{ticket.Id:000000}-{suffix++:00}";
+            used.Add(archiveSerial);
+            ticket.OncekiSeriNo = ticket.SeriNo;
+            ticket.SeriNo = archiveSerial;
+            ticket.GecersizMi = true;
+        }
+        db.SaveChanges();
     }
 
     private static DateTime[] DemoTarihleriGetir() => [
