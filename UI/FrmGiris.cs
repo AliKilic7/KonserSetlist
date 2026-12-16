@@ -277,13 +277,12 @@ public partial class FrmGiris : XtraForm
         var header = memberBtn.Parent;
         if (header is null) return;
         var right = header.ClientSize.Width - 24;
-        if (adminBtn.Visible)
-        {
-            adminBtn.Left = right - adminBtn.Width;
-            right = adminBtn.Left - 8;
-        }
+        memberBtn.Left = right - memberBtn.Width;
+        right = memberBtn.Left - 8;
         communityBtn.Left = right - communityBtn.Width;
-        memberBtn.Left = communityBtn.Left - memberBtn.Width - 8;
+        right = communityBtn.Left - 8;
+        if (adminBtn.Visible)
+            adminBtn.Left = right - adminBtn.Width;
     }
 
     private void AdminGirisiniTamamla(AdminOturumu session)
