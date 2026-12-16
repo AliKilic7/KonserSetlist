@@ -135,7 +135,7 @@ public class Bilet : IEntity
 }
 public class Oy : IEntity { public int Id { get; set; } public int BiletId { get; set; } public int KonserId { get; set; } public int SarkiId { get; set; } public DateTime OyTarihi { get; set; } = DateTime.UtcNow; }
 
-public class AdminHesabi : IEntity
+public class AdminHesabi : IGirisKilitliHesap
 {
     public int Id { get; set; }
     public string Eposta { get; set; } = "";
@@ -143,6 +143,8 @@ public class AdminHesabi : IEntity
     public string SifreHash { get; set; } = "";
     public DateTime OlusturulduUtc { get; set; } = DateTime.UtcNow;
     public bool EtkinMi { get; set; } = true;
+    public int BasarisizGirisSayisi { get; set; }
+    public DateTime? GirisKilidiBitisUtc { get; set; }
 }
 
 public enum VideoIncelemeDurumu { Bekliyor, Onaylandi, Reddedildi }

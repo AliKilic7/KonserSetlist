@@ -149,7 +149,16 @@ app.MapPost("/api/admin/login", async (AdminLoginRequest request, CancellationTo
     await using var db = new KonserDbContext(dbOptions);
     var email = AdminHesabiGuvenligi.EpostayiNormallestir(request.Email);
     var account = await db.AdminHesaplari.AsNoTracking().SingleOrDefaultAsync(x => x.EpostaNorm == email && x.EtkinMi, cancellationToken);
-    if (account is null || !AdminHesabiGuvenligi.SifreyiDogrula(request.Password, account.SifreHash)) return Results.Unauthorized();
+    if (account is null)
+    {
+        // Same PBKDF2 cost as a real account, so response time does not reveal which e-mails exist.
+        AdminHesabiGuvenligi.SahteDogrulamaYap(request.Password);
+        return Results.Unauthorized();
+    }
+    var loginResult = await HesapGirisKilidi.DogrulaAsync(db.AdminHesaplari, account,
+        () => AdminHesabiGuvenligi.SifreyiDogrula(request.Password, account.SifreHash), cancellationToken: cancellationToken);
+    // Locked and wrong-password answers look the same, so lock state does not confirm an account.
+    if (loginResult != HesapGirisDurumu.Basarili) return Results.Unauthorized();
 
     foreach (var expired in adminSessions.Where(pair => pair.Value.ExpiresAtUtc <= DateTime.UtcNow).Select(pair => pair.Key))
         adminSessions.TryRemove(expired, out _);
@@ -185,7 +194,11 @@ app.MapPost("/api/artists/login-by-email", async (ArtistEmailLoginRequest reques
     var email = AdminHesabiGuvenligi.EpostayiNormallestir(request.Email ?? "");
     await using var db = new KonserDbContext(dbOptions);
     var artist = await db.Sanatcilar.AsNoTracking().SingleOrDefaultAsync(x => x.EpostaNorm == email && email != "", cancellationToken);
-    if (artist is null) return Results.Unauthorized();
+    if (artist is null)
+    {
+        AdminHesabiGuvenligi.SahteDogrulamaYap(request.Password);
+        return Results.Unauthorized();
+    }
     var result = await new SanatciGirisServisi(db).GirisDogrulaAsync(artist.Id, request.Password ?? "");
     if (!result.Basarili) return Results.Unauthorized();
     var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));

@@ -41,7 +41,7 @@ partial class FrmSanatciPaneli
         ClientSize = new Size(1240, 800);
         // Embedded in FrmGiris; the shared header band and the responsive
         // toolbars keep everything reachable down to the shell's minimum size.
-        MinimumSize = new Size(720, 560);
+        MinimumSize = new Size(640, 400);
         AutoScaleMode = AutoScaleMode.Font;
         Padding = Padding.Empty;
         StartPosition = FormStartPosition.CenterParent;

@@ -2,7 +2,7 @@ using KonserSetlist.Interfaces;
 
 namespace KonserSetlist.Entities;
 
-public class ToplulukHesabi : IEntity
+public class ToplulukHesabi : IGirisKilitliHesap
 {
     public int Id { get; set; }
     public string Eposta { get; set; } = "";
@@ -12,6 +12,8 @@ public class ToplulukHesabi : IEntity
     public bool EtkinMi { get; set; } = true;
     public string Rol { get; set; } = "Uye";
     public int? SanatciId { get; set; }
+    public int BasarisizGirisSayisi { get; set; }
+    public DateTime? GirisKilidiBitisUtc { get; set; }
 }
 
 public class VideoYorumu : IEntity
