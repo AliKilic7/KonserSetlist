@@ -15,12 +15,7 @@ internal sealed class FrmUyeProfili : XtraForm
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Font;
 
-        var header = new PanelControl { Dock = DockStyle.Top, Height = 64, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
-        var back = new SimpleButton { Text = "Geri", Location = new Point(24, 12), Size = new Size(88, 40) };
-        UiTheme.SetSvgIcon(back, "svgimages/arrows/prev.svg", new Size(16, 16), ImageLocation.MiddleLeft);
-        back.Click += (_, _) => BackRequested?.Invoke();
-        header.Controls.Add(back);
-
+        // Back navigation comes from the app's top bar; no second header here.
         var body = new KonserArkaPlanPanel { Dock = DockStyle.Fill, Padding = new Padding(24) };
         var card = new GlassCardPanel { Dock = DockStyle.Fill, Padding = new Padding(32), UseAccentFrame = true };
         var heading = new LabelControl { Text = "Üye profili", Location = new Point(32, 32), Size = new Size(560, 48), AutoSizeMode = LabelAutoSizeMode.None };
@@ -45,7 +40,6 @@ internal sealed class FrmUyeProfili : XtraForm
         card.Controls.AddRange([heading, email, theme]);
         body.Controls.Add(card);
         Controls.Add(body);
-        Controls.Add(header);
         UiTheme.Apply(this);
     }
 }

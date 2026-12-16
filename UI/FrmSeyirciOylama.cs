@@ -151,8 +151,7 @@ public partial class FrmSeyirciOylama : XtraForm
                 ?? throw new InvalidOperationException("Biletin bağlı olduğu konser bulunamadı.");
 
             konserBaslik.Text = _konser.KonserAdi;
-            konserBaslik.Text = "ADIM 2 / 2 — Şarkılarını seç";
-            konserDetay.Text = $"{_konser.Sanatci?.Ad}  ·  En fazla {Math.Min(8, _konser.MaxSetlistSarkiSayisi)} şarkı seç. Oyun kesinleşince değiştirilemez.";
+            konserDetay.Text = $"ADIM 2 / 2  ·  {_konser.Sanatci?.Ad}  ·  {_konser.Mekan}\nEn fazla {Math.Min(8, _konser.MaxSetlistSarkiSayisi)} şarkı seç. Oyun gönderilince değiştirilemez.";
 
             var songs = db.Sarkilar
                 .AsNoTracking()
@@ -192,9 +191,10 @@ public partial class FrmSeyirciOylama : XtraForm
         secimBilgisi.Text = count > limit
             ? $"{count} / {limit} şarkı · Limiti aşan seçimi azalt"
             : $"{count} / {limit} şarkı seçildi";
+        // Theme-aware colors: plain white text was invisible on the light card.
         secimBilgisi.Appearance.ForeColor = count > limit
-            ? Color.FromArgb(255, 190, 112)
-            : Color.White;
+            ? UiTheme.Primary
+            : UiTheme.TextColor;
         secimBilgisi.Appearance.Options.UseForeColor = true;
         gonder.Enabled = count > 0 && count <= limit;
     }

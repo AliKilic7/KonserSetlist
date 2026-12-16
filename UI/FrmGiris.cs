@@ -27,7 +27,6 @@ public partial class FrmGiris : XtraForm
         brandLogo.Click += (_, _) => AnaSayfayaDon();
         _history.Add(homePage);
         seyirciBtn.Click += (_, _) => NavigateToPage(new FrmSeyirciGiris(_options));
-        watchVideosBtn.Click += (_, _) => NavigateToPage(new FrmTopluluk(null));
         sanatciBtn.Click += (_, _) => NavigateToPage(new FrmSanatciGiris(_options));
         backBtn.Click += (_, _) => GoBack();
         forwardBtn.Click += (_, _) => GoForward();
@@ -40,6 +39,8 @@ public partial class FrmGiris : XtraForm
         };
         memberBtn.Click += (_, _) => NavigateToPage(new FrmUyeGirisi());
         communityBtn.Click += (_, _) => NavigateToPage(new FrmTopluluk(null));
+        if (homeLayout.Controls.Find("upcomingConcerts", false).FirstOrDefault() is PanelControl upcomingPanel)
+            upcomingPanel.Resize += (_, _) => UpcomingKartlariniYerlestir(upcomingPanel);
         Load += (_, _) =>
         {
             AktifKonserleriYukle();
@@ -90,10 +91,10 @@ public partial class FrmGiris : XtraForm
         {
             var tile = new PanelControl
             {
-                Location = new Point(0, index * 40),
-                Size = new Size(liveConcerts.ClientSize.Width, 36),
+                Location = new Point(0, index * 44),
+                Size = new Size(liveConcerts.ClientSize.Width, 40),
                 BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.Simple,
-                Appearance = { BackColor = Color.FromArgb(57, 61, 66), BorderColor = Color.FromArgb(74, 79, 85) }
+                Appearance = { BackColor = Color.FromArgb(244, 241, 236), BorderColor = UiTheme.Hairline }
             };
             tile.Appearance.Options.UseBackColor = true;
             tile.Appearance.Options.UseBorderColor = true;
@@ -109,20 +110,20 @@ public partial class FrmGiris : XtraForm
             var name = new LabelControl
             {
                 Text = $"{concert.Sanatci?.Ad ?? "Sanatçı"}",
-                Location = new Point(12, 3),
-                Size = new Size(tile.Width - 24, 16),
+                Location = new Point(16, 2),
+                Size = new Size(tile.Width - 24, 18),
                 AutoSizeMode = LabelAutoSizeMode.None,
-                Appearance = { Font = new Font("Segoe UI", 8.5F, FontStyle.Bold), ForeColor = Color.White }
+                Appearance = { Font = new Font("Segoe UI", 9.5F, FontStyle.Bold), ForeColor = Color.FromArgb(20, 20, 20) }
             };
             name.Appearance.Options.UseFont = true;
             name.Appearance.Options.UseForeColor = true;
             var details = new LabelControl
             {
                 Text = $"{concert.Mekan}  ·  {concert.KonserTarihi:dd.MM.yyyy}",
-                Location = new Point(12, 18),
-                Size = new Size(tile.Width - 24, 14),
+                Location = new Point(16, 20),
+                Size = new Size(tile.Width - 24, 16),
                 AutoSizeMode = LabelAutoSizeMode.None,
-                Appearance = { Font = new Font("Segoe UI", 7.5F), ForeColor = Color.FromArgb(185, 190, 196) }
+                Appearance = { Font = new Font("Segoe UI", 8.5F), ForeColor = Color.FromArgb(104, 104, 104) }
             };
             details.Appearance.Options.UseFont = true;
             details.Appearance.Options.UseForeColor = true;
@@ -143,7 +144,7 @@ public partial class FrmGiris : XtraForm
             Text = message,
             Dock = DockStyle.Fill,
             AutoSizeMode = LabelAutoSizeMode.None,
-            Appearance = { Font = new Font("Segoe UI", 9F), ForeColor = Color.FromArgb(185, 190, 196) }
+            Appearance = { Font = new Font("Segoe UI", 9F), ForeColor = Color.FromArgb(104, 104, 104) }
         };
         empty.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
         empty.Appearance.Options.UseTextOptions = true;
@@ -174,11 +175,12 @@ public partial class FrmGiris : XtraForm
 
         if (concerts.Count == 0)
         {
-            panel.Controls.Add(new LabelControl { Text = "Yaklaşan konser yok.", Dock = DockStyle.Fill });
+            var empty = new LabelControl { Text = "Yaklaşan konser yok.", Dock = DockStyle.Fill };
+            panel.Controls.Add(empty);
+            UiTheme.Apply(empty);
             return;
         }
 
-        var width = Math.Max(280, (panel.ClientSize.Width - 32) / 3);
         for (var index = 0; index < concerts.Count; index++)
         {
             var concert = concerts[index];
@@ -186,15 +188,34 @@ public partial class FrmGiris : XtraForm
             {
                 Tag = concert.Id,
                 Text = $"{concert.KonserTarihi:dd.MM.yyyy}   ·   {concert.Sanatci?.Ad ?? "Sanatçı"}\n{concert.Mekan}",
-                Location = new Point(index * (width + 16), 0),
-                Size = new Size(width, 88),
                 Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), BackColor = Color.White, ForeColor = Color.FromArgb(20, 20, 20) }
             };
             tile.Appearance.Options.UseFont = true;
             tile.Appearance.Options.UseBackColor = true;
             tile.Appearance.Options.UseForeColor = true;
+            tile.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
+            tile.Appearance.Options.UseTextOptions = true;
             tile.Click += (_, _) => NavigateToPage(new FrmSeyirciGiris(_options, (int)tile.Tag));
             panel.Controls.Add(tile);
+            // Tiles are created after the form theme pass; style them so they
+            // match the active light/dark palette instead of the raw skin.
+            UiTheme.Apply(tile);
+        }
+        UpcomingKartlariniYerlestir(panel);
+    }
+
+    private static void UpcomingKartlariniYerlestir(PanelControl panel)
+    {
+        var tiles = panel.Controls.OfType<SimpleButton>().ToList();
+        if (tiles.Count == 0) return;
+        // Narrow windows stack the tiles instead of pushing the third one off-screen.
+        var threeColumns = panel.ClientSize.Width >= 3 * 240 + 32;
+        var width = threeColumns ? (panel.ClientSize.Width - 32) / 3 : panel.ClientSize.Width;
+        var tileHeight = threeColumns ? 88 : 64;
+        for (var index = 0; index < tiles.Count; index++)
+        {
+            tiles[index].Location = threeColumns ? new Point(index * (width + 16), 0) : new Point(0, index * (tileHeight + 8));
+            tiles[index].Size = new Size(width, tileHeight);
         }
     }
 

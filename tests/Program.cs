@@ -49,6 +49,7 @@ var checks = new (string Name, Func<Task> Run)[]
     ("setlist AI açıklama alanı kullanılmadığında grid için yer bırakır", AiSetlistOutputStartsCollapsed),
     ("sanatçı paneli ana pencerenin içerik alanına sığacak minimum ölçü kullanır", ArtistPanelFitsMainWindow),
     ("seyirci oylama ekranında konser adı ve detayları ayrı okunaklı hiyerarşide gösterilir", AudienceVoteScreenHasClearHierarchy),
+    ("arayüzde okunmayan renkler ve tekrarlanan gezinme butonları kalmaz", UiAvoidsUnreadableColorsAndDuplicateButtons),
     ("demo seed her gruba 3 konser ve konser başına 100 bilet verir, tekrar çalışınca çoğaltmaz", DemoSeedIsCompleteAndIdempotent),
     ("demo bilet seed'i gerçek konserlere sahte bilet eklemez", DemoSeedLeavesRealConcertsWithoutTickets),
     ("süresi geçen oylanmamış demo konser yeni seri numaralarıyla yenilenir", ExpiredDemoConcertRenewsWithoutVoteHistory),
@@ -863,6 +864,31 @@ static Task ArtistPanelFitsMainWindow()
            panelMinimum.Width <= mainMinimum.Width - 16 &&
            panelMinimum.Height <= mainMinimum.Height - 40 - 56,
         "Dock edilen sanatçı ekranının minimum ölçüsü ana pencerenin minimum içerik alanına sığmalıydı.");
+    return Task.CompletedTask;
+}
+
+static Task UiAvoidsUnreadableColorsAndDuplicateButtons()
+{
+    var ui = Path.Combine(FindProjectRoot(), "UI");
+    string Read(string name) => File.ReadAllText(Path.Combine(ui, name));
+    var theme = Read("UiTheme.cs");
+    Assert(theme.Contains("!plainLabel.Appearance.Options.UseForeColor", StringComparison.Ordinal) &&
+           theme.Contains("fixedLabel.Appearance.TextOptions.WordWrap", StringComparison.Ordinal),
+        "Renk verilmemiş etiketler tema metin rengini almalı ve sabit boyutlu etiketler kırpılmadan sarmalıydı.");
+    Assert(!Read("FrmSeyirciGiris.Designer.cs").Contains("preserve-foreground", StringComparison.Ordinal),
+        "Açık temada beyaz zemin üstünde beyaz başlık kalmamalıydı.");
+    Assert(!Read("FrmSeyirciOylama.cs").Contains(": Color.White;", StringComparison.Ordinal) &&
+           !Read("FrmSeyirciOylama.Designer.cs").Contains("Color.FromArgb(34, 37, 42)", StringComparison.Ordinal),
+        "Oylama ekranındaki seçim bilgisi ve video paneli temaya uygun okunur renkler kullanmalıydı.");
+    Assert(!Read("FrmAdminPaneli.cs").Contains("Appearance.OddRow.BackColor", StringComparison.Ordinal),
+        "Admin tablosu açık temada koyu satır zemini kullanmamalıydı.");
+    Assert(!Read("FrmGiris.Designer.cs").Contains("watchVideosBtn", StringComparison.Ordinal) &&
+           !Read("FrmTopluluk.cs").Contains("Text = \"Geri\"", StringComparison.Ordinal) &&
+           !Read("FrmUyeProfili.cs").Contains("Text = \"Geri\"", StringComparison.Ordinal) &&
+           !Read("FrmAdminAiInceleme.cs").Contains("Text = \"Geri\"", StringComparison.Ordinal),
+        "Üst gezinme çubuğundaki geri/videolar butonları sayfa içinde tekrarlanmamalıydı.");
+    Assert(Read("FrmTopluluk.cs").Contains("await GrupBasvurusuAsync()", StringComparison.Ordinal),
+        "Grup başvurusu akışı üyelere bir butonla açılmalıydı.");
     return Task.CompletedTask;
 }
 
