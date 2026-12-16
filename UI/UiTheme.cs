@@ -106,6 +106,16 @@ internal static class UiTheme
             if (control is MemoEdit memo) StyleMemo(memo);
             if (control is PanelControl panel && control is not GlassCardPanel && control is not KonserArkaPlanPanel)
                 StylePanel(panel);
+            // Flat panels pass their Flat look down to children. Editors, grids
+            // and scroll hosts follow the app skin directly, so dropdown arrows,
+            // borders and scrollbars use the WXI light/dark palette everywhere.
+            if (control is BaseEdit or GridControl or XtraScrollableControl &&
+                control is DevExpress.LookAndFeel.ISupportLookAndFeel skinned &&
+                control is not PictureEdit)
+            {
+                skinned.LookAndFeel.UseDefaultLookAndFeel = true;
+                skinned.LookAndFeel.ParentLookAndFeel = UserLookAndFeel.Default;
+            }
         }
     }
 
@@ -419,6 +429,26 @@ internal static class UiTheme
         ApplyRoundedRegion(button, 4);
     }
 
+    private static readonly ConditionalWeakTable<GridView, object> HeaderPaintedViews = new();
+
+    /// <summary>
+    /// Skins ignore the header BackColor, which left a cold white header row on
+    /// cream pages. Paint the theme surface, a hairline, then the caption and
+    /// sort/filter glyphs.
+    /// </summary>
+    private static void PaintColumnHeader(object? sender, DevExpress.XtraGrid.Views.Grid.ColumnHeaderCustomDrawEventArgs e)
+    {
+        if (e.Column is null) return;
+        e.Cache.FillRectangle(HeaderSurface, e.Bounds);
+        e.Cache.FillRectangle(Hairline, new Rectangle(e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Width, 1));
+        e.Appearance.ForeColor = Text;
+        e.Appearance.DrawString(e.Cache, e.Info.Caption, e.Info.CaptionRect);
+        foreach (DevExpress.Utils.Drawing.DrawElementInfo item in e.Info.InnerElements)
+            if (item.Visible && item.ElementInfo is not null)
+                DevExpress.Utils.Drawing.ObjectPainter.DrawObject(e.Cache, item.ElementPainter, item.ElementInfo);
+        e.Handled = true;
+    }
+
     private static bool ColorsAreClose(Color first, Color second) =>
         Math.Abs(first.R - second.R) <= 2 &&
         Math.Abs(first.G - second.G) <= 2 &&
@@ -524,6 +554,11 @@ internal static class UiTheme
         view.Appearance.SelectedRow.Options.UseBackColor = true;
         view.Appearance.SelectedRow.Options.UseForeColor = true;
         view.Appearance.SelectedRow.Options.UseFont = true;
+        if (HeaderPaintedViews.TryGetValue(view, out _) is false)
+        {
+            HeaderPaintedViews.Add(view, new object());
+            view.CustomDrawColumnHeader += PaintColumnHeader;
+        }
         // Selection while the grid is not focused (was the skin's light blue).
         view.Appearance.HideSelectionRow.BackColor = view.Appearance.SelectedRow.BackColor;
         view.Appearance.HideSelectionRow.ForeColor = Text;
