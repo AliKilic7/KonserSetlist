@@ -41,7 +41,7 @@ partial class FrmSanatciPaneli
         ClientSize = new Size(1240, 800);
         // Embedded in FrmGiris; the shared header band and the responsive
         // toolbars keep everything reachable down to the shell's minimum size.
-        MinimumSize = new Size(720, 560);
+        MinimumSize = new Size(640, 400);
         AutoScaleMode = AutoScaleMode.Font;
         Padding = Padding.Empty;
         StartPosition = FormStartPosition.CenterParent;
@@ -182,10 +182,15 @@ partial class FrmSanatciPaneli
         gridCard.Controls.Add(grid);
         gridCard.Controls.Add(setlistSure);
         gridCard.Controls.Add(output);
-        setlistPage.Controls.Add(gridCard);
-        setlistPage.Controls.Add(scheduleRow);
-        setlistPage.Controls.Add(setlistMetrics);
-        setlistPage.Controls.Add(setlistToolbar);
+        // The setlist tab scrolls on short windows so the grid card keeps a
+        // usable height under the toolbars instead of collapsing to nothing.
+        var setlistContent = new PanelControl { BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
+        setlistContent.Controls.Add(gridCard);
+        setlistContent.Controls.Add(scheduleRow);
+        setlistContent.Controls.Add(setlistMetrics);
+        setlistContent.Controls.Add(setlistToolbar);
+        // Grid card: 32 padding + 40 duration line + 200 rows.
+        setlistPage.Controls.Add(SayfaDuzeni.KaydirilabilirGovde(setlistContent, 272));
 
         // ── Bilet aktarım kapısı ─────────────────────────────────────────
         biletKonserSec = new LookUpEdit { Enabled = false };
@@ -352,12 +357,21 @@ partial class FrmSanatciPaneli
         valueLabel = SayfaDuzeni.Etiket("—", new Font("Segoe UI", 18F, FontStyle.Bold), Color.FromArgb(20, 20, 20), 32);
         var value = valueLabel;
         card.Controls.AddRange([accent, caption, valueLabel]);
-        card.Resize += (_, _) =>
+        // Laid out now and on every size/DPI change: SetBounds on an unchanged
+        // size raises no Resize, which left the labels at (0, 0) under the accent.
+        void Layout()
         {
             int S(int v) => SayfaDuzeni.Olcekle(card, v);
-            caption.SetBounds(S(16), S(12), card.ClientSize.Width - S(24), S(20));
-            value.SetBounds(S(16), S(32), card.ClientSize.Width - S(24), S(32));
-        };
+            accent.Width = S(4);
+            var left = S(4) + S(12);
+            var width = Math.Max(1, card.ClientSize.Width - left - S(8));
+            caption.SetBounds(left, S(10), width, S(20));
+            value.SetBounds(left, S(30), width, Math.Max(S(32), card.ClientSize.Height - S(34)));
+        }
+        card.Resize += (_, _) => Layout();
+        card.DpiChangedAfterParent += (_, _) => Layout();
+        card.HandleCreated += (_, _) => Layout();
+        Layout();
         return card;
     }
 }

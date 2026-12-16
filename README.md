@@ -49,7 +49,7 @@ dotnet restore CalBakalim.csproj
 dotnet run --project CalBakalim.csproj
 ```
 
-Uygulama veritabanını `%LOCALAPPDATA%\KonserSetlist\konser-setlist.db` altında hazırlar. İlk açılışta demo sanatçı, konser, bilet ve repertuvar verileri eklenir. Deneme biletleri ve grup giriş bilgileri uygulamanın yerel olarak ürettiği `Biletler-ve-Sifreler.pdf` dosyasında bulunur; bu dosya gizli bilgi içerir ve repoya eklenmemelidir.
+Uygulama veritabanını `%LOCALAPPDATA%\KonserSetlist\konser-setlist.db` altında hazırlar. İlk açılışta demo sanatçı, konser, bilet ve repertuvar verileri eklenir. Deneme biletleri ve grup giriş bilgileri uygulamanın yerel olarak ürettiği `%LOCALAPPDATA%\KonserSetlist\Biletler-ve-Sifreler.pdf` dosyasında bulunur. Demo bilet seri numaraları rastgele bir sonek taşır (ör. `GS001-K00001-7KQ4-XM2P`), grup şifreleri de ilk açılışta rastgele üretilir; kaynak kodda şifre veya sabit seri numarası yoktur. Grup ilk girişte şifresini değiştirir. PDF gizli bilgi içerir; repoya eklenmemeli, uygulama klasörüne de kopyalanmaz.
 
 Veri klasörünü yalnız geçerli PowerShell oturumu için değiştirmek isterseniz:
 
@@ -65,7 +65,7 @@ Windows dağıtım klasörünü üretmek için proje kökünde:
 dotnet publish CalBakalim.csproj -p:PublishProfile=CalBakalim-win-x64
 ```
 
-`publish\CalBakalim` klasörünü bir bütün olarak saklayın ve içindeki `CalBakalim.exe` dosyasına çift tıklayın. Paket DevExpress bağımlılıklarını içerir; Windows'ta .NET 10 Desktop Runtime gerekir. Bilet PDF'si uygulamanın yanına yazılır. Gerçek veritabanı ise uyumluluk için `%LOCALAPPDATA%\KonserSetlist` içinde kalır; uygulama yeni sürüme ait desteklenen şema güncellemelerini açılışta, önceden yedek alarak uygular.
+`publish\CalBakalim` klasörünü bir bütün olarak saklayın ve içindeki `CalBakalim.exe` dosyasına çift tıklayın. Paket DevExpress bağımlılıklarını içerir; Windows'ta .NET 10 Desktop Runtime gerekir. Bilet ve şifre PDF'si uygulama klasörüne değil, `%LOCALAPPDATA%\KonserSetlist` içine yazılır; böylece klasör paylaşıldığında şifreler sızmaz. Gerçek veritabanı ise uyumluluk için `%LOCALAPPDATA%\KonserSetlist` içinde kalır; uygulama yeni sürüme ait desteklenen şema güncellemelerini açılışta, önceden yedek alarak uygular.
 
 ## API'yi çalıştırma
 
@@ -117,6 +117,17 @@ dotnet run --project tests/KonserSetlist.RegressionChecks.csproj
 ```
 
 Kontroller oy tekilliği, bilet ve konser uygunluğu, setlist sınırları ve eşitlik sırası, şema yükseltmeleri, CSV aktarımı, yedekleme, UI kuralları ve API güvenlik sınırlarının bir bölümünü kapsar.
+
+### Sürekli entegrasyon (GitHub Actions)
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) her `main` gönderiminde ve her pull request'te `windows-latest` üzerinde masaüstü uygulamasını ve API'yi derler, ardından regresyon kontrollerini çalıştırır. Kontrollerden biri başarısız olursa iş kırmızıya döner.
+
+DevExpress 25.x paketleri nuget.org'dan indirildiği için özel NuGet feed anahtarı gerekmez. Derleme yalnızca DevExpress lisans anahtarını ister:
+
+1. DevExpress hesabınızdaki **.NET License Key** değerini kopyalayın (NuGet feed URL'si değil).
+2. GitHub'da **Settings → Secrets and variables → Actions → New repository secret** ile `DEVEXPRESS_LICENSE_KEY` adlı bir secret ekleyin ve anahtarı değer olarak yapıştırın.
+
+İş akışı bu secret'ı `DevExpress_License` ortam değişkenine aktarır. Secret eklenmezse derleme DevExpress lisans uyarılarıyla yine çalışır ancak lisanssız (deneme) çıktısı üretir. Anahtarı depoya, iş akışı dosyasına veya loglara yazmayın.
 
 ## Güvenlik ve canlıya geçiş
 

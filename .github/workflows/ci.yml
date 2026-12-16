@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Derleme ve regresyon kontrolleri
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      NUGET_PACKAGES: ${{ github.workspace }}\.nuget\packages
+      # DevExpress 25.x paketleri nuget.org'dadır; derleme lisans anahtarını bu değişkenden okur.
+      # Secret tanımlı değilse derleme DX1000/DX1001 uyarısıyla yine de çalışır.
+      DevExpress_License: ${{ secrets.DEVEXPRESS_LICENSE_KEY }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: NuGet önbelleği
+        uses: actions/cache@v6
+        with:
+          path: ${{ github.workspace }}\.nuget\packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Lisans anahtarı durumu
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:DevExpress_License)) {
+            Write-Output "::warning title=DevExpress lisansı::DEVEXPRESS_LICENSE_KEY secret'ı tanımlı değil; derleme deneme (trial) uyarılarıyla çalışacak."
+          } else {
+            Write-Output "DevExpress lisans anahtarı secret'tan okundu."
+          }
+
+      - name: Paketleri geri yükle
+        shell: pwsh
+        run: |
+          foreach ($project in 'CalBakalim.csproj', 'Backend/KonserSetlist.Api.csproj', 'tests/KonserSetlist.RegressionChecks.csproj') {
+            dotnet restore $project
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: Masaüstü uygulamasını derle
+        run: dotnet build CalBakalim.csproj --no-restore
+
+      - name: API'yi derle
+        run: dotnet build Backend/KonserSetlist.Api.csproj --no-restore
+
+      - name: Regresyon kontrollerini çalıştır
+        run: dotnet run --project tests/KonserSetlist.RegressionChecks.csproj --no-restore

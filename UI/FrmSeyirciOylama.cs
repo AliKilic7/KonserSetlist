@@ -194,7 +194,7 @@ public partial class FrmSeyirciOylama : XtraForm
             : $"{count} / {limit} şarkı seçildi";
         // Theme-aware colors: plain white text was invisible on the light card.
         secimBilgisi.Appearance.ForeColor = count > limit
-            ? UiTheme.Primary
+            ? UiTheme.PrimaryText
             : UiTheme.TextColor;
         secimBilgisi.Appearance.Options.UseForeColor = true;
         gonder.Enabled = count > 0 && count <= limit;

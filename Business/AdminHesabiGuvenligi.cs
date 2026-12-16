@@ -17,6 +17,12 @@ public static class AdminHesabiGuvenligi
         return $"pbkdf2-sha256${Iterations}${Convert.ToBase64String(salt)}${Convert.ToBase64String(hash)}";
     }
 
+    // Hash of a random value nobody knows; only used to spend the same time as a real check.
+    private static readonly Lazy<string> SahteHash = new(() => SifreHashle(Convert.ToBase64String(RandomNumberGenerator.GetBytes(24))));
+
+    /// <summary>Runs a full PBKDF2 check that always fails, for sign-in attempts on unknown accounts.</summary>
+    public static void SahteDogrulamaYap(string? password) => _ = SifreyiDogrula(password ?? "", SahteHash.Value);
+
     public static bool SifreyiDogrula(string password, string storedHash)
     {
         try

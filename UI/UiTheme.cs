@@ -15,23 +15,33 @@ namespace KonserSetlist.UI;
 internal static class UiTheme
 {
     private static bool _darkMode = ReadSavedMode();
-    internal static Color Background => _darkMode ? Color.FromArgb(20, 20, 20) : Color.White;
-    private static Color HeaderSurface => _darkMode ? Color.FromArgb(20, 20, 20) : Color.White;
-    internal static Color Surface => _darkMode ? Color.FromArgb(28, 28, 28) : Color.White;
-    private static Color SurfaceAlternate => _darkMode ? Color.FromArgb(28, 28, 28) : Color.FromArgb(244, 241, 236);
-    private static Color SurfaceRaised => _darkMode ? Color.FromArgb(42, 42, 42) : Color.FromArgb(235, 232, 227);
+    // Light mode is a warm cream canvas with slightly lighter cream cards (Ali, 2026-12-16).
+    private static readonly Color CreamCanvas = Color.FromArgb(248, 243, 233);
+    private static readonly Color CreamCard = Color.FromArgb(255, 252, 246);
+    private static readonly Color CreamPaper = Color.FromArgb(239, 231, 216);
+    private static readonly Color CreamRaised = Color.FromArgb(231, 222, 205);
+    private static readonly Color CreamHairline = Color.FromArgb(226, 217, 201);
+    internal static Color Background => _darkMode ? Color.FromArgb(20, 20, 20) : CreamCanvas;
+    private static Color HeaderSurface => _darkMode ? Color.FromArgb(20, 20, 20) : CreamCanvas;
+    internal static Color Surface => _darkMode ? Color.FromArgb(28, 28, 28) : CreamCard;
+    // Dark "paper" must differ from the dark card (28) so a light → dark → light
+    // round trip can tell the two apart again.
+    private static Color SurfaceAlternate => _darkMode ? Color.FromArgb(35, 35, 35) : CreamPaper;
+    private static Color SurfaceRaised => _darkMode ? Color.FromArgb(42, 42, 42) : CreamRaised;
     internal static Color Primary => Color.FromArgb(215, 38, 30);
     /// <summary>Red used for text (eyebrows, step markers). Dark mode lifts it so small bold labels keep 4.5:1 on anthracite.</summary>
     internal static Color PrimaryText => _darkMode ? Color.FromArgb(240, 84, 76) : Color.FromArgb(215, 38, 30);
     private static Color Secondary => _darkMode ? Color.FromArgb(183, 187, 192) : Color.FromArgb(20, 20, 20);
-    private static Color QuietButton => _darkMode ? Color.FromArgb(57, 61, 66) : Color.FromArgb(244, 241, 236);
-    internal static Color Hairline => _darkMode ? Color.FromArgb(42, 42, 42) : Color.FromArgb(229, 229, 229);
+    private static Color QuietButton => _darkMode ? Color.FromArgb(57, 61, 66) : CreamPaper;
+    internal static Color Hairline => _darkMode ? Color.FromArgb(42, 42, 42) : CreamHairline;
     private static Color Text => _darkMode ? Color.White : Color.FromArgb(20, 20, 20);
     private static Color MutedText => _darkMode ? Color.FromArgb(176, 176, 176) : Color.FromArgb(104, 104, 104);
     /// <summary>Primary readable text color for the active light/dark mode.</summary>
     internal static Color TextColor => Text;
     /// <summary>Secondary label color that keeps readable contrast in both modes.</summary>
     internal static Color MutedTextColor => MutedText;
+    /// <summary>Quiet "paper" fill for secondary buttons and strips.</summary>
+    internal static Color PaperColor => QuietButton;
     private static readonly Color LegacyPrimary = Color.FromArgb(191, 48, 111);
     private static readonly Font BodyFont = new("Segoe UI", 10F, FontStyle.Regular, GraphicsUnit.Point);
     private static readonly Font GridHeaderFont = new("Segoe UI", 9.5F, FontStyle.Bold, GraphicsUnit.Point);
@@ -147,7 +157,11 @@ internal static class UiTheme
         // legacy palette or a second toggle leaves stale dark surfaces behind.
         if (ColorsAreClose(color, Color.FromArgb(20, 20, 20))) return Background;
         if (ColorsAreClose(color, Color.FromArgb(28, 28, 28))) return Surface;
-        if (ColorsAreClose(color, Color.FromArgb(42, 42, 42)) || ColorsAreClose(color, Color.FromArgb(229, 229, 229))) return Hairline;
+        if (ColorsAreClose(color, Color.FromArgb(35, 35, 35))) return SurfaceAlternate;
+        if (ColorsAreClose(color, Color.FromArgb(42, 42, 42)) || ColorsAreClose(color, Color.FromArgb(229, 229, 229)) || ColorsAreClose(color, CreamHairline)) return Hairline;
+        if (ColorsAreClose(color, CreamCanvas)) return Background;
+        if (ColorsAreClose(color, CreamCard)) return Surface;
+        if (ColorsAreClose(color, CreamPaper)) return SurfaceAlternate;
         if (ColorsAreClose(color, Color.FromArgb(9, 12, 27)) || ColorsAreClose(color, Color.FromArgb(44, 47, 51))) return Background;
         if (ColorsAreClose(color, Color.FromArgb(12, 15, 31)) || ColorsAreClose(color, Color.FromArgb(16, 18, 37)) || ColorsAreClose(color, Color.FromArgb(37, 40, 44))) return HeaderSurface;
         if (ColorsAreClose(color, Color.White)) return _darkMode ? Background : Surface;
@@ -188,9 +202,16 @@ internal static class UiTheme
     /// transparent so the button surface shows through. The result is still an
     /// <see cref="SvgImage"/>, so it stays sharp at every DPI.
     /// </summary>
-    public static SvgImage? GetTintedSvgImage(string resourceKey, Color color)
+    public static SvgImage? GetTintedSvgImage(string resourceKey, Color color) => GetTintedSvgImage(resourceKey, color, null);
+
+    /// <summary>
+    /// Like <see cref="GetTintedSvgImage(string, Color)"/>, but white details
+    /// become <paramref name="cutout"/> instead of transparent. Status icons use
+    /// white so the "!" inside a warning triangle stays visible.
+    /// </summary>
+    public static SvgImage? GetTintedSvgImage(string resourceKey, Color color, Color? cutout)
     {
-        var cacheKey = (resourceKey, color.ToArgb());
+        var cacheKey = (resourceKey + (cutout is { } c ? "|" + c.ToArgb() : ""), color.ToArgb());
         if (TintedIcons.TryGetValue(cacheKey, out var cached)) return cached;
         SvgImage? tinted = null;
         var source = GetSvgImage(resourceKey);
@@ -200,8 +221,12 @@ internal static class UiTheme
             source.Save(original);
             var xml = System.Text.Encoding.UTF8.GetString(original.ToArray());
             var hex = $"#{color.R:X2}{color.G:X2}{color.B:X2}";
+            var cut = cutout is { } white ? $"#{white.R:X2}{white.G:X2}{white.B:X2}" : "none";
             xml = System.Text.RegularExpressions.Regex.Replace(xml, "#[0-9A-Fa-f]{6}\\b",
-                match => string.Equals(match.Value, "#FFFFFF", StringComparison.OrdinalIgnoreCase) ? "none" : hex);
+                match => string.Equals(match.Value, "#FFFFFF", StringComparison.OrdinalIgnoreCase) ? cut : hex);
+            // Shapes without a fill attribute default to black: give the root a
+            // fill so they inherit the tint (some fluent icons stayed black in dark mode).
+            xml = System.Text.RegularExpressions.Regex.Replace(xml, "<svg\\b(?![^>]*\\bfill=)", $"<svg fill=\"{hex}\"", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1));
             using var recolored = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml));
             tinted = SvgImage.FromStream(recolored);
         }
@@ -315,7 +340,7 @@ internal static class UiTheme
             : SurfaceRaised;
         var pressedColor = isPrimaryAction
             ? Color.FromArgb(176, 32, 24)
-            : _darkMode ? Color.FromArgb(48, 51, 56) : Color.FromArgb(225, 221, 215);
+            : _darkMode ? Color.FromArgb(48, 51, 56) : Color.FromArgb(222, 212, 193);
 
         button.LookAndFeel.UseDefaultLookAndFeel = false;
         button.LookAndFeel.Style = LookAndFeelStyle.Flat;

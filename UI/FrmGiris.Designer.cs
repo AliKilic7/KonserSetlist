@@ -285,13 +285,17 @@ partial class FrmGiris
             var cardWidth = twoColumns ? availableWidth - leftWidth - gap : availableWidth;
             var top = (int)Math.Round(32 * scale);
             var left = Math.Max(padding, (pageWidth - availableWidth) / 2);
-            var cardTop = twoColumns ? top : top + (int)Math.Round(600 * scale);
+            // Single column (small windows): the hero drops its top offset and the
+            // vote card follows the subtitle directly, so "Şimdi oy ver" and the
+            // ticket button stay above the fold at 960×640.
+            var heroTop = twoColumns ? top + (int)Math.Round(144 * scale) : top;
+            var cardTop = twoColumns ? top : heroTop + (int)Math.Round(232 * scale);
             homeLayout.Width = pageWidth;
-            brand.Location = new Point(left, top + (int)Math.Round(144 * scale));
+            brand.Location = new Point(left, heroTop);
             brand.Size = new Size(leftWidth, (int)Math.Round(28 * scale));
-            title.Location = new Point(left, top + (int)Math.Round(192 * scale));
+            title.Location = new Point(left, heroTop + (int)Math.Round(40 * scale));
             title.Size = new Size(leftWidth, (int)Math.Round(96 * scale));
-            subtitle.Location = new Point(left, top + (int)Math.Round(312 * scale));
+            subtitle.Location = new Point(left, heroTop + (int)Math.Round(144 * scale));
             subtitle.Size = new Size(leftWidth, (int)Math.Round(96 * scale));
             card.Location = new Point(twoColumns ? left + leftWidth + gap : left, cardTop);
             card.Size = new Size(cardWidth, (int)Math.Round(504 * scale));

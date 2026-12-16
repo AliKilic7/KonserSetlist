@@ -72,7 +72,7 @@ internal sealed class TemaliMesajDialog : XtraForm
             {
                 // Tinted copy keeps the tone colour in both light and dark mode
                 // (Full colorization followed the light skin and turned black).
-                SvgImage = UiTheme.GetTintedSvgImage(ToneIconResource(tone), ToneColor(tone)) ?? UiTheme.GetSvgImage(ToneIconResource(tone)),
+                SvgImage = UiTheme.GetTintedSvgImage(ToneIconResource(tone), ToneColor(tone), Color.White) ?? UiTheme.GetSvgImage(ToneIconResource(tone)),
                 SvgImageSize = new Size(32, 32),
                 SvgImageColorizationMode = DevExpress.Utils.SvgImageColorizationMode.None,
                 Alignment = ContentAlignment.MiddleCenter

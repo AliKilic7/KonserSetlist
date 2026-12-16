@@ -160,6 +160,8 @@ internal static class CommunityApiClient
     private static async Task<MemberSession> AuthenticateAsync(string route, string email, string password, CancellationToken cancellationToken)
     {
         using var response = await Http.PostAsJsonAsync(new Uri(BaseUrl(), route), new { email, password }, cancellationToken);
+        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            throw new UnauthorizedAccessException("E-posta veya parola yanlış. Art arda 5 hatalı denemeden sonra hesap 15 dakika kilitlenir.");
         await EnsureSuccessAsync(response, cancellationToken);
         var payload = await response.Content.ReadFromJsonAsync<MemberLoginResponse>(cancellationToken: cancellationToken)
             ?? throw new InvalidOperationException("Backend oturum yanıtı vermedi.");

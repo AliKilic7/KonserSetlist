@@ -202,7 +202,7 @@ internal sealed class FrmTopluluk : XtraForm
         var scrollbar = SystemInformation.VerticalScrollBarWidth;
         var width = Math.Max(S(320), _feed.ClientSize.Width - left - S(SayfaDuzeni.Bosluk3) - scrollbar);
         var y = S(SayfaDuzeni.Bosluk3);
-        var heading = SayfaDuzeni.Etiket(_videos.Count == 0 ? "AKIŞ" : $"AKIŞ · {_videos.Count} VİDEO", SayfaDuzeni.UstEtiketYazisi, Color.FromArgb(104, 104, 104), S(20));
+        var heading = SayfaDuzeni.Etiket(_videos.Count == 0 ? "AKIŞ" : $"AKIŞ · {_videos.Count} VİDEO", SayfaDuzeni.UstEtiketYazisi, UiTheme.MutedTextColor, S(20));
         heading.SetBounds(left, y, width, S(20));
         _feed.Controls.Add(heading);
         y = heading.Bottom + S(SayfaDuzeni.Bosluk2);
@@ -222,6 +222,9 @@ internal sealed class FrmTopluluk : XtraForm
         foreach (var video in _videos.Take(50))
         {
             // Image-led metadata card: a red video tile, then title, meta and actions.
+            // Narrow feed column (small windows): drop the thumbnail tile and use
+            // an icon-only report button so the title and all actions stay visible.
+            var compact = width < S(640);
             var card = new GlassCardPanel { UseAccentFrame = false, Location = new Point(left, y), Size = new Size(width, S(168)) };
             var thumb = new PanelControl
             {
@@ -234,7 +237,8 @@ internal sealed class FrmTopluluk : XtraForm
             glyph.SvgImage = UiTheme.GetSvgImage("svgimages/outlook%20inspired/glyph_video.svg");
             glyph.SvgImageSize = new Size(S(40), S(40));
             thumb.Controls.Add(glyph);
-            var textLeft = thumb.Right + S(SayfaDuzeni.Bosluk3);
+            thumb.Visible = !compact;
+            var textLeft = compact ? S(SayfaDuzeni.Bosluk3) : thumb.Right + S(SayfaDuzeni.Bosluk3);
             var textWidth = Math.Max(S(160), width - textLeft - S(SayfaDuzeni.Bosluk3));
             var meta = SayfaDuzeni.Etiket((string.IsNullOrWhiteSpace(video.ConcertName) ? "TOPLULUK" : video.ConcertName.ToUpper(new System.Globalization.CultureInfo("tr-TR"))) + $" · {video.UploadedAtUtc.ToLocalTime():dd.MM.yyyy}",
                 SayfaDuzeni.UstEtiketYazisi, Color.FromArgb(215, 38, 30), S(20));
@@ -247,12 +251,13 @@ internal sealed class FrmTopluluk : XtraForm
             var play = SayfaDuzeni.Birincil(new SimpleButton { Text = "İzle", Bounds = new Rectangle(textLeft, buttonTop, S(104), S(40)) });
             UiTheme.SetSvgIcon(play, "svgimages/xaf/action_debug_start.svg", new Size(16, 16), ImageLocation.MiddleLeft);
             var like = new SimpleButton { Text = video.LikedByMe ? "Beğendin" : "Beğen", Bounds = new Rectangle(play.Right + S(8), buttonTop, S(120), S(40)) };
-            UiTheme.SetSvgIcon(like, video.LikedByMe ? "svgimages/outlook%20inspired/unlike.svg" : "svgimages/icon%20builder/shopping_favorites.svg", new Size(16, 16), ImageLocation.MiddleLeft);
+            UiTheme.SetSvgIcon(like, video.LikedByMe ? "svgimages/diagramicons/check.svg" : "svgimages/icon%20builder/shopping_favorites.svg", new Size(16, 16), ImageLocation.MiddleLeft);
             like.ToolTip = video.LikedByMe ? "Beğenmekten vazgeç" : "Beğen";
             var comments = new SimpleButton { Text = "Yorumlar", Bounds = new Rectangle(like.Right + S(8), buttonTop, S(128), S(40)) };
             UiTheme.SetSvgIcon(comments, "svgimages/icon%20builder/actions_comment.svg", new Size(16, 16), ImageLocation.MiddleLeft);
-            var report = new SimpleButton { Text = "Şikayet et", Size = new Size(S(128), S(40)), Visible = _session is { IsExpired: false } };
-            UiTheme.SetSvgIcon(report, "svgimages/icon%20builder/actions_flag.svg", new Size(16, 16), ImageLocation.MiddleLeft);
+            var report = new SimpleButton { Text = compact ? "" : "Şikayet et", Size = new Size(compact ? S(40) : S(128), S(40)), Visible = _session is { IsExpired: false } };
+            UiTheme.SetSvgIcon(report, "svgimages/icon%20builder/actions_flag.svg", new Size(16, 16), compact ? ImageLocation.MiddleCenter : ImageLocation.MiddleLeft);
+            report.ToolTip = "Şikayet et";
             report.Location = new Point(Math.Max(comments.Right + S(8), width - report.Width - S(24)), buttonTop);
             if (report.Right > width - S(8)) report.Visible = false;
             play.Click += async (_, _) => await VideoAc(video);
