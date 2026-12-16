@@ -344,12 +344,12 @@ partial class FrmGiris
             var scale = homeLayout.DeviceDpi / 96f;
             var padding = (int)Math.Round(32 * scale);
             var gap = (int)Math.Round(32 * scale);
-            var availableWidth = Math.Max(0, homePage.ClientSize.Width - padding * 2);
+            var availableWidth = Math.Max(0, Math.Min(homePage.ClientSize.Width - padding * 2, (int)Math.Round(1200 * scale)));
             var twoColumns = availableWidth >= (int)Math.Round(1040 * scale);
             var leftWidth = twoColumns ? Math.Min((int)Math.Round(480 * scale), (availableWidth - gap) * 55 / 100) : availableWidth;
             var cardWidth = twoColumns ? Math.Min((int)Math.Round(440 * scale), availableWidth - leftWidth - gap) : availableWidth;
             var top = (int)Math.Round(32 * scale);
-            var left = padding;
+            var left = Math.Max(padding, (homePage.ClientSize.Width - availableWidth) / 2 + padding);
             var cardTop = twoColumns ? top : top + (int)Math.Round(600 * scale);
             homeLayout.Width = Math.Max(720, homePage.ClientSize.Width);
             title.Location = new Point(left, top + (int)Math.Round(88 * scale));
