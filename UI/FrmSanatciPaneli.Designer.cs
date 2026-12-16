@@ -42,7 +42,7 @@ partial class FrmSanatciPaneli
         Height = 900;
         // This XtraForm is embedded in FrmGiris beneath its 54px navigation bar.
         // Keep its minimum within the parent viewport at the app's minimum size.
-        MinimumSize = new Size(1100, 600);
+        MinimumSize = new Size(640, 400);
         AutoScaleMode = AutoScaleMode.Font;
         Padding = Padding.Empty;
         StartPosition = FormStartPosition.CenterParent;

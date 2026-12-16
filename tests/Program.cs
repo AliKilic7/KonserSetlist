@@ -601,11 +601,15 @@ static Task AuthScreensUseResponsiveCenteredLayouts()
     var main = File.ReadAllText(Path.Combine(uiDirectory, "FrmGiris.Designer.cs"));
     var artist = File.ReadAllText(Path.Combine(uiDirectory, "FrmSanatciGiris.Designer.cs"));
     var audience = File.ReadAllText(Path.Combine(uiDirectory, "FrmSeyirciGiris.Designer.cs"));
-    foreach (var source in new[] { main, artist, audience })
+    foreach (var source in new[] { artist, audience })
         Assert(source.Contains("ClientSize.Width - compositionWidth", StringComparison.Ordinal) &&
                source.Contains(".Resize +=", StringComparison.Ordinal) &&
                source.Contains("DeviceDpi / 96f", StringComparison.Ordinal),
             "Her giriş düzeni kullanılabilir alana ve DPI ölçeğine göre yeniden ortalanmalıydı.");
+    Assert(main.Contains("homeLayout.Resize +=", StringComparison.Ordinal) &&
+           main.Contains("DeviceDpi / 96f", StringComparison.Ordinal) &&
+           main.Contains("(pageWidth - availableWidth) / 2", StringComparison.Ordinal),
+        "Ana sayfa kompozisyonu kullanılabilir alana ve DPI ölçeğine göre yeniden ortalanmalıydı.");
     Assert(main.Contains("Font = new Font(\"Segoe UI\", 42F, FontStyle.Bold)", StringComparison.Ordinal) &&
            artist.Contains("Font = new Font(\"Segoe UI\", 26F, FontStyle.Bold)", StringComparison.Ordinal) &&
            audience.Contains("Font = new Font(\"Segoe UI\", 26F, FontStyle.Bold)", StringComparison.Ordinal),
@@ -708,10 +712,10 @@ static Task ThemeSupportsLightAndDarkModes()
 {
     var root = FindProjectRoot();
     var theme = File.ReadAllText(Path.Combine(root, "UI", "UiTheme.cs"));
-    var main = File.ReadAllText(Path.Combine(root, "UI", "FrmGiris.cs"));
+    var profile = File.ReadAllText(Path.Combine(root, "UI", "FrmUyeProfili.cs"));
     Assert(theme.Contains("ToggleMode()", StringComparison.Ordinal) && theme.Contains("ui-theme.txt", StringComparison.Ordinal) &&
            theme.Contains("Color.FromArgb(44, 47, 51)", StringComparison.Ordinal) && theme.Contains("Color.FromArgb(215, 38, 30)", StringComparison.Ordinal) &&
-           main.Contains("UiTheme.ToggleMode()", StringComparison.Ordinal),
+           profile.Contains("UiTheme.ToggleMode()", StringComparison.Ordinal),
         "Kullanıcı açık ve antrasit-kırmızı koyu tema arasında geçebilmeli ve seçimi saklanmalı.");
     return Task.CompletedTask;
 }
@@ -839,10 +843,19 @@ static Task ArtistPanelFitsMainWindow()
 {
     var designer = File.ReadAllText(Path.Combine(FindProjectRoot(), "UI", "FrmSanatciPaneli.Designer.cs"));
     var mainDesigner = File.ReadAllText(Path.Combine(FindProjectRoot(), "UI", "FrmGiris.Designer.cs"));
-    Assert(designer.Contains("MinimumSize = new Size(1100, 600)", StringComparison.Ordinal) &&
-           mainDesigner.Contains("MinimumSize = new Size(1140, 700)", StringComparison.Ordinal) &&
-           mainDesigner.Contains("Height = 56", StringComparison.Ordinal),
-        "Dock edilen sanatçı ekranının minimum yüksekliği ana pencere ve navigasyon alanından küçük olmalıydı.");
+    static Size ReadMinimumSize(string source)
+    {
+        var match = Regex.Match(source, @"^\s*MinimumSize\s*=\s*new Size\((\d+),\s*(\d+)\);", RegexOptions.Multiline | RegexOptions.CultureInvariant);
+        if (!match.Success) throw new InvalidOperationException("Form minimum boyutu bulunamadı.");
+        return new Size(int.Parse(match.Groups[1].Value), int.Parse(match.Groups[2].Value));
+    }
+    var panelMinimum = ReadMinimumSize(designer);
+    var mainMinimum = ReadMinimumSize(mainDesigner);
+    // Pencere kenarlığı (~16px), başlık çubuğu (~40px) ve 56px navigasyon şeridi ana pencere minimumundan düşülür.
+    Assert(mainDesigner.Contains("Height = 56", StringComparison.Ordinal) &&
+           panelMinimum.Width <= mainMinimum.Width - 16 &&
+           panelMinimum.Height <= mainMinimum.Height - 40 - 56,
+        "Dock edilen sanatçı ekranının minimum ölçüsü ana pencerenin minimum içerik alanına sığmalıydı.");
     return Task.CompletedTask;
 }
 
