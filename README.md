@@ -7,6 +7,7 @@
 ## Özellikler
 
 - **Seyirci oylaması:** Bilet seri numarası konserle eşleştirilir; bilet başına tek oy kullanımı uygulanır. Konser limiti ve oylama saatleri hem ekranda hem iş kurallarında denetlenir.
+- **Telefonla oylama (QR):** Sanatçı panelindeki **Telefonla oylama QR** düğmesi seçili konserin QR kodunu gösterir. Seyirci kodu okutup biletindeki seri numarasını telefonda girer; masaüstü oylaması aynen çalışmaya devam eder.
 - **Sanatçı paneli:** Repertuvar ve konser yönetimi, oy sırasına göre setlist, eşit oy tercihi, şarkı eleme, setlist kesinleştirme ve PDF/Excel dışa aktarımı.
 - **Bilet aktarımı:** Yetkili bilet sağlayıcısından alınan CSV dosyasını konserle eşleştirme, önizleme, iptal/iade listesi ve işlem geçmişi. CSV aktarımı sağlayıcıda satış veya iptal doğrulaması yapmaz.
 - **Admin paneli:** Admin hesabı ve grup oluşturma, admin AI özeti, şifreli veritabanı yedeği, video moderasyonu, video şikayetleri ve grup başvurularında insan kararı.
@@ -66,6 +67,19 @@ dotnet publish CalBakalim.csproj -p:PublishProfile=CalBakalim-win-x64
 ```
 
 `publish\CalBakalim` klasörünü bir bütün olarak saklayın ve içindeki `CalBakalim.exe` dosyasına çift tıklayın. Paket DevExpress bağımlılıklarını içerir; Windows'ta .NET 10 Desktop Runtime gerekir. Bilet ve şifre PDF'si uygulama klasörüne değil, `%LOCALAPPDATA%\KonserSetlist` içine yazılır; böylece klasör paylaşıldığında şifreler sızmaz. Gerçek veritabanı ise uyumluluk için `%LOCALAPPDATA%\KonserSetlist` içinde kalır; uygulama yeni sürüme ait desteklenen şema güncellemelerini açılışta, önceden yedek alarak uygular.
+
+## Telefonla QR oylaması (yerel ağ)
+
+Masaüstü uygulaması yerel API'yi açarken onu aynı Wi-Fi ağındaki telefonlara da açar. Bilgisayar dışından gelen isteklere yalnız `/oy/` sayfası, `POST /api/tickets/validate` ve `POST /api/votes` açıktır; admin, sanatçı, topluluk ve video uçları yalnız bu bilgisayardan kullanılabilir. QR kodu sadece `http://<bilgisayarın-yerel-IP'si>:5147/oy/?konser=<id>` adresini taşır; bilet seri numarası veya oy yetkisi içermez. Oy kuralları (tek kullanımlık 10 dakikalık belirteç, konser limiti, oylama saatleri, bilet başına tek oy) masaüstüyle aynı iş katmanından geçer.
+
+Sunum/demo kontrol listesi:
+
+1. Bilgisayarı ve telefonu aynı ağa bağlayın. Okul/kampüs Wi-Fi'leri cihazların birbirini görmesini çoğu zaman engeller; en güvenlisi telefonun hotspot'unu açıp bilgisayarı ona bağlamaktır.
+2. Uygulamayı açın. Windows Güvenlik Duvarı `dotnet` için izin sorarsa **Özel ağlar**'a izin verin. Bunu sunumdan önce bir kez yapın.
+3. Sanatçı panelinde konseri seçin, **Oylama açık** işaretli olsun ve **Telefonla oylama QR**'a basın. Pencerede "Sunucu hazır" yazmalıdır.
+4. Telefon kamerasıyla QR'ı okutun, bilet seri numarasını girin, şarkıları seçip oy verin. Sanatçı paneli birkaç saniye içinde yeni oyları gösterir.
+
+Ağ çalışmazsa masaüstündeki **Biletinle oy ver** akışı aynen kullanılabilir. Yerel ağ erişimini kapatmak için uygulamayı `KONSERSETLIST_SEYIRCI_AGI=0` ortam değişkeniyle başlatın. QR'da başka bir adres (ör. HTTPS'li sunucu) gösterilecekse `KONSERSETLIST_PUBLIC_VOTE_URL` ayarlanabilir.
 
 ## API'yi çalıştırma
 

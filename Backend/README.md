@@ -34,7 +34,8 @@ Grup hesabı açılırken API sunucusu geçici ilk giriş parolasını SMTP ile 
 - `GET /api/artists`, `POST /api/artists/login`
 - `POST /api/artists/login-by-email`
 - `GET /api/artist/me`, `POST /api/artist/password`, `GET /api/artist/dashboard`, `POST /api/artist/ai/setlist-order`, `POST /api/artist/ai/cover-suggestions`
-- `POST /api/tickets/validate`, `POST /api/votes`
+- `POST /api/tickets/validate` (isteğe bağlı `concertId`: QR'daki konserle eşleşmeyen bilet reddedilir), `POST /api/votes`
+- `GET /oy/?konser={id}`: telefon tarayıcısı için seyirci oylama sayfası (`wwwroot/oy`). Satır içi betik/stil kullanmaz, katı CSP ile sunulur ve seri numarasını tarayıcıda saklamaz.
 - `POST /api/tickets/ai/video-titles`, `POST /api/tickets/ai/song-suggestions`, `POST /api/tickets/videos`
 - `POST /api/members/register`, `POST /api/members/login`, `POST /api/members/logout`
 - `GET /api/community/videos`, `GET /api/community/videos/{id}/content`, `POST /api/community/videos`
@@ -43,6 +44,10 @@ Grup hesabı açılırken API sunucusu geçici ilk giriş parolasını SMTP ile 
 - Admin: `GET /api/admin/reports`, `GET /api/admin/group-requests`, `POST /api/admin/reports/{id}/decision`, `POST /api/admin/group-requests/{id}/decision`
 
 Admin, üye ve grup girişlerinde art arda 5 hatalı parola hesabı 15 dakika kilitler; kilitli ve yanlış parola yanıtları aynıdır, kayıtlı olmayan e-postalarda da aynı maliyette parola kontrolü yapılır. Devre dışı bırakılan üyenin oturumu bir sonraki istekte düşer. Admin ve sanatçı uçları 30 dakikalık bearer oturumu gerektirir. Oturumlar `POST /api/admin/logout` ve `POST /api/artist/logout` ile iptal edilebilir. Admin geçici grup parolasını yalnız oluşturma yanıtında görür; sanatçı ilk girişte parolasını değiştirmeden diğer panel uçlarını kullanamaz. Bilet doğrulama, 10 dakika geçerli rastgele bir oy belirteci üretir; `/api/votes` seri numarası yerine bu belirteci alır ve ilk denemede tüketir. Oy yazımı mevcut transaction, bilet kilidi ve konser/şarkı kontrollerini kullanır. Oy belirteçleri API belleğinde saklanır; API yeniden başlatılırsa seyirci bileti yeniden doğrular. Masaüstü oy ekranı bu API uçlarını henüz kullanmıyor ve yerel SQLite ile çalışıyor; internete açılmadan önce kalan veri erişimleri sunucuya taşınmalıdır.
+
+### Yerel ağ seyirci modu
+
+`KONSERSETLIST_SEYIRCI_AGI=1` ile başlatılan API (masaüstü uygulaması yerel API'yi `http://0.0.0.0:5147` üzerinde böyle başlatır) loopback dışından gelen istekleri süzer: yalnız `/oy/` sayfası, `/health`, `POST /api/tickets/validate` ve `POST /api/votes` yanıt verir; diğer tüm uçlar 404 döner. Bu mod yerel ağda sunum/etkinlik içindir; internete açık kurulumda HTTPS, reverse proxy ve yukarıdaki koruma sınırları yine gerekir.
 
 ## AI önerileri ve moderasyon
 

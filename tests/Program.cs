@@ -117,7 +117,10 @@ var checks = new (string Name, Func<Task> Run)[]
     ("oyu olmayan şarkı silinebilir", UnvotedSongCanBeDeleted),
     ("başka grubun repertuvarındaki şarkı silinemez", OtherArtistSongCannotBeDeleted),
     ("başka grubun repertuvarındaki şarkı düzenlenemez", OtherArtistSongCannotBeEdited),
-    ("438 şarkının her birinde süre ve kaynak bağlantısı vardır", SongDurationCatalogIsComplete)
+    ("438 şarkının her birinde süre ve kaynak bağlantısı vardır", SongDurationCatalogIsComplete),
+    ("telefon oylama QR adresi yalnız sayfa ve konser numarası taşır, geçersiz adresleri reddeder", VoteQrAddressCarriesOnlyConcert),
+    ("yerel ağ oylaması dış isteklere yalnız seyirci sayfasını ve oy uçlarını açar", LanVotingExposesOnlyAudienceEndpoints),
+    ("telefon oylama sayfası seri numarasını saklamaz ve mevcut tek kullanımlık oy belirtecini kullanır", MobileVotePageUsesOneTimeToken)
 };
 
 var selectedChecks = args.Length == 0
@@ -902,6 +905,70 @@ static Task AudienceVoteScreenHasClearHierarchy()
            form.Contains("konserBaslik.Text = _konser.KonserAdi", StringComparison.Ordinal) &&
            form.Contains("konserDetay.Text =", StringComparison.Ordinal),
         "Konser adı, sanatçı/mekan ve seçim limiti ayrı başlık katmanlarında görünmeliydi.");
+    return Task.CompletedTask;
+}
+
+static Task VoteQrAddressCarriesOnlyConcert()
+{
+    var url = KonserSetlist.UI.OylamaQrBaglantisi.AdresOlustur(new Uri("http://192.168.1.25:5147/"), 3);
+    Assert(url.AbsoluteUri == "http://192.168.1.25:5147/oy/?konser=3", $"QR adresi beklenen biçimde değil: {url.AbsoluteUri}");
+    var configured = KonserSetlist.UI.OylamaQrBaglantisi.AdresOlustur(new Uri("https://konser.example.com/cal/?seri=GIZLI#x"), 12);
+    Assert(configured.AbsoluteUri == "https://konser.example.com/cal/oy/?konser=12",
+        $"Ayarlı kök adresteki sorgu ve parça QR'a taşınmamalıydı: {configured.AbsoluteUri}");
+    AssertThrows<ArgumentOutOfRangeException>(() => KonserSetlist.UI.OylamaQrBaglantisi.AdresOlustur(new Uri("http://192.168.1.25:5147/"), 0));
+    AssertThrows<ArgumentException>(() => KonserSetlist.UI.OylamaQrBaglantisi.AdresOlustur(new Uri("ftp://192.168.1.25/"), 3));
+    AssertThrows<ArgumentException>(() => KonserSetlist.UI.OylamaQrBaglantisi.AdresOlustur(new Uri("http://kullanici:parola@192.168.1.25:5147/"), 3));
+    Assert(KonserSetlist.UI.OylamaQrBaglantisi.OzelAgAdresiMi(IPAddress.Parse("192.168.43.10")) &&
+           KonserSetlist.UI.OylamaQrBaglantisi.OzelAgAdresiMi(IPAddress.Parse("10.0.0.4")) &&
+           KonserSetlist.UI.OylamaQrBaglantisi.OzelAgAdresiMi(IPAddress.Parse("172.20.1.1")) &&
+           !KonserSetlist.UI.OylamaQrBaglantisi.OzelAgAdresiMi(IPAddress.Parse("172.32.1.1")) &&
+           !KonserSetlist.UI.OylamaQrBaglantisi.OzelAgAdresiMi(IPAddress.Parse("8.8.8.8")) &&
+           !KonserSetlist.UI.OylamaQrBaglantisi.OzelAgAdresiMi(IPAddress.Loopback),
+        "Yalnız özel yerel ağ IPv4 adresleri QR için seçilmeliydi.");
+    return Task.CompletedTask;
+}
+
+static Task LanVotingExposesOnlyAudienceEndpoints()
+{
+    var root = FindProjectRoot();
+    var backend = File.ReadAllText(Path.Combine(root, "Backend", "Program.cs"));
+    var desktop = File.ReadAllText(Path.Combine(root, "Program.cs"));
+    var allowStart = backend.IndexOf("static bool SeyirciAgYoluIzinli", StringComparison.Ordinal);
+    var allowEnd = backend.IndexOf("static bool VideoBiletGecerli", allowStart, StringComparison.Ordinal);
+    var allowList = allowStart >= 0 && allowEnd > allowStart ? backend[allowStart..allowEnd] : "";
+    Assert(backend.Contains("KONSERSETLIST_SEYIRCI_AGI", StringComparison.Ordinal) &&
+           backend.Contains("!IPAddress.IsLoopback(remote) && !SeyirciAgYoluIzinli(context.Request)", StringComparison.Ordinal),
+        "Yerel ağ modunda bilgisayar dışından gelen istekler süzülmeliydi.");
+    Assert(allowList.Contains("/api/tickets/validate", StringComparison.Ordinal) && allowList.Contains("/api/votes", StringComparison.Ordinal) &&
+           !allowList.Contains("/api/admin", StringComparison.Ordinal) && !allowList.Contains("/api/artist", StringComparison.Ordinal) &&
+           !allowList.Contains("/api/community", StringComparison.Ordinal) && !allowList.Contains("/api/tickets/videos", StringComparison.Ordinal),
+        "Yerel ağa yalnız seyirci oylama uçları açılmalıydı; admin, sanatçı, topluluk ve video uçları kapalı kalmalıydı.");
+    Assert(backend.Contains("request.ConcertId is { } expectedConcertId && ticket.KonserId != expectedConcertId", StringComparison.Ordinal),
+        "QR'daki konser ile bilet konseri uyuşmazsa doğrulama reddedilmeliydi.");
+    Assert(desktop.Contains("start.Environment[\"KONSERSETLIST_SEYIRCI_AGI\"] = \"1\"", StringComparison.Ordinal) &&
+           desktop.Contains("else start.ArgumentList.Add(ApiAddress);", StringComparison.Ordinal),
+        "Masaüstü API'yi yerel ağ moduna yalnız süzgeç bayrağıyla açmalı ve kapatılabilmeliydi.");
+    return Task.CompletedTask;
+}
+
+static Task MobileVotePageUsesOneTimeToken()
+{
+    var web = Path.Combine(FindProjectRoot(), "Backend", "wwwroot", "oy");
+    var html = File.ReadAllText(Path.Combine(web, "index.html"));
+    var script = File.ReadAllText(Path.Combine(web, "oy.js"));
+    var csproj = File.ReadAllText(Path.Combine(FindProjectRoot(), "Backend", "KonserSetlist.Api.csproj"));
+    Assert(!html.Contains("<script>", StringComparison.Ordinal) && !html.Contains("style=", StringComparison.Ordinal) &&
+           !html.Contains("http://", StringComparison.Ordinal) && !html.Contains("https://", StringComparison.Ordinal),
+        "Sayfa CSP ile uyumlu olmalı: satır içi betik/stil ve dış kaynak kullanmamalıydı.");
+    Assert(!script.Contains("localStorage", StringComparison.Ordinal) && !script.Contains("sessionStorage", StringComparison.Ordinal) &&
+           !script.Contains("document.cookie", StringComparison.Ordinal) && !script.Contains("innerHTML", StringComparison.Ordinal),
+        "Seri numarası tarayıcıda saklanmamalı ve sunucu metni HTML olarak yazılmamalıydı.");
+    Assert(script.Contains("\"/api/tickets/validate\"", StringComparison.Ordinal) &&
+           script.Contains("\"/api/votes\", { voteToken: belirtec, songIds: secim }", StringComparison.Ordinal) &&
+           script.Contains("oyBelirteci = null;", StringComparison.Ordinal),
+        "Oy, seri numarası yerine tek kullanımlık belirteçle ve bir kez gönderilmeliydi.");
+    Assert(csproj.Contains("wwwroot\\**", StringComparison.Ordinal) && csproj.Contains("CopyToOutputDirectory=\"PreserveNewest\"", StringComparison.Ordinal),
+        "Masaüstüyle paketlenen API klasörüne oylama sayfası kopyalanmalıydı.");
     return Task.CompletedTask;
 }
 

@@ -32,7 +32,7 @@ partial class FrmSanatciPaneli
     private SpinEdit yeniKonserLimiti = null!;
     private SimpleButton konserOlustur = null!, oylamaSaatleriKaydet = null!, oylamaSaatleriVazgec = null!;
     private SimpleButton biletGecmisYenile = null!;
-    private SimpleButton setlistKesinlestir = null!, sarkiCalindiIsaretle = null!;
+    private SimpleButton setlistKesinlestir = null!, sarkiCalindiIsaretle = null!, oylamaQrGoster = null!;
     private SimpleButton yenile = null!, limitKaydet = null!, limitVazgec = null!, ekle = null!, duzenle = null!, sil = null!, optimize = null!, cover = null!, pdf = null!, excel = null!, sifreDegistir = null!, biletCsvAktar = null!, biletCsvSablon = null!, biletIptalCsv = null!;
 
     private void InitializeComponent()
@@ -142,6 +142,9 @@ partial class FrmSanatciPaneli
         setlistKesinlestir = MakeButton("Setlisti kesinleştir", new Point(840, 48), 188, Color.FromArgb(191, 48, 111));
         setlistKesinlestir.Enabled = false;
         setlistKesinlestir.ToolTip = "Oylamayı kapatır ve sıralamayı bu konser için kalıcı olarak sabitler.";
+        oylamaQrGoster = MakeButton("Telefonla oylama QR", new Point(840, 8), 188, Color.FromArgb(42, 38, 64));
+        oylamaQrGoster.Enabled = false;
+        oylamaQrGoster.ToolTip = "Seyircinin telefondan okutacağı QR kodunu gösterir. QR bilet bilgisi taşımaz; seyirci seri numarasını telefonda girer.";
         sarkiCalindiIsaretle = MakeButton("Şarkı çalındı", new Point(864, 16), 200, Color.FromArgb(42, 38, 64));
         sarkiCalindiIsaretle.Enabled = false;
         sarkiCalindiIsaretle.Visible = false;
@@ -237,9 +240,10 @@ partial class FrmSanatciPaneli
         esitOylarinTamaminiDahilEt.Location = new Point(520, 16);
         oylamaAcik.Location = new Point(520, 48);
         setlistKesinlestir.Location = new Point(840, 48);
+        oylamaQrGoster.Location = new Point(840, 8);
         sarkiCalindiIsaretle.Location = new Point(864, 16);
         setlistMetrics.Controls.AddRange([oyKullanimKarti, toplamOyKarti, setlistKarti, esitOylarinTamaminiDahilEt, oylamaAcik,
-            setlistKesinlestir, sarkiCalindiIsaretle, oylamaBaslangicDuzenle, oylamaBitisDuzenle, oylamaSaatleriKaydet, oylamaSaatleriVazgec, oylamaDurumLabel]);
+            setlistKesinlestir, oylamaQrGoster, sarkiCalindiIsaretle, oylamaBaslangicDuzenle, oylamaBitisDuzenle, oylamaSaatleriKaydet, oylamaSaatleriVazgec, oylamaDurumLabel]);
 
         var setlistLayout = new PanelControl
         {
