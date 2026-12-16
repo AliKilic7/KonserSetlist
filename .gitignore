@@ -1,6 +1,14 @@
 appsettings.json
 **/appsettings.json
+.env
+.env.*
+!.env.example
+**/secrets/
+*.pfx
+*.p12
+*.key
 *.db
+*.db.enc
 *.db-shm
 *.db-wal
 *.db-journal
@@ -14,3 +22,5 @@ appsettings.json
 *.log
 Biletler-ve-Sifreler.pdf
 **/Biletler-ve-Sifreler.pdf
+**/videos/
+*.ksbackup

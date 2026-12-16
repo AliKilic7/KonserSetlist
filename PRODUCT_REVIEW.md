@@ -1,17 +1,17 @@
-# Konser Setlist: ürün karşılaştırması ve fırsatlar
+# Çal Bakalım: ürün karşılaştırması ve fırsatlar
 
 **İnceleme tarihi:** 15 Aralık 2026  
 **Kapsam:** Ürünlerin herkese açık resmî sayfalarında anlatılan özellikler. Bu, tüm rakipleri kapsayan pazar araştırması değildir; özelliklerin her plan/ülkede bulunması ayrıca doğrulanmalıdır.
 
 ## Kısa sonuç
 
-Konser Setlist'in ayırt edici noktası, konser başına yüklenen bilet seri numaralarıyla oy hakkını doğrulaması ve sanatçıya oy limitini, eşitlik kuralını ve şarkı elemesini yönetme imkânı vermesidir. İncelenen ürünler içinde benzer canlı seyirci oylaması Stage Friend'de de var. Orada seyirciler konser bağlantısını telefonda açıp uygulama veya hesap oluşturmadan oy verebiliyor; sanatçı oylama listesini belirleyebiliyor, şarkı isteğini açabiliyor ve çalınmış şarkının oylarını sıfırlayabiliyor ([Stage Friend: seyirci oylaması](https://stagefriend.app/guide/audience/audience-voting)).
+Çal Bakalım'ın ayırt edici noktası, konser başına yüklenen bilet seri numaralarıyla oy hakkını doğrulaması ve sanatçıya oy limitini, eşitlik kuralını ve şarkı elemesini yönetme imkânı vermesidir. İncelenen ürünler içinde benzer canlı seyirci oylaması Stage Friend'de de var. Orada seyirciler konser bağlantısını telefonda açıp uygulama veya hesap oluşturmadan oy verebiliyor; sanatçı oylama listesini belirleyebiliyor, şarkı isteğini açabiliyor ve çalınmış şarkının oylarını sıfırlayabiliyor ([Stage Friend: seyirci oylaması](https://stagefriend.app/guide/audience/audience-voting)).
 
 En büyük ürün açığı ekran tasarımı değil, **seyircinin kendi telefonundan web üzerinden katılamaması**. Mevcut WinForms istemcisi ve yerel SQLite veritabanı tek bilgisayardaki demo/işletim için uygundur. Bir salondaki telefonlardan eş zamanlı oy toplamak, dışarıdan erişilen merkezî API, merkezi veritabanı ve gerçek bilet sağlayıcısında doğrulama gerektirir. Bu, yerel uygulamaya yalnızca bir QR kod ekleyerek güvenli biçimde tamamlanamaz.
 
 ## Özellik karşılaştırması
 
-| Ürün | Resmî sayfada öne çıkan kullanım | Konser Setlist ile fark |
+| Ürün | Resmî sayfada öne çıkan kullanım | Çal Bakalım ile fark |
 |---|---|---|
 | [Stage Friend](https://stagefriend.app/guide/audience/audience-voting) | Seyirci telefon tarayıcısından bağlantıyla oy verir; hesap/uygulama gerekmez. Sanatçı oylama şarkılarını belirleyebilir, isteğe bağlı şarkı isteği alabilir, canlı oy sırasını görebilir ve çalınan şarkının oylarını sıfırlayabilir. | Bizim uygulamada bilet seri numarasıyla hak kontrolü ve tek biletle oy kilidi var; herkese açık mobil oylama bağlantısı, istek moderasyonu ve performans sırasında oy turu sıfırlama yok. |
 | [Stage Friend ürün sayfası](https://stagefriend.app/index.html) | Aynı setlisti grup üyeleriyle eşitleme, sahne görünümü, herkese açık konser sayfası, mobil/web/masaüstü kullanım ve seyirci istatistikleri sunuyor. | Bizim ürün tek Windows masaüstü uygulaması; eş zamanlı grup ekranı ve seyirciye açık konser sayfası yok. Bilet/oy tekilleştirmesi ise bizim mevcut modelimizin güçlü tarafı. |

@@ -1,162 +1,126 @@
-# Konser Setlist Yönetim Sistemi
+# Çal Bakalım
 
-DevExpress WinForms, EF Core ve SQLite ile hazırlanmış katmanlı OOP dönem projesi. Seyirci bilet seri numarasıyla doğrulanır, repertuvardaki şarkılara tek sefer oy verir. Sanatçı konser limitini yönetir, oy sıralamasını canlı yeniler ve setlist'i PDF/Excel olarak dışa aktarır. Gemini API ile sahne sıralaması ve cover önerileri alınabilir.
+Çal Bakalım, konser seyircisinin biletini doğrulayıp repertuvardan şarkı seçtiği; sanatçının oyları izleyip konser setlistini yönettiği bir .NET masaüstü projesidir. Projede ayrıca topluluk videoları, admin inceleme ekranları ve AI destekli yardımcılar için ASP.NET Core API bulunur.
 
-## Mimari
+> **Dağıtım durumu:** Bu sürüm geliştirme ve sunum içindir. Oy, repertuvar ve bazı sanatçı işlemleri hâlâ masaüstü uygulamasındaki SQLite veritabanına bağlıdır. Çok bilgisayarlı canlı hizmete çıkmadan önce tüm veri işlemlerinin merkezi API'ye taşınması ve üretim altyapısının kurulması gerekir. Ayrıntılar için [canlıya geçiş notlarına](PRODUCT_REVIEW.md) ve [API belgelerine](Backend/README.md) bakın.
+
+## Özellikler
+
+- **Seyirci oylaması:** Bilet seri numarası konserle eşleştirilir; bilet başına tek oy kullanımı uygulanır. Konser limiti ve oylama saatleri hem ekranda hem iş kurallarında denetlenir.
+- **Sanatçı paneli:** Repertuvar ve konser yönetimi, oy sırasına göre setlist, eşit oy tercihi, şarkı eleme, setlist kesinleştirme ve PDF/Excel dışa aktarımı.
+- **Bilet aktarımı:** Yetkili bilet sağlayıcısından alınan CSV dosyasını konserle eşleştirme, önizleme, iptal/iade listesi ve işlem geçmişi. CSV aktarımı sağlayıcıda satış veya iptal doğrulaması yapmaz.
+- **Admin paneli:** Admin hesabı ve grup oluşturma, admin AI özeti, şifreli veritabanı yedeği, video moderasyonu, video şikayetleri ve grup başvurularında insan kararı.
+- **Topluluk:** Üye e-posta/parola hesabı, onaylı konser video akışı, beğeni, yorum, şikayet ve grup başvurusu. Video yüklemek için bilet seri numarası gerekmez.
+- **AI yardımcıları:** Setlist sahne sırası, cover ve benzer şarkı önerileri, video başlığı, konser sohbet asistanı ve videolar için yardımcı güvenlik incelemesi. AI önerileri admin veya sanatçı kararının yerini almaz.
+- **Görünüm:** Açık tema ve antrasit yüzey/kırmızı vurgulu koyu tema; tercih yerel Windows kullanıcı profilinde saklanır.
+
+## Teknoloji ve yapı
+
+- .NET 10 Windows Forms ve DevExpress WinForms 25.2.3
+- EF Core 10 ve SQLite
+- Ayrı ASP.NET Core API projesi
+- Gemini API, yalnızca API sunucusunda yapılandırılır
+- Katmanlar: `UI/`, `Business/`, `DataAccess/`, `Entities/`, `Interfaces/`, `Core/`, `Backend/`
 
 ```text
-UI (DevExpress XtraForm, GridControl)
-        ↓
-Business (SetlistYoneticisi, GeminiAiServisi)
-        ↓
-DataAccess (GenericRepository, EF Core DbContext)
-        ↓
-SQLite
-Interfaces ← Entities (OOP, TPH şarkı kalıtımı)
+WinForms UI ── Business ── DataAccess ── SQLite
+      │
+      └── HTTPS/localhost API ── Backend ── SQLite
+                                └── Gemini (sunucu anahtarı)
 ```
 
-Benzer ürünlerden öğrenilen fırsatlar ve canlıya geçişte gereken mimari adımlar için [`PRODUCT_REVIEW.md`](PRODUCT_REVIEW.md) dosyasına bakın.
-
-### Proje klasörleri
-
-- `Interfaces/`: Entity, setlist ve AI servis sözleşmeleri
-- `Entities/`: Sanatçı, konser, bilet, oy ve polimorfik şarkılar
-- `DataAccess/`: SQLite DbContext, seed data ve generic repository
-- `Business/`: Oy sayımına göre dinamik setlist ve Gemini servisi
-- `UI/`: DevExpress giriş türü seçimi, ayrı seyirci/sanatçı giriş sayfaları, oylama ve sanatçı paneli
-
-## Hazır sanatçı repertuvarı
-
-Demo kataloğunda Çilekeş, Yüksek Sadakat, maNga, Cin Seddi, Mor ve Ötesi, Model, Son Dört, Pilli Bebek, Cem Köksal ve Sakin için **438 tekrarsız albüm/single şarkısı** bulunur. Albüm ve single sürümlerinde aynı adla geçen parçalar bir kez saklanır. Parça süreleri artık ortak 3:30 demo değeri değildir: süreler kaynağa giden bağlantılarıyla [`DataAccess/SarkiSureleri.json`](DataAccess/SarkiSureleri.json) içinde saklanır. Uygulama açıldığında yeni şarkılara bu süreleri atar ve mevcut katalog şarkılarını da günceller. Farklı kayıt/versiyonların süreleri birkaç saniye değişebilir.
-
-## Setlist sıralama ve sanatçı seçimi
-
-Canlı setlist, seçili konserin oy sayılarına göre sıralanır ve sanatçının belirlediği şarkı limiti uygulanır. Güncel oylar eşitse, aynı sanatçının önceki konserlerinde alınan oylar sıralama için kullanılır. Sanatçı isterse “Sınırdaki eşit oyları dahil et” seçeneğiyle limitteki eşit oylu şarkıların tümünü ekleyebilir; düşük oy almış sonraki şarkılar eklenmez. Aday listesindeki “Adaylara dahil” işareti kaldırılarak şarkılar indirme öncesinde o konserin setlistinden kalıcı olarak elenebilir. PDF ve Excel dışa aktarımları yalnızca limit ve tercihler uygulandıktan sonraki setlisti içerir.
-
-Setlist kesinleştirildikten sonra sanatçı canlı panelde seçili parçayı **Şarkı çalındı** olarak işaretleyebilir veya yanlış işareti geri alabilir. Ekran çalınan parça sayısını ve sıradaki işaretlenmemiş parçayı gösterir. Bu sahne durumu setlist sırasından ve oy kayıtlarından ayrı saklanır; mevcut oy geçmişi değişmez.
-
-## Sanatçı paneli giriş şifreleri
-
-Sanatçı/grup seçip başlangıç şifresini girin. Güvenlik için ilk başarılı girişte yönetim paneli açılmadan önce en az 8 karakterlik kişisel şifre belirlenir; sonrasında panelin üstündeki **Şifremi değiştir** düğmesi kullanılabilir. Şifreler veritabanında PBKDF2 ile tuzlanmış özet olarak tutulur. Art arda beş yanlış giriş hesabı 15 dakika kilitler; kilit sayacı SQLite'ta saklandığından uygulamayı kapatıp açmak kilidi kaldırmaz.
-
-| Sanatçı / grup | Başlangıç şifresi |
-|---|---|
-| Çilekeş | `Cilekes123` |
-| Yüksek Sadakat | `Yuksek123` |
-| maNga | `Manga123` |
-| Cin Seddi | `CinSeddi123` |
-| Mor ve Ötesi | `Mor123` |
-| Model | `Model123` |
-| Son Dört | `SonDort123` |
-| Pilli Bebek | `Pilli123` |
-| Cem Köksal | `Cem123` |
-| Sakin | `Sakin123` |
-Uygulama içinden sonradan oluşturulan yeni grupların başlangıç şifresi `Grup123` olur. Bunlar sunum için belirlenmiş ortak demo şifreleridir; gerçek hesaplarda kullanılmamalıdır.
-
-## Demo konser planı ve biletler
-
-Her sanatçı/grup için yaklaşık bir, üç ve altı ay sonrasındaki Cumartesi günlerine üç demo konseri planlanır; mekanlar İstanbul, Ankara ve İzmir demo etkinlikleri olarak gösterilir. Her demo konserinde 100 aktif deneme bileti bulunur. Seri numaraları `GS<sanatçı>-K<konser>-B<numara>` biçimindedir (ör. `GS001-K00004-B001`). Bu konser kayıtları ve mekanlar uygulama sunumu için hazırlanmış kurgu demo verileridir; gerçek etkinlik duyurusu değildir. Oylanmamış demo konserin tarihi geçerse eski bilet seri numaraları arşivlenir, konser ileri tarihe taşınır ve yeni 100 seri oluşturulur. Oy geçmişi olan konser otomatik yenilenmez; gerçek konser kayıtları seed tarafından değiştirilmez.
-
-Uygulama her açılışta tüm bilet seri numaralarını ve mevcut grup şifrelerini `%LOCALAPPDATA%\KonserSetlist\Biletler-ve-Sifreler.pdf` konumunda üretir; ayrıca etkin çalıştırma klasörüne (ör. `bin/Debug/net10.0-windows` veya `bin/Release/net10.0-windows/publish`) kopyalar. Yeni grup oluşturma, şifre değiştirme ve seyirci oyu kaydında da PDF yenilenir. PDF şifreleri okunabilir biçimde içerdiği için yalnızca demo kullanımına uygundur; gerçek hesaplarla dağıtımda parola içeren PDF özelliği kapatılmalıdır. Tarihi geçen biletler silinmez: seri numarası `ARSIV-...` olarak değiştirilir, önceki numarası geçmiş kaydı olarak saklanır, PDF'de süresi doldu şeklinde gösterilir ve oy vermede kabul edilmez. Şifre doğrulaması hash ile yapılır; PDF için gereken şifre kopyası Windows kullanıcı hesabına bağlı DPAPI ile korunur. Önceki sürümün bilgisayar kapsamındaki kopyaları açılabiliyorsa ilk açılışta kullanıcı hesabı kapsamına taşınır. Veritabanı farklı bir Windows hesabına veya bilgisayara taşınırsa eski DPAPI kopyası açılamayabilir; bu durumda giriş özeti çalışmayı sürdürür, PDF şifresi için sanatçı panelinden şifre değiştirilmelidir.
-
-## Gerçek etkinlikte bilet aktarımı
-
-Sanatçı yönetim panelindeki **Konser planla** sekmesinden yeni etkinlik adı, mekan, tarih ve setlist limitini kaydedebilirsiniz. Yeni konser etkin ve oturum açmış sanatçıya bağlanır; tarih, zorunlu alanlar ve 1–50 şarkı limiti doğrulanır. Oylamaya isteğe bağlı başlangıç ve bitiş zamanı eklenebilir; saatler bilgisayarın yerel saatine göre girilir. İki saat de girilmelidir ve bitiş başlangıçtan sonra olmalıdır. Konser oluşturulduktan sonra **Bilet aktarım kapısı** sekmesinden yetkili sağlayıcı CSV'sini yükleyin. Konser kaydı tek başına bilet üretmez.
-
-Seçili konserin oylama zamanları **Canlı setlist** sekmesinden sonradan da düzenlenebilir veya iki alanı boşaltıp **Saatleri kaydet** ile plan kaldırılabilir. Kaydetmeden önce **Vazgeç** ile mevcut saatlere dönülebilir. Başlangıç anı oy vermeye dahildir; bitiş anında oylama kapanır. Sanatçının **Oylama açık** anahtarı da açık olmalıdır. Eski konserlerde zaman alanları boş olduğundan önceki elle aç/kapat davranışı aynen sürer. Setlist kesinleştirildiğinde oylama ve zaman planı değiştirilemez. Canlı setlist satırında sanatçı oylamanın başlamadığını, açık olduğunu veya sona erdiğini görür.
-
-`GS...` biçimindeki seri numaraları yalnızca demo seed verisidir; gerçek konser bileti değildir. Gerçek etkinlikte uygulama kendi kodunu üretmek yerine bileti yetkili bilet sağlayıcısında doğrulamalıdır.
-
-Önerilen akış:
-
-1. Organizatör, bilet sağlayıcısının etkinlik seri numaralarını yetkili CSV dışa aktarımıyla alır.
-2. Sanatçı panelindeki **Bilet aktarım kapısı** sekmesinde doğru konseri seçip **CSV şablonu indir** ile `SeriNo` başlıklı tek sütunlu dosyayı hazırlar. Sağlayıcı dosyasındaki doğrulanmış seri numaralarını bu sütuna ekler.
-3. **Bilet CSV dosyası yükle** ile dosyayı seçer. Uygulama en fazla 2 MB ve 10.000 seri numarasına izin verir; aktarılacak toplam sayıyı ve ilk birkaç seri numarasını önizletir, bu aşamada veritabanına yazmaz. Onaydan sonra seri numaraları yeniden doğrulanır. Kısa, tekrarlı, başka konsere kayıtlı, daha önce arşivlenmiş veya dosyada birden çok sütunlu kayıt varsa dosyanın tamamı reddedilir. Başarılı aktarım ve işlem özeti aynı SQLite transaction içinde kaydedilir; bilet PDF'si yenileme başarısı ayrıca bildirilir.
-4. Bu içe aktarma, seri numarasının sağlayıcıda gerçekten satılmış/aktif olduğunu doğrulamaz; yalnızca organizatörün sağlayıcıdan aldığı yetkili listeyi yerel konsere bağlar. İptal ve iadeler için sağlayıcı API/webhook erişimi olduğunda canlı senkronizasyon eklenmelidir.
-5. Gerçek, çok cihazlı hizmet için yerel SQLite yerine merkezi HTTPS API ve sunucu veritabanı gerekir. Sunucu sağlayıcıyla bileti ve iptal/iade durumunu doğrulamalı; oy kullanımını da atomik biçimde tekilleştirmelidir.
-
-Sağlayıcıdan iptal/iade listesi alındığında sanatçı panelindeki **İptal/iade listesi** düğmesi kullanılabilir. Dosya aynı tek sütunlu `SeriNo` biçimindedir. Önizleme eşleşen, yeni iptal edilecek ve zaten iptal edilmiş biletleri sayar. Onaydan sonra yalnızca seçili konsere ait tüm seri numaraları doğrulanır; dosyada tek bir bilinmeyen veya başka konsere ait seri varsa işlem bütünüyle reddedilir. İptal edilen bilet silinmez, geçersiz işaretlenir ve mevcut oy geçmişi korunur; seri numarası yeniden kullanılamaz. Aynı iptal dosyasını yeniden uygulamak güvenlidir. Bu da sağlayıcıdan gelen imzalı/izinli veri olduğu anlamına gelmez; dosyanın doğruluğu organizatör tarafından teyit edilmelidir.
-
-**Bilet işlem geçmişi** sekmesi seçili konserin son 100 aktarım ve iptal/iade işlemini, yerel tarih/saat ile eşleşen ve yeni işlem gören bilet sayılarıyla gösterir. Her başarılı işlem özeti bilet değişikliğiyle aynı transaction içinde saklanır; yüklenen dosyanın seri numaraları geçmiş tablosuna kopyalanmaz. Bu kayıt yerel uygulama denetim izi sağlar, imzalı sağlayıcı makbuzu veya merkezi sunucu günlüğünün yerini tutmaz.
-
-Projedeki CSV aktarımı sağlayıcı API entegrasyonu değildir. Canlı doğrulama ve iptal/iade takibi için seçilecek sağlayıcının organizatör yetkisi ile API/webhook dokümanları ve kimlik bilgileri gerekir. İçe aktarma, tek dosyada en fazla 10.000 seri numarası işler.
-
-## Regresyon kontrolleri
-
-SQLite üzerinde otomatik kontrolleri çalıştırmak için:
-
-```powershell
-dotnet run --project tests/KonserSetlist.RegressionChecks.csproj
-```
-
-Kontroller ayrıca UI'nin standart WinForms görsel kontrollerine dönmediğini ve uygulamanın DirectX + WXI temasını başlangıçta etkinleştirdiğini doğrular. Diğer kontroller seed'in 10 grup için konser başına 100 bileti ve tam 438 şarkıyı çoğaltmadan oluşturmasını, sanatçının yalnızca kendi hesabına gelecek tarihli konser planlamasını ve geçersiz konser bilgilerinin reddedilmesini, planlı oylamanın başlangıç dahil/bitiş hariç sınırlarını, pencere dışında biletin tüketilmemesini, sanatçının mevcut konserin saatlerini düzenleyip kaldırmasını ve setlist kesinleşince değişiklik yapamamasını, şema yükseltmesinde mevcut verinin korunmasını, cover sınıflandırmasını, yetkili CSV seri numaralarının seçili konsere aktarılmasını, tekrarlı/hatalı/geçmiş/başka gruba ait bilet aktarımının reddedilmesini ve geniş listelerin güvenli parçalarla işlenmesini, parola hash'ini ve DPAPI kullanıcı kapsamını, tek seferlik oy kullanımını, geçersiz/geçmiş biletleri, boş veya limit üstü seçimleri, setlist oy sıralamasını ve 1–50 limit sınırlarını, başka sanatçı şarkısını, eşzamanlı oy isteklerini ve SQLite kilidinde yeniden deneme mesajını, yinelenen ve sahipsiz oy kısıtlarını, eski veritabanı yükseltmelerini ve sorunlu eski oy satırlarını silmeden durdurmayı, arşivlemede oy geçmişinin korunmasını, oylanmış şarkıların kilitlenmesini, şarkı süresi düzenlemesini, setlist toplam süresinin biçimlendirilmesini, Gemini anahtarının URL dışında kalmasını ve HTTP hata mesajlarını, tüm 438 süre kaydının kaynak bağlantısını denetler.
+Masaüstü uygulamasının bütün veri işlemleri henüz API yolunu kullanmadığı için bu şema karma bir geliştirme durumunu gösterir; canlı sistemde SQLite dosyasını istemcilere dağıtmayın veya ağ paylaşımına koymayın.
 
 ## Gereksinimler
 
-- Visual Studio 2026 ve .NET 10 Windows Desktop workload (proje .NET 10 hedefler; EF paketleri 10.x)
-- DevExpress WinForms 25.2.3 lisansı ve NuGet feed erişimi. DevExpress paketleri için kullanıcıya özel feed kaynağını Visual Studio NuGet ayarlarında tanımlayın.
-- Gemini API anahtarı AI özelliklerini kullanmak için isteğe bağlıdır.
+- Windows ve .NET 10 Windows Desktop çalışma zamanı / Visual Studio Windows Forms workload
+- DevExpress WinForms 25.2.3 paketlerine erişim sağlayan lisanslı NuGet feed
+- AI kullanımı için isteğe bağlı Gemini API anahtarı
+- Grup davet e-postası için isteğe bağlı TLS destekli SMTP hizmeti
 
-## Yerel veritabanı yedeği
+DevExpress paketleri lisans koşullarına tabidir. Geliştirme veya değerlendirme lisansını ve dağıtım haklarını DevExpress hesabınızdan doğrulayın.
 
-Uygulama, mevcut SQLite veritabanını açıp şema güncellemesi veya seed işlemi yapmadan önce tutarlı bir yedek alır. Yedekler `%LOCALAPPDATA%\KonserSetlist` altında `konser-setlist-<tarih>-<benzersiz-kimlik>.db` adıyla saklanır ve son 7 dosyadan eskileri otomatik temizlenir. İlk açılışta veritabanı henüz yoksa yedek alınmaz. SQLite `user_version` alanı şema sürümünü izler; bu sürüm uygulamanın desteklediği değerden ilerideyse dosyanın geri sürüm tarafından değiştirilmemesi için açılış durur. Yedek oluşturma veya bütünlük kontrolü başarısız olursa uygulama veritabanını değiştirmeden açılışı durdurur. Yedekler aynı Windows kullanıcı profilindeki yerel dosyalardır; bilgisayar arızasına karşı ayrıca şifreli, erişimi kısıtlı harici yedekleme yapılmalıdır.
+## Yerelde çalıştırma
 
-Ana ekranın sağ üstündeki **Veritabanı yedeği** düğmesi, SQLite'ın tutarlı anlık kopyasını seçtiğiniz konuma `.db` dosyası olarak aktarır ve dosyayı `integrity_check` ile doğrular. Aynı ada kaydetmeyi seçerseniz yeni doğrulanmış kopya eski yedeğin yerini alır; uygulamanın açık veritabanı hedef olarak seçilse bile üzerine yazılması reddedilir. Dışa aktarılan dosya bilet seri numaralarını ve sanatçı hesap bilgilerini içerir; yalnızca güvenli konumlarda saklayıp paylaşmayın. DPAPI ile korunan parola kopyaları ilgili Windows hesabına bağlı olduğundan yedeği başka hesaba taşımak aynı parolaların PDF'sini üretmeyebilir.
-
-Test veya taşınabilir kullanım için veri klasörünü `KONSER_SETLIST_DATA_DIR` ortam değişkeniyle değiştirebilirsiniz. Örneğin PowerShell'de yalnız geçerli oturum için: `$env:KONSER_SETLIST_DATA_DIR = "D:\KonserSetlist-Verisi"`. Değişken tanımlı değilse uygulama `%LOCALAPPDATA%\KonserSetlist` konumunu kullanır.
-
-## Çalıştırma
-
-1. `KonserSetlist.csproj` dosyasını Visual Studio ile açın ve NuGet paketlerini geri yükleyin.
-2. `appsettings.example.json` dosyasını `appsettings.json` olarak kopyalayın. Anahtar dosyaya konmaz; ortam değişkeni olarak `GEMINI_API_KEY` tanımlayın.
-3. Projeyi başlatın. Uygulama `EnsureCreated()` ile `%LOCALAPPDATA%\KonserSetlist\konser-setlist.db` dosyasını oluşturur ve ilk açılışta örnek verileri ekler. Güncel sürümler farklı derleme klasörlerinden açılsa da aynı kullanıcı veritabanını kullanır. Uygulama aynı Windows oturumunda zaten açıksa ikinci açılış mevcut pencereyi öne getirir.
-
-## GitHub deposu
-
-Proje deposu [AliKilic7/KonserSetlist](https://github.com/AliKilic7/KonserSetlist) olarak ayarlanmıştır. `.gitignore`, API ayar dosyasını, SQLite verilerini, derleme/test çıktısını ve şifre/bilet PDF'sini depo dışında tutar. Yükleme öncesi GitHub CLI ile hesabınızda oturum açın; sonra proje klasöründe:
+Masaüstü uygulaması:
 
 ```powershell
-git push -u origin main
+dotnet restore KonserSetlist.csproj
+dotnet run --project KonserSetlist.csproj
 ```
 
-`origin` bağlantısı eksikse bir kez ekleyin:
+Uygulama veritabanını `%LOCALAPPDATA%\KonserSetlist\konser-setlist.db` altında hazırlar. İlk açılışta demo sanatçı, konser, bilet ve repertuvar verileri eklenir. Deneme biletleri ve grup giriş bilgileri uygulamanın yerel olarak ürettiği `Biletler-ve-Sifreler.pdf` dosyasında bulunur; bu dosya gizli bilgi içerir ve repoya eklenmemelidir.
+
+Veri klasörünü yalnız geçerli PowerShell oturumu için değiştirmek isterseniz:
 
 ```powershell
-git remote add origin https://github.com/AliKilic7/KonserSetlist.git
+$env:KONSERSETLIST_DATA_DIRECTORY = "$env:LOCALAPPDATA\KonserSetlist-Demo"
 ```
 
-GitHub deposunu oluştururken README veya `.gitignore` ekletmeyin; bu dosyalar projede zaten bulunuyor.
+## API'yi çalıştırma
 
-Windows PowerShell'de anahtarı geçici tanımlama:
+API'yi ayrı PowerShell penceresinde başlatın. Üretim parolalarını ve anahtarları komut geçmişine yazmayın; geliştirme ortamında kullanıcı/geliştirici gizli değişkenleri kullanın.
 
 ```powershell
-$env:GEMINI_API_KEY = "anahtarınız"
-$env:GEMINI_MODEL = "gemini-3.8-flash" # isteğe bağlı; varsayılan model
-dotnet run
+$env:ASPNETCORE_ENVIRONMENT = "Development"
+$env:KONSERSETLIST_ADMIN_EMAIL = "admin@example.test"
+$env:KONSERSETLIST_ADMIN_PASSWORD = "yerel-gelistirme-icin-uzun-bir-parola"
+$env:KONSERSETLIST_DATA_DIRECTORY = "$env:LOCALAPPDATA\KonserSetlist"
+dotnet run --project Backend/KonserSetlist.Api.csproj --urls http://127.0.0.1:5147
 ```
 
-API anahtarı tanımlı değilse AI düğmeleri kullanıcıya açıklayıcı bilgi döndürür. Gemini anahtarı istek URL'sinde değil `x-goog-api-key` başlığında taşınır. İsteklerde ortak `HttpClient`, 45 saniyelik zaman aşımı ve ayarlanabilir `GEMINI_MODEL` kullanılır (varsayılan `gemini-3.8-flash`). Oy kaydı SQLite transaction içinde yapılır ve bilet aynı transaction'da kullanılmış olarak işaretlenir.
+Masaüstü API adresi varsayılan olarak localhost'tur. Uzak sunucu adreslerinde istemci HTTPS'yi zorunlu tutar:
 
-## Şarkı verisi ve ürünleştirme
+```powershell
+$env:KONSERSETLIST_API_BASE_URL = "https://api.ornekalanadi.com/"
+```
 
-Süre JSON'undaki her kayıtta katalog kaynağı bağlantısı bulunur. Bu ödev/demo verisi ses kayıtlarını veya sanatçı kullanım haklarını kapsamaz. Ticari yayından önce katalog verisini saklama ve dağıtma koşullarını doğrulayın. MusicBrainz çekirdek verisi CC0'dır; ek alanların lisansı farklı olabilir. Apple Search API'nin kullanım koşulları da arama sonuçlarının sunum biçimini sınırlar. Ürün sürümünde uygun açık lisanslı bir katalog kullanın veya müzik kataloğu sağlayıcısından ticari kullanım izni alın.
+### Sunucu ortam değişkenleri
 
-## Demo biletleri
+| Değişken | Kullanım |
+|---|---|
+| `KONSERSETLIST_ADMIN_EMAIL` | İlk admin hesabı |
+| `KONSERSETLIST_ADMIN_PASSWORD` | İlk admin parolası; üretimde en az 16 karakter |
+| `KONSERSETLIST_DATA_DIRECTORY` | API SQLite ve yedek dizini |
+| `KONSERSETLIST_VIDEO_DIRECTORY` | Video dosyaları için özel depolama dizini |
+| `KONSERSETLIST_TRUSTED_PROXIES` | Forwarded IP başlıklarına güvenilecek proxy IP'leri |
+| `GEMINI_API_KEY` | Gemini anahtarı; sadece API sunucusunda |
+| `GEMINI_MODEL` | İsteğe bağlı model adı |
+| `KONSERSETLIST_SMTP_HOST` / `KONSERSETLIST_SMTP_PORT` | SMTP sunucusu ve portu; varsayılan port 587 |
+| `KONSERSETLIST_SMTP_FROM` | Gönderen e-posta adresi |
+| `KONSERSETLIST_SMTP_USER` / `KONSERSETLIST_SMTP_PASSWORD` | SMTP kimlik bilgileri; yalnız sunucu ortamında |
 
-| Seri numarası | Konser | Durum |
-|---|---|---|
-| `CIL-2027-001` | Çilekeş Demo Konseri · 12 Haziran 2027 | Oy kullanılabilir |
+SMTP yapılandırılırsa adminin oluşturduğu gruba ilk giriş daveti gönderilir. E-posta gönderimi ayarlı değilse veya başarısız olursa geçici parola yalnızca oturum açmış admin yanıtında bir kez gösterilir; ilk girişte değiştirilmesi zorunludur. Hiçbir gerçek anahtar/parolayı `appsettings.json`, kaynak kod veya GitHub'a eklemeyin. Değişken adlarının örneği [appsettings.example.json](appsettings.example.json) dosyasındadır.
 
-Çilekeş etkinliği uygulama denemesi için oluşturulmuş örnek kayıttır; gerçek konser duyurusu değildir.
+## Veritabanı ve yedekler
 
-## Giriş ekranı fotoğrafı
+Masaüstü uygulaması açılışta desteklenen şema güncellemelerini yapar ve değişiklik öncesi otomatik, şifreli yedek alır. Admin panelinden taşınabilir AES-GCM şifreli yedek dışa aktarılabilir; kurtarma parolası yedek dosyasından ayrı saklanmalıdır. Yerel otomatik yedek anahtarı Windows DPAPI ile kullanıcı profiline bağlıdır. Veritabanını veya yedek anahtarını silmek, taşımak ya da değiştirmek gerçek veriyi erişilemez kılabilir.
 
-Arka planda kullanılan konser fotoğrafı Efe Yağız Soysal'ın İstanbul'da çektiği [Unsplash fotoğrafıdır](https://unsplash.com/photos/a-large-crowd-of-people-at-a-concert-MjZ4z-rXD-g). Fotoğraf Unsplash Lisansı kapsamında ücretsiz kullanılabilir. Görsel proje içinde `Assets/concert-background.jpg` dosyasında bulunur.
+Şema güncellemeleri mevcut veriyi korumayı hedefler. Bilinmeyen daha yeni şema sürümünde uygulama açılışı durdurur. Gerçek veritabanını taşımadan/yükseltmeden önce doğrulanmış yedek alın.
 
-Setlist limiti konser başına varsayılan 15, izin verilen aralık 1–50 şarkıdır. Sanatçı panelinde seçili konserin geçerli toplam bilet, oy kullanmış bilet ve bekleyen bilet sayıları görünür. Setlist her 5 saniyede bir otomatik yenilenir; panel gizliyken, küçültülmüşken, başka sekmedeyken veya limit taslağı açıkken sorgu yapmaz. Yenileme odaklanan şarkı ve kaydırma konumunu mümkün olduğunca korur; arka plan hataları tekrar eden uyarı pencereleri açmaz. Limit “Kaydet” ile uygulanır; “Vazgeç” bekleyen değişikliği geri alır. Bekleyen değişiklik varken konser seçimi veya “Yenile” değişikliği sessizce silmez. Demo konser ve biletler veritabanı ilk oluşturulurken eklenir; sanatçı, katalog, konser ve bilet seed'i uygulama her açıldığında eksik kayıtları tamamlar. Veritabanını sıfırlamak isterseniz `%LOCALAPPDATA%\KonserSetlist\konser-setlist.db` dosyasını silip uygulamayı yeniden başlatın.
+## Kontroller
 
-Seyirci oylama ekranında seçilen şarkı sayısı konser limitine göre gösterilir. Boş seçimde veya limit aşıldığında “Oyları Gönder” etkinleşmez; sunucu tarafındaki oy servisi de aynı sınırı ayrıca doğrular.
+```powershell
+dotnet build KonserSetlist.csproj --no-restore
+dotnet build Backend/KonserSetlist.Api.csproj --no-restore
+dotnet run --project tests/KonserSetlist.RegressionChecks.csproj
+```
 
-Oylama, repertuvar ve setlist tablolarında şarkı süreleri saniye sayısı yerine dakika:saniye biçiminde (`3:55`) gösterilir.
+Kontroller oy tekilliği, bilet ve konser uygunluğu, setlist sınırları ve eşitlik sırası, şema yükseltmeleri, CSV aktarımı, yedekleme, UI kuralları ve API güvenlik sınırlarının bir bölümünü kapsar.
 
-Sürelerden biri kullanılan canlı/akustik sürüme uymuyorsa sanatçı panelindeki **Repertuvar** sekmesinde şarkıyı seçip **Seçileni düzenle** ile süreyi dakika:saniye biçiminde güncelleyin. Oy almış şarkıların adı ve süresi, kayıtlı oyların neye verildiği değişmesin diye kilitlidir. Demo katalog süreleri açılışta kaynak JSON'dan eşleştirilir; JSON'u düzenlerken sanatçı ve şarkı adını aynen koruyun.
+## Güvenlik ve canlıya geçiş
+
+- API giriş ve uç nokta bazlı hız sınırlaması, istek boyutu sınırları ve kısa ömürlü bearer oturumları uygular. Bilet doğrulaması oy için tek kullanımlık, kısa süreli belirteç üretir.
+- Video ve grup başvurularında AI değerlendirmesi yardımcı sinyaldir; insan admin kararı gerekir.
+- Uygulama katmanı hız sınırı, büyük ölçekli DDoS trafiğini sunucuya ulaşmadan durdurmaz. İnternete açarken TLS, doğru trusted proxy ayarı ve sağlayıcı seviyesinde WAF/DDoS koruması gerekir.
+- Admin/artist/member oturumları ve oy doğrulama belirteçleri şu an süreç belleğindedir. Çoklu sunucu dağıtımından önce paylaşımlı oturum deposu gerekir.
+- WinForms oy, repertuvar ve bazı sanatçı yönetim işlemleri yerel SQLite'ı kullanmaya devam ediyor. Çok kullanıcılı ürün öncesinde veri sahipliğini API'ye taşıyın; ticket provider doğrulaması, yedekleme/geri yükleme, loglama, retention ve gizlilik politikalarını ayrıca doğrulayın.
+- CSV, organizatörün sağlayıcıdan aldığı veriyi içe aktarır; sağlayıcıda gerçek satış, kimlik veya iptal durumunu doğrulamaz.
+
+## Lisans ve içerik
+
+Demo katalog ses kayıtlarını, albüm kapaklarını veya ticari kullanım hakkını içermez. Ticari dağıtımdan önce katalog kaynaklarının lisanslarını ve DevExpress dağıtım lisansını doğrulayın. Görsel lisans bilgisi ve kaynak için [konser arka planı notlarına](PRODUCT_REVIEW.md) bakın.
+
+## GitHub
+
+Depo: [AliKilic7/KonserSetlist](https://github.com/AliKilic7/KonserSetlist). `.gitignore`; SQLite verilerini, gerçek `appsettings.json` dosyalarını, derleme çıktısını, yerel gizli ayarları ve bilet/şifre PDF'sini depodan çıkarır.

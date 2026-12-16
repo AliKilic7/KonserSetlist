@@ -42,14 +42,14 @@ internal sealed class TemaliGirdiDialog : XtraForm
         ShowInTaskbar = false;
         MaximizeBox = false;
         MinimizeBox = false;
-        BackColor = Color.FromArgb(9, 12, 27);
+        BackColor = Color.White;
         Font = new Font("Segoe UI", 10F);
 
         var backdrop = new KonserArkaPlanPanel { Dock = DockStyle.Fill, Padding = new Padding(16) };
         var card = new GlassCardPanel { Dock = DockStyle.Fill, Padding = new Padding(24) };
-        var brand = MakeLabel("KONSER SETLİST  ·  BİLGİ GİRİŞİ", new Point(30, 22), new Size(460, 22), 9F, FontStyle.Bold, Color.FromArgb(246, 167, 205));
-        var heading = MakeLabel(caption, new Point(30, 54), new Size(460, 36), 18F, FontStyle.Bold, Color.White);
-        var promptLabel = MakeLabel(safePrompt, new Point(32, 102), new Size(486, promptHeight), 10F, FontStyle.Regular, Color.FromArgb(211, 214, 232));
+        var brand = MakeLabel("ÇAL BAKALIM  ·  BİLGİ GİRİŞİ", new Point(30, 22), new Size(460, 22), 9F, FontStyle.Bold, Color.FromArgb(215, 38, 30));
+        var heading = MakeLabel(caption, new Point(30, 54), new Size(460, 36), 18F, FontStyle.Bold, Color.FromArgb(20, 20, 20));
+        var promptLabel = MakeLabel(safePrompt, new Point(32, 102), new Size(486, promptHeight), 10F, FontStyle.Regular, Color.FromArgb(65, 65, 65));
         promptLabel.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
         promptLabel.Appearance.Options.UseTextOptions = true;
 
@@ -63,7 +63,7 @@ internal sealed class TemaliGirdiDialog : XtraForm
             Size = new Size(36, 34),
             Location = new Point(518, 16),
             DialogResult = DialogResult.Cancel,
-            Appearance = { BackColor = Color.FromArgb(45, 40, 68), ForeColor = Color.White }
+            Appearance = { BackColor = Color.FromArgb(244, 241, 236), ForeColor = Color.FromArgb(20, 20, 20) }
         };
         UiTheme.SetSvgIcon(close, "svgimages/outlook%20inspired/close.svg", new Size(18, 18));
         close.Appearance.Options.UseBackColor = true;
@@ -77,8 +77,8 @@ internal sealed class TemaliGirdiDialog : XtraForm
             BackColor = Color.Transparent,
             Padding = new Padding(0, 8, 0, 0)
         };
-        var ok = MakeButton("Kaydet", DialogResult.OK, Color.FromArgb(191, 48, 111));
-        var cancel = MakeButton("Vazgeç", DialogResult.Cancel, Color.FromArgb(61, 52, 96));
+        var ok = MakeButton("Kaydet", DialogResult.OK, Color.FromArgb(215, 38, 30));
+        var cancel = MakeButton("Vazgeç", DialogResult.Cancel, Color.FromArgb(244, 241, 236));
         actions.Controls.Add(ok);
         actions.Controls.Add(cancel);
         void LayoutActions()
@@ -126,7 +126,7 @@ internal sealed class TemaliGirdiDialog : XtraForm
             Size = new Size(122, 40),
             Margin = new Padding(8, 0, 0, 0),
             DialogResult = result,
-            Appearance = { BackColor = color, ForeColor = Color.White, Font = new Font("Segoe UI", 10F, FontStyle.Bold) }
+            Appearance = { BackColor = color, ForeColor = color.ToArgb() == Color.FromArgb(215, 38, 30).ToArgb() ? Color.White : Color.FromArgb(20, 20, 20), Font = new Font("Segoe UI", 10F, FontStyle.Bold) }
         };
         button.Appearance.Options.UseBackColor = true;
         button.Appearance.Options.UseForeColor = true;

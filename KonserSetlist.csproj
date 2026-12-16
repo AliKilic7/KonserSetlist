@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework><Nullable>enable</Nullable><UseWindowsForms>true</UseWindowsForms><ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode><ImplicitUsings>enable</ImplicitUsings><RootNamespace>KonserSetlist</RootNamespace></PropertyGroup>
+  <PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework><Nullable>enable</Nullable><UseWindowsForms>true</UseWindowsForms><ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode><ImplicitUsings>enable</ImplicitUsings><RootNamespace>KonserSetlist</RootNamespace><AssemblyName>CalBakalim</AssemblyName><AssemblyTitle>Çal Bakalım</AssemblyTitle><Product>Çal Bakalım</Product></PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Proxies" Version="10.0.0" />
@@ -10,6 +10,6 @@
   <ItemGroup>
     <None Update="Assets\concert-background.jpg" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="DataAccess\SarkiSureleri.json" />
-    <Compile Remove="tests\**\*.cs" />
+    <Compile Remove="tests\**\*.cs;Core\**\*.cs;Backend\**\*.cs" />
   </ItemGroup>
 </Project>

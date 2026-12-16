@@ -12,7 +12,8 @@ public sealed class SanatciSifreDegistirmeServisi(KonserDbContext db)
         string eskiSifre,
         string yeniSifre,
         string tekrarSifre,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool kurtarilabilirKopyaSakla = true)
     {
         var artist = await db.Sanatcilar.SingleOrDefaultAsync(x => x.Id == sanatciId, cancellationToken);
         if (artist is null) return new(false, "Sanatçı hesabı bulunamadı.");
@@ -22,7 +23,7 @@ public sealed class SanatciSifreDegistirmeServisi(KonserDbContext db)
         if (yeniSifre == eskiSifre) return new(false, "Yeni şifre mevcut şifreden farklı olmalı.");
         if (yeniSifre != tekrarSifre) return new(false, "Yeni şifre ve tekrarı eşleşmiyor.");
 
-        artist.SifreBelirle(yeniSifre);
+        artist.SifreBelirle(yeniSifre, kurtarilabilirKopyaSakla: kurtarilabilirKopyaSakla);
         await db.SaveChangesAsync(cancellationToken);
         return new(true, "Şifre değiştirildi.");
     }

@@ -34,7 +34,13 @@ var checks = new (string Name, Func<Task> Run)[]
     ("seyirci seçimi yalnızca 1 ile konser limiti arasındaysa gönderilebilir", VotingSelectionIsBounded),
     ("UI kaynakları standart WinForms görsel kontrollerine veya eski layout panellerine dönmez", UiUsesDevExpressControls),
     ("giriş ekranları yeniden boyutlandırıldığında iki sütunlu kompozisyonu ortalar", AuthScreensUseResponsiveCenteredLayouts),
+    ("seyirci girişi açık konser seçtirir ve bilet eşleşmesini doğrular", AudienceLoginRequiresMatchingConcert),
     ("UI editörleri net odak çerçevesi ve tutarlı DevExpress SVG ikonları kullanır", UiThemeAndSvgIconsAreConsistent),
+    ("açık ve antrasit-kırmızı koyu tema seçimi saklanır", ThemeSupportsLightAndDarkModes),
+    ("Gemini anahtarı masaüstü istemcisinde tutulmaz", AiKeyStaysOnServer),
+    ("sanatçı hesaplarını self-service kayıt yerine yönetici oluşturur", ArtistSignupIsRemoved),
+    ("admin paneli geçici grup parolasını rastgele üretip ilk değişimi zorunlu kılar", AdminProvisioningUsesOneTimePassword),
+    ("backend admin rotalarını kimlik doğrular ve istekleri hız / boyut sınırlar", BackendAppliesRequestProtection),
     ("sanatçı paneli bilet aktarım ve iptal geçmişini seri numarası saklamadan gösterir", ArtistPanelShowsTicketAudit),
     ("sanatçı paneli mevcut konserin oylama planını düzenleyip geri alabilir", ArtistPanelSupportsVotingWindowEdits),
     ("uygulama başlangıcı DirectX çizimini ve WXI vektör temasını etkinleştirir", UiStartupUsesModernRendering),
@@ -46,9 +52,12 @@ var checks = new (string Name, Func<Task> Run)[]
     ("demo seed her gruba 3 konser ve konser başına 100 bilet verir, tekrar çalışınca çoğaltmaz", DemoSeedIsCompleteAndIdempotent),
     ("demo bilet seed'i gerçek konserlere sahte bilet eklemez", DemoSeedLeavesRealConcertsWithoutTickets),
     ("süresi geçen oylanmamış demo konser yeni seri numaralarıyla yenilenir", ExpiredDemoConcertRenewsWithoutVoteHistory),
-    ("uygulama açılış yedeği tutarlı SQLite kopyası oluşturur ve saklama sınırını uygular", DatabaseBackupIsConsistentAndRotates),
-    ("veritabanı yedeği dışa aktarılır, doğrulanır ve var olan yedek güvenli biçimde yenilenir", DatabaseBackupCanBeExportedSafely),
-    ("giriş ekranındaki yedek düğmesi doğrulanmış dışa aktarma akışına bağlıdır", BackupExportIsAvailableFromHome),
+    ("uygulama açılış yedeği şifrelenir, eski açık yedekleri dönüştürür ve saklama sınırını uygular", DatabaseBackupIsConsistentAndRotates),
+    ("dışa aktarılan yedek parola ile şifrelenir, yanlış parola reddedilir ve güvenli geri yüklenir", DatabaseBackupCanBeExportedSafely),
+    ("şifreli yedek yalnız admin panelinde bulunur ve doğrulanmış dışa aktarmayı kullanır", BackupExportIsAvailableFromAdmin),
+    ("admin panelinde ek admin ve insan kararına bağlı AI inceleme akışları vardır", AdminCanAddAdminsAndReviewAiFlags),
+    ("admin paneli video şikayet ve grup başvurusu kararlarını sunar", AdminCanReviewCommunityQueues),
+    ("seyirciye AI video başlığı, benzer şarkı ve açık onaylı video yükleme kontrolleri sunulur", AudienceAiAssistanceRequiresVideoConsent),
     ("veritabanı dizini ortam değişkeniyle yalıtılmış test ve taşınabilir kurulum destekler", DatabaseDirectoryCanBeConfigured),
     ("uygulama gerçek başlangıç akışında şema kurup sonraki açılışta yedek alır", ApplicationStartupBacksUpBeforeReopen),
     ("eski varsayılan şifre ilk giriş zorunluluğu ve PDF kopyasıyla yükseltilir", DefaultPasswordCopyIsRestoredAndForced),
@@ -603,6 +612,65 @@ static Task AuthScreensUseResponsiveCenteredLayouts()
     return Task.CompletedTask;
 }
 
+static Task ArtistSignupIsRemoved()
+{
+    var uiDirectory = Path.Combine(FindProjectRoot(), "UI");
+    var login = File.ReadAllText(Path.Combine(uiDirectory, "FrmSanatciGiris.cs"));
+    var designer = File.ReadAllText(Path.Combine(uiDirectory, "FrmSanatciGiris.Designer.cs"));
+    Assert(!login.Contains("YeniGrupOlusturAsync", StringComparison.Ordinal) &&
+           !designer.Contains("Yeni grup oluştur", StringComparison.Ordinal) &&
+           designer.Contains("yönetici tarafından oluşturulur", StringComparison.OrdinalIgnoreCase),
+        "Sanatçı girişinden herkese açık grup kayıt akışı kaldırılmalı ve admin provision bilgisi gösterilmeli.");
+    return Task.CompletedTask;
+}
+
+static Task AudienceLoginRequiresMatchingConcert()
+{
+    var uiDirectory = Path.Combine(FindProjectRoot(), "UI");
+    var designer = File.ReadAllText(Path.Combine(uiDirectory, "FrmSeyirciGiris.Designer.cs"));
+    var form = File.ReadAllText(Path.Combine(uiDirectory, "FrmSeyirciGiris.cs"));
+    Assert(designer.Contains("konserSec = new LookUpEdit", StringComparison.Ordinal) &&
+           designer.Contains("Oylaması açık konseri seçin", StringComparison.Ordinal),
+        "Seyirci bilet girişi öncesinde oylaması açık konseri seçebilmeliydi.");
+    Assert(form.Contains("OylamaZamanPenceresi.MesajGetir(concert, now) is null", StringComparison.Ordinal) &&
+           form.Contains("ticket.KonserId != selectedConcertId", StringComparison.Ordinal),
+        "Konser seçicisi yalnızca açık oylamaları göstermeli ve seri numarasının seçili konsere ait olduğunu doğrulamalıydı.");
+    return Task.CompletedTask;
+}
+
+static Task AdminProvisioningUsesOneTimePassword()
+{
+    var source = File.ReadAllText(Path.Combine(FindProjectRoot(), "Backend", "Program.cs"));
+    Assert(source.Contains("RandomNumberGenerator.GetBytes", StringComparison.Ordinal) &&
+           source.Contains("ilkGirisSifreDegisimiZorunlu: true", StringComparison.Ordinal) &&
+           source.Contains("kurtarilabilirKopyaSakla: false", StringComparison.Ordinal),
+        "Backend ilk grup parolasını kriptografik rastgele üretmeli, ilk değişimi zorunlu tutmalı ve çözülebilir kopya tutmamalı.");
+    var adminPanel = File.ReadAllText(Path.Combine(FindProjectRoot(), "UI", "FrmAdminPaneli.cs"));
+    Assert(adminPanel.Contains("BackendApiClient.GrupOlusturAsync", StringComparison.Ordinal) &&
+           adminPanel.Contains("BackendApiClient.YoneticiOzetiAlAsync", StringComparison.Ordinal),
+        "Admin grup oluşturma ve AI işlemlerini istemciden Backend API'ye yönlendirmeli.");
+    return Task.CompletedTask;
+}
+
+static Task BackendAppliesRequestProtection()
+{
+    var source = File.ReadAllText(Path.Combine(FindProjectRoot(), "Backend", "Program.cs"));
+    var voteStart = source.IndexOf("app.MapPost(\"/api/votes\"", StringComparison.Ordinal);
+    var voteEnd = source.IndexOf("app.Run();", voteStart, StringComparison.Ordinal);
+    var voteEndpoint = voteStart >= 0 && voteEnd > voteStart ? source[voteStart..voteEnd] : "";
+    Assert(source.Contains("RequireRateLimiting(\"login\")", StringComparison.Ordinal) &&
+           source.Contains("RequireRateLimiting(\"ticket\")", StringComparison.Ordinal) &&
+           source.Contains("isVideoUpload ? 26 * 1024 * 1024 : isCommunityVideoUpload ? 42 * 1024 * 1024 : 2 * 1024 * 1024", StringComparison.Ordinal) &&
+           source.Contains("TicketVoteSession", StringComparison.Ordinal) && voteEndpoint.Contains("request.VoteToken", StringComparison.Ordinal) && !voteEndpoint.Contains("request.Serial", StringComparison.Ordinal) &&
+           source.Contains("adminSessions.TryGetValue(token", StringComparison.Ordinal) &&
+           source.Contains("KONSERSETLIST_ADMIN_PASSWORD", StringComparison.Ordinal) &&
+           source.Contains("MustChangePassword", StringComparison.Ordinal) &&
+           source.Contains("UseForwardedHeaders", StringComparison.Ordinal) &&
+           source.Contains("/logout", StringComparison.Ordinal),
+        "Backend hız / boyut sınırlarını, admin bearer oturumunu, ilk şifre değişimini ve güvenilir proxy çıkışını uygulamalı.");
+    return Task.CompletedTask;
+}
+
 static Task UiThemeAndSvgIconsAreConsistent()
 {
     var uiDirectory = Path.Combine(FindProjectRoot(), "UI");
@@ -610,7 +678,7 @@ static Task UiThemeAndSvgIconsAreConsistent()
     var artist = File.ReadAllText(Path.Combine(uiDirectory, "FrmSanatciPaneli.Designer.cs"));
     var main = File.ReadAllText(Path.Combine(uiDirectory, "FrmGiris.Designer.cs"));
     Assert(theme.Contains("BorderStyles.Simple", StringComparison.Ordinal) &&
-           theme.Contains("Color.FromArgb(72, 68, 108)", StringComparison.Ordinal) &&
+           theme.Contains("editor.Properties.Appearance.BorderColor = Hairline", StringComparison.Ordinal) &&
            theme.Contains("AppearanceFocused.BorderColor = Primary", StringComparison.Ordinal) &&
            theme.Contains("AppearancePage.HeaderActive.Font = new Font(\"Segoe UI\", 10F, FontStyle.Bold", StringComparison.Ordinal),
         "Editör çerçeveleri ve sekme başlıkları ortak temaya uymalıydı.");
@@ -618,8 +686,11 @@ static Task UiThemeAndSvgIconsAreConsistent()
            artist.Contains("Font = new Font(\"Segoe UI\", 16F, FontStyle.Bold)", StringComparison.Ordinal) &&
            artist.Contains("new GlassCardPanel { Dock = DockStyle.Fill, Padding = new Padding(24) }", StringComparison.Ordinal),
         "KPI kartları belirgin olmalı, CSV aktarımı cam kart içinde kalmalıydı.");
-    Assert(main.Contains("UiTheme.SetSvgIcon(seyirciBtn", StringComparison.Ordinal) &&
-           main.Contains("UiTheme.SetSvgIcon(sanatciBtn", StringComparison.Ordinal) &&
+    Assert(main.Contains("UiTheme.SetSvgIcon(backBtn", StringComparison.Ordinal) &&
+           !main.Contains("UiTheme.SetSvgIcon(seyirciBtn", StringComparison.Ordinal) &&
+           !main.Contains("UiTheme.SetSvgIcon(sanatciBtn", StringComparison.Ordinal) &&
+           main.Contains("Text = \"Biletinle oy ver\"", StringComparison.Ordinal) &&
+           main.Contains("Text = \"Sanatçı girişi\"", StringComparison.Ordinal) &&
            artist.Contains("UiTheme.SetSvgIcon(optimize", StringComparison.Ordinal) &&
            artist.Contains("UiTheme.SetSvgIcon(pdf", StringComparison.Ordinal) &&
            artist.Contains("UiTheme.SetSvgIcon(excel", StringComparison.Ordinal) &&
@@ -629,6 +700,43 @@ static Task UiThemeAndSvgIconsAreConsistent()
            artist.Contains("UiTheme.SetSvgIcon(biletCsvAktar", StringComparison.Ordinal) &&
            artist.Contains("UiTheme.SetSvgIcon(biletIptalCsv", StringComparison.Ordinal),
         "İstenen giriş ve sanatçı eylemleri için DevExpress SVG ikonları atanmalıydı.");
+    return Task.CompletedTask;
+}
+
+static Task ThemeSupportsLightAndDarkModes()
+{
+    var root = FindProjectRoot();
+    var theme = File.ReadAllText(Path.Combine(root, "UI", "UiTheme.cs"));
+    var main = File.ReadAllText(Path.Combine(root, "UI", "FrmGiris.cs"));
+    Assert(theme.Contains("ToggleMode()", StringComparison.Ordinal) && theme.Contains("ui-theme.txt", StringComparison.Ordinal) &&
+           theme.Contains("Color.FromArgb(44, 47, 51)", StringComparison.Ordinal) && theme.Contains("Color.FromArgb(215, 38, 30)", StringComparison.Ordinal) &&
+           main.Contains("UiTheme.ToggleMode()", StringComparison.Ordinal),
+        "Kullanıcı açık ve antrasit-kırmızı koyu tema arasında geçebilmeli ve seçimi saklanmalı.");
+    return Task.CompletedTask;
+}
+
+static Task AiKeyStaysOnServer()
+{
+    var root = FindProjectRoot();
+    var desktopEntry = File.ReadAllText(Path.Combine(root, "Program.cs"));
+    var desktopAiClient = File.ReadAllText(Path.Combine(root, "UI", "BackendApiClient.cs"));
+    var backend = File.ReadAllText(Path.Combine(root, "Backend", "Program.cs"));
+    Assert(!desktopEntry.Contains("GEMINI_API_KEY", StringComparison.Ordinal) && !desktopAiClient.Contains("GEMINI_API_KEY", StringComparison.Ordinal) &&
+           backend.Contains("GEMINI_API_KEY", StringComparison.Ordinal) && backend.Contains("MapGroup(\"/api/artist\")", StringComparison.Ordinal) && backend.Contains("ai/setlist-order", StringComparison.Ordinal),
+        "Masaüstü AI anahtarını okumamalı; AI isteği anahtarı backend sunucusunda kullanmalı.");
+    return Task.CompletedTask;
+}
+
+static Task AdminCanReviewCommunityQueues()
+{
+    var root = FindProjectRoot();
+    var adminUi = File.ReadAllText(Path.Combine(root, "UI", "FrmAdminAiInceleme.cs"));
+    var client = File.ReadAllText(Path.Combine(root, "UI", "BackendApiClient.cs"));
+    var backend = File.ReadAllText(Path.Combine(root, "Backend", "CommunityApi.cs"));
+    Assert(adminUi.Contains("Video şikayetleri", StringComparison.Ordinal) && adminUi.Contains("Grup başvuruları", StringComparison.Ordinal) &&
+           client.Contains("api/admin/community/reports", StringComparison.Ordinal) && client.Contains("api/admin/community/group-requests", StringComparison.Ordinal) &&
+           backend.Contains("group-requests/{id:int}/decision", StringComparison.Ordinal),
+        "Admin insan kararıyla topluluk şikayet ve başvurularını inceleyebilmeli.");
     return Task.CompletedTask;
 }
 
@@ -711,7 +819,7 @@ static Task GlassCardsScaleWithDpi()
     var glassCard = File.ReadAllText(Path.Combine(FindProjectRoot(), "UI", "GlassCardPanel.cs"));
     Assert(glassCard.Contains("DpiChangedAfterParent", StringComparison.Ordinal) &&
            glassCard.Contains("LogicalCornerRadius * DeviceDpi", StringComparison.Ordinal) &&
-           glassCard.Contains("1.2f * scale", StringComparison.Ordinal),
+           glassCard.Contains("Math.Max(1f, scale)", StringComparison.Ordinal),
         "Glass kart köşesi ve kenarlığı ekran DPI değerine göre yeniden çizilmeliydi.");
     return Task.CompletedTask;
 }
@@ -732,7 +840,7 @@ static Task ArtistPanelFitsMainWindow()
     var mainDesigner = File.ReadAllText(Path.Combine(FindProjectRoot(), "UI", "FrmGiris.Designer.cs"));
     Assert(designer.Contains("MinimumSize = new Size(1100, 600)", StringComparison.Ordinal) &&
            mainDesigner.Contains("MinimumSize = new Size(1140, 700)", StringComparison.Ordinal) &&
-           mainDesigner.Contains("Height = 54", StringComparison.Ordinal),
+           mainDesigner.Contains("Height = 56", StringComparison.Ordinal),
         "Dock edilen sanatçı ekranının minimum yüksekliği ana pencere ve navigasyon alanından küçük olmalıydı.");
     return Task.CompletedTask;
 }
@@ -920,19 +1028,19 @@ static Task DatabaseBackupIsConsistentAndRotates()
             command.ExecuteNonQuery();
         }
 
+        var legacyPlaintextBackup = Path.Combine(directory, "konser-setlist-legacy.db");
+        File.Copy(databasePath, legacyPlaintextBackup);
+
         string? first;
         try { first = SqliteVeritabaniYedeklemeServisi.YedekOlustur(databasePath, backupDirectory, 2); }
         catch (Exception ex) { throw new InvalidOperationException("İlk SQLite yedeği oluşturulamadı.", ex); }
-        Assert(first is not null && File.Exists(first), "İlk yedek veritabanı dosyası oluşturulmalıydı.");
-        try
-        {
-            using var snapshot = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = first!, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
-            snapshot.Open();
-            using var command = snapshot.CreateCommand();
-            command.CommandText = "SELECT Value FROM SnapshotProbe";
-            Assert(Convert.ToString(command.ExecuteScalar()) == "önce", "Yedek, uygulama açılışı öncesindeki tutarlı veriyi içermeliydi.");
-        }
-        catch (Exception ex) { throw new InvalidOperationException("SQLite yedek dosyası açılamadı.", ex); }
+        Assert(first is not null && File.Exists(first) && first.EndsWith(".db.enc", StringComparison.Ordinal), "İlk yedek şifreli dosya olarak oluşturulmalıydı.");
+        Assert(!File.ReadAllBytes(first!).AsSpan().StartsWith("SQLite format 3"u8), "Yerel yedek dosyası düz SQLite verisi içermemeliydi.");
+        Assert(File.Exists(Path.Combine(backupDirectory, "konser-setlist-backup-key.dpapi")), "Yerel yedek anahtarı DPAPI ile korunarak saklanmalıydı.");
+        Assert(!File.Exists(legacyPlaintextBackup) && File.Exists(legacyPlaintextBackup + ".enc"), "Eski düz yedek yalnızca şifreli kopyası doğrulandıktan sonra kaldırılmalıydı.");
+        var restoredLocalPath = Path.Combine(directory, "local-restored.db");
+        SqliteVeritabaniYedeklemeServisi.YedegiGeriYukle(first!, restoredLocalPath, "");
+        Assert(ReadSnapshotProbe(restoredLocalPath) == "önce", "Yerel yedek, aynı Windows kullanıcısında geri yüklenebilmeliydi.");
 
         string second;
         string third;
@@ -955,7 +1063,7 @@ static Task DatabaseBackupIsConsistentAndRotates()
 
         Assert(File.Exists(second) && File.Exists(third), "Döndürme en son iki doğrulanmış yedeği saklamalıydı.");
         Assert(!File.Exists(first), "En eski yedek saklama sınırı aşılınca silinmeliydi.");
-        Assert(Directory.GetFiles(backupDirectory, "konser-setlist-*.db").Length == 2, "Yedek klasöründe en fazla iki yedek kalmalıydı.");
+        Assert(Directory.GetFiles(backupDirectory, "konser-setlist-*.db.enc").Length == 2, "Yedek klasöründe en fazla iki şifreli yedek kalmalıydı.");
         Assert(SqliteVeritabaniYedeklemeServisi.YedekOlustur(Path.Combine(directory, "missing.db"), backupDirectory) is null,
             "İlk açılışta henüz oluşmamış veritabanı için yedek gerekmemeliydi.");
     }
@@ -974,7 +1082,8 @@ static Task DatabaseBackupCanBeExportedSafely()
     try
     {
         var databasePath = Path.Combine(directory, "konser-setlist.db");
-        var backupPath = Path.Combine(directory, "external", "konser-setlist-export.db");
+        var backupPath = Path.Combine(directory, "external", "konser-setlist-export.ksbackup");
+        const string password = "GeceninYedegi-2030!";
         using (var source = new SqliteConnection($"Data Source={databasePath};Pooling=False"))
         {
             source.Open();
@@ -983,9 +1092,14 @@ static Task DatabaseBackupCanBeExportedSafely()
             command.ExecuteNonQuery();
         }
 
-        Assert(SqliteVeritabaniYedeklemeServisi.YedegiDisariAktar(databasePath, backupPath) == Path.GetFullPath(backupPath),
+        Assert(SqliteVeritabaniYedeklemeServisi.YedegiDisariAktar(databasePath, backupPath, password) == Path.GetFullPath(backupPath),
             "Yedek seçilen tam yola aktarılmalıydı.");
-        Assert(ReadBackupProbe(backupPath) == "ilk durum", "Dışa aktarılan SQLite yedeğinde mevcut veri bulunmalıydı.");
+        Assert(!File.ReadAllBytes(backupPath).AsSpan().StartsWith("SQLite format 3"u8), "Dışa aktarılan yedek düz SQLite verisi içermemeliydi.");
+        var restoredPath = Path.Combine(directory, "restored.db");
+        AssertThrows<CryptographicException>(() => SqliteVeritabaniYedeklemeServisi.YedegiGeriYukle(backupPath, restoredPath, "yanlis-parola-999"));
+        Assert(!File.Exists(restoredPath), "Yanlış parola hedefte veritabanı bırakmamalıydı.");
+        SqliteVeritabaniYedeklemeServisi.YedegiGeriYukle(backupPath, restoredPath, password);
+        Assert(ReadBackupProbe(restoredPath) == "ilk durum", "Doğru parola ile şifreli yedek geri yüklenmeliydi.");
 
         using (var source = new SqliteConnection($"Data Source={databasePath};Pooling=False"))
         {
@@ -994,9 +1108,11 @@ static Task DatabaseBackupCanBeExportedSafely()
             command.CommandText = "UPDATE ExportProbe SET Value = 'güncel durum'";
             command.ExecuteNonQuery();
         }
-        SqliteVeritabaniYedeklemeServisi.YedegiDisariAktar(databasePath, backupPath);
-        Assert(ReadBackupProbe(backupPath) == "güncel durum", "Var olan yedek yeni tutarlı kopyayla değiştirilebilmeliydi.");
-        AssertThrows<InvalidOperationException>(() => SqliteVeritabaniYedeklemeServisi.YedegiDisariAktar(databasePath, databasePath));
+        SqliteVeritabaniYedeklemeServisi.YedegiDisariAktar(databasePath, backupPath, password);
+        var refreshedPath = Path.Combine(directory, "refreshed.db");
+        SqliteVeritabaniYedeklemeServisi.YedegiGeriYukle(backupPath, refreshedPath, password);
+        Assert(ReadBackupProbe(refreshedPath) == "güncel durum", "Var olan yedek yeni tutarlı kopyayla değiştirilebilmeliydi.");
+        AssertThrows<InvalidOperationException>(() => SqliteVeritabaniYedeklemeServisi.YedegiDisariAktar(databasePath, databasePath, password));
         Assert(ReadBackupProbe(databasePath) == "güncel durum", "Açık uygulama veritabanının üzerine yedek yazılmamalıydı.");
     }
     finally
@@ -1021,17 +1137,55 @@ static string ReadBackupProbe(string databasePath)
     return Convert.ToString(command.ExecuteScalar()) ?? string.Empty;
 }
 
-static Task BackupExportIsAvailableFromHome()
+static string ReadSnapshotProbe(string databasePath)
+{
+    using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+    {
+        DataSource = databasePath,
+        Mode = SqliteOpenMode.ReadOnly,
+        Pooling = false
+    }.ToString());
+    connection.Open();
+    using var command = connection.CreateCommand();
+    command.CommandText = "SELECT Value FROM SnapshotProbe";
+    return Convert.ToString(command.ExecuteScalar()) ?? string.Empty;
+}
+
+static Task BackupExportIsAvailableFromAdmin()
 {
     var uiDirectory = Path.Combine(FindProjectRoot(), "UI");
-    var designer = File.ReadAllText(Path.Combine(uiDirectory, "FrmGiris.Designer.cs"));
-    var form = File.ReadAllText(Path.Combine(uiDirectory, "FrmGiris.cs"));
-    Assert(designer.Contains("Text = \"Veritabanı yedeği\"", StringComparison.Ordinal) &&
-           designer.Contains("Dock = DockStyle.Right", StringComparison.Ordinal) &&
-           form.Contains("yedekDisariAktarBtn.Click", StringComparison.Ordinal) &&
-           form.Contains("YedegiDisariAktar", StringComparison.Ordinal) &&
-           form.Contains("bilet seri numaraları ve grup hesap bilgileri", StringComparison.Ordinal),
-        "Kullanıcı ana ekrandan yedeği indirebilmeli ve dosyanın içerdiği hassas veriyi görmeliydi.");
+    var homeDesigner = File.ReadAllText(Path.Combine(uiDirectory, "FrmGiris.Designer.cs"));
+    var adminPanel = File.ReadAllText(Path.Combine(uiDirectory, "FrmAdminPaneli.cs"));
+    Assert(!homeDesigner.Contains("Şifreli yedek", StringComparison.Ordinal) &&
+           adminPanel.Contains("Text = \"Şifreli yedek\"", StringComparison.Ordinal) &&
+           adminPanel.Contains("YedegiDisariAktar", StringComparison.Ordinal) &&
+           adminPanel.Contains("bilet seri numaraları ve hesap bilgileri", StringComparison.Ordinal) &&
+           adminPanel.Contains("YedekSifreDialog", StringComparison.Ordinal),
+        "Şifreli yedek yalnız admin panelinden, mevcut uyarı/parola akışıyla dışa aktarılmalıydı.");
+    return Task.CompletedTask;
+}
+
+static Task AdminCanAddAdminsAndReviewAiFlags()
+{
+    var uiDirectory = Path.Combine(FindProjectRoot(), "UI");
+    var panel = File.ReadAllText(Path.Combine(uiDirectory, "FrmAdminPaneli.cs"));
+    var review = File.ReadAllText(Path.Combine(uiDirectory, "FrmAdminAiInceleme.cs"));
+    var client = File.ReadAllText(Path.Combine(uiDirectory, "BackendApiClient.cs"));
+    var api = File.ReadAllText(Path.Combine(FindProjectRoot(), "Backend", "Program.cs"));
+    Assert(panel.Contains("AdminHesabiEkleAsync", StringComparison.Ordinal) && panel.Contains("FrmAdminAiInceleme", StringComparison.Ordinal), "Admin oluşturma ve AI inceleme sayfası panelden açılmalıydı.");
+    Assert(review.Contains("DecideVideoAsync", StringComparison.Ordinal) && review.Contains("insan admin", StringComparison.Ordinal) && review.Contains("AnalyzeVotesAsync", StringComparison.Ordinal), "AI bulguları insan inceleme/kararı ve oy örüntüsü sayfasında bulunmalıydı.");
+    Assert(client.Contains("AdminHesabiOlusturAsync", StringComparison.Ordinal) && api.Contains("admin.MapPost(\"/admins\"", StringComparison.Ordinal) && api.Contains("admin.MapPost(\"/videos/{id:int}/decision\"", StringComparison.Ordinal), "Admin ekleme ve insan video kararı backend tarafından doğrulanmalıydı.");
+    return Task.CompletedTask;
+}
+
+static Task AudienceAiAssistanceRequiresVideoConsent()
+{
+    var uiDirectory = Path.Combine(FindProjectRoot(), "UI");
+    var audience = File.ReadAllText(Path.Combine(uiDirectory, "FrmSeyirciOylama.cs"));
+    var designer = File.ReadAllText(Path.Combine(uiDirectory, "FrmSeyirciOylama.Designer.cs"));
+    var api = File.ReadAllText(Path.Combine(FindProjectRoot(), "Backend", "Program.cs"));
+    Assert(audience.Contains("VideoBasligiOnerAsync", StringComparison.Ordinal) && audience.Contains("BenzerSarkiOnerAsync", StringComparison.Ordinal) && audience.Contains("VideoYukleAsync", StringComparison.Ordinal), "Seyirci AI yardımcı akışları görünür ve bağlı olmalıydı.");
+    Assert(designer.Contains("AI'a gönderilmesini onaylıyorum", StringComparison.Ordinal) && audience.Contains("if (!_videoConsent!.Checked)", StringComparison.Ordinal) && api.Contains("if (!consent)", StringComparison.Ordinal), "Video aktarımı kullanıcı arayüzünde ve backend'de açık onay gerektirmeliydi.");
     return Task.CompletedTask;
 }
 
@@ -1056,21 +1210,14 @@ static async Task ApplicationStartupBacksUpBeforeReopen()
         Assert(File.Exists(databasePath), "Uygulamanın ilk başlangıcı SQLite dosyasını oluşturmalıydı.");
         await RunStartupAsync(assemblyPath, directory);
 
-        var backups = Directory.GetFiles(directory, "konser-setlist-*.db");
+        var backups = Directory.GetFiles(directory, "konser-setlist-*.db.enc");
         Assert(backups.Length == 1, "İkinci açılışta başlangıçtan önce bir yedek bulunmalıydı.");
         var options = new DbContextOptionsBuilder<KonserDbContext>().UseSqlite($"Data Source={databasePath}").Options;
         await using var db = new KonserDbContext(options);
         Assert(await db.Sanatcilar.CountAsync() == 10, "Gerçek açılış akışı seed sanatçılarını oluşturmalıydı.");
-        Assert(await GetDatabaseSchemaVersionAsync(db) == 7, "Gerçek açılış şema sürümünü yazmalıydı.");
+        Assert(await GetDatabaseSchemaVersionAsync(db) == 11, "Gerçek açılış şema sürümünü yazmalıydı.");
 
-        await using var backup = new SqliteConnection(new SqliteConnectionStringBuilder
-        {
-            DataSource = backups.Single(), Mode = SqliteOpenMode.ReadOnly, Pooling = false
-        }.ToString());
-        await backup.OpenAsync();
-        await using var integrity = backup.CreateCommand();
-        integrity.CommandText = "PRAGMA integrity_check";
-        Assert(Convert.ToString(await integrity.ExecuteScalarAsync()) == "ok", "Uygulama başlangıcında üretilen yedek açılabilir ve tutarlı olmalıydı.");
+        Assert(File.ReadAllBytes(backups.Single()).AsSpan().StartsWith("KSLDB001"u8), "Uygulama başlangıcında yedek şifreli formatta oluşturulmalıydı.");
     }
     finally
     {
@@ -1495,7 +1642,7 @@ static async Task ArtistLoginLockoutSchemaMigrates()
     db.EnsureSchemaUpdates();
     var columns = await GetTableColumnsAsync(db, "Sanatcilar");
     Assert(columns.Contains("BasarisizGirisSayisi") && columns.Contains("GirisKilidiBitisUtc") && columns.Contains("IlkGirisSifreDegisimiZorunlu"), "Açılış yükseltmesi giriş kilidi ve ilk şifre değişimi alanlarını geri eklemeliydi.");
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 7, "Yükseltme tamamlanınca şema sürümü kaydedilmeliydi.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 11, "Yükseltme tamamlanınca şema sürümü kaydedilmeliydi.");
 }
 
 static async Task SchemaVersionOneAddsSetlistPreferences()
@@ -1510,7 +1657,7 @@ static async Task SchemaVersionOneAddsSetlistPreferences()
     var concert = await db.Konserler.SingleAsync(x => x.Id == fixture.ConcertId);
     Assert(!concert.EsitOylarinTamaminiDahilEt && concert.MaxSetlistSarkiSayisi == 2 && concert.OylamaAcikMi,
         "Var olan konser ayarları korunmalı, yeni eşit oy tercihi kapalı ve eski konser oylaması açık başlamalıydı.");
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 7, "Eski sürüm 1 veritabanı güncel sürüme çıkarılmalıydı.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 11, "Eski sürüm 1 veritabanı güncel sürüme çıkarılmalıydı.");
     Assert((await GetTableColumnsAsync(db, "KonserSarkiTercihleri")).Contains("SetlisttenCikar"),
         "Şarkı eleme tercih tablosu açılışta eklenmeliydi.");
 }
@@ -1519,14 +1666,27 @@ static async Task SchemaMigrationVersionIsTrackedAndIdempotent()
 {
     await using var fixture = await Fixture.CreateAsync();
     await using var db = fixture.NewContext();
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 7, "İlk şema yükseltmesi sürüm 7 olarak kaydedilmeliydi.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 11, "İlk şema yükseltmesi sürüm 11 olarak kaydedilmeliydi.");
+    Assert(await TableExistsAsync(db, "AdminHesaplari") && await TableExistsAsync(db, "KullaniciVideolari"), "Admin hesap ve video inceleme tabloları şema yükseltmesiyle oluşturulmalıydı.");
     var columnsBefore = await GetTableColumnsAsync(db, "Sanatcilar");
     await db.Database.ExecuteSqlRawAsync("PRAGMA user_version = 0");
     db.EnsureSchemaUpdates();
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 7, "Eski sürüm tekrar yükseltilince güncel sürüm olarak işaretlenmeliydi.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 11, "Eski sürüm tekrar yükseltilince güncel sürüm olarak işaretlenmeliydi.");
     Assert((await GetTableColumnsAsync(db, "Sanatcilar")).SetEquals(columnsBefore), "Tekrarlanan yükseltme şema alanlarını değiştirmemeliydi.");
     db.EnsureSchemaUpdates();
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 7, "Güncel şema sürümünde yeniden çağrı idempotent kalmalıydı.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 11, "Güncel şema sürümünde yeniden çağrı idempotent kalmalıydı.");
+}
+
+static async Task<bool> TableExistsAsync(KonserDbContext db, string tableName)
+{
+    await using var command = db.Database.GetDbConnection().CreateCommand();
+    command.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = $name";
+    var parameter = command.CreateParameter();
+    parameter.ParameterName = "$name";
+    parameter.Value = tableName;
+    command.Parameters.Add(parameter);
+    if (command.Connection?.State != System.Data.ConnectionState.Open) await command.Connection!.OpenAsync();
+    return Convert.ToInt32(await command.ExecuteScalarAsync()) > 0;
 }
 
 static async Task SchemaVersionThreeAddsFinalizedSetlists()
@@ -1538,7 +1698,7 @@ static async Task SchemaVersionThreeAddsFinalizedSetlists()
     await db.Database.ExecuteSqlRawAsync("PRAGMA user_version = 3");
 
     db.EnsureSchemaUpdates();
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 7, "Şema sürüm 3, güncel sürüme yükseltilmeliydi.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 11, "Şema sürüm 3, güncel sürüme yükseltilmeliydi.");
     Assert((await GetTableColumnsAsync(db, "KesinlesmisSetlistSarkilari")).Contains("SarkiId"), "Kesinleşmiş setlist tablosu eklenmeliydi.");
     Assert(await db.Oylar.CountAsync(x => x.BiletId == fixture.TicketId) == 1, "Yükseltme oy geçmişini korumalıydı.");
 }
@@ -1555,7 +1715,7 @@ static async Task SchemaVersionFourAddsVotingWindow()
     db.EnsureSchemaUpdates();
     var columns = await GetTableColumnsAsync(db, "Konserler");
     Assert(columns.Contains("OylamaBaslangicUtc") && columns.Contains("OylamaBitisUtc"), "İki planlı saat alanı eklenmeliydi.");
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 7, "Şema sürüm 4, güncel sürüme yükseltilmeliydi.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 11, "Şema sürüm 4, güncel sürüme yükseltilmeliydi.");
     var concertAfter = await db.Konserler.AsNoTracking().SingleAsync(x => x.Id == fixture.ConcertId);
     Assert(concertAfter.KonserAdi == concertBefore.KonserAdi && concertAfter.OylamaAcikMi == concertBefore.OylamaAcikMi
         && concertAfter.OylamaBaslangicUtc is null && concertAfter.OylamaBitisUtc is null,
@@ -1576,7 +1736,7 @@ static async Task SchemaVersionFiveAddsTicketAudit()
     Assert(columns.Contains("IslemTuru") && columns.Contains("EslesenBiletSayisi") && columns.Contains("DegisenBiletSayisi") &&
         columns.Contains("IslemTarihiUtc") && !columns.Contains("SeriNo"),
         "Yeni tablo özet alanlarını içermeli ve seri numarası listesi saklamamalıydı.");
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 7, "Şema sürüm 5, güncel sürüme yükseltilmeliydi.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 11, "Şema sürüm 5, güncel sürüme yükseltilmeliydi.");
     Assert(await db.Konserler.Where(concert => concert.Id == fixture.ConcertId).Select(concert => concert.KonserAdi).SingleAsync() == concertName,
         "Geçiş mevcut konser verisini korumalıydı.");
 
@@ -1606,7 +1766,7 @@ static async Task SchemaVersionSixAddsStageProgress()
 
     db.EnsureSchemaUpdates();
 
-    Assert(await GetDatabaseSchemaVersionAsync(db) == 7, "Şema sürüm 6 güncel sürüme yükseltilmeliydi.");
+    Assert(await GetDatabaseSchemaVersionAsync(db) == 11, "Şema sürüm 6 güncel sürüme yükseltilmeliydi.");
     Assert((await GetTableColumnsAsync(db, "KesinlesmisSetlistSarkilari")).Contains("CalindiMi"),
         "Kesinleşmiş setliste çalındı durumu sütunu eklenmeliydi.");
     var migrated = await db.KesinlesmisSetlistSarkilari.Where(song => song.KonserId == fixture.ConcertId)

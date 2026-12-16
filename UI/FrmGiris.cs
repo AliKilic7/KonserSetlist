@@ -1,7 +1,8 @@
 using DevExpress.XtraEditors;
+using KonserSetlist.Business;
 using KonserSetlist.DataAccess;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using KonserSetlist.Entities;
 
 namespace KonserSetlist.UI;
 
@@ -16,50 +17,129 @@ public partial class FrmGiris : XtraForm
         _options = options;
         InitializeComponent();
         UiTheme.Apply(this);
+        themeBtn.Text = UiTheme.IsDarkMode ? "Açık görünüm" : "Koyu görünüm";
         _history.Add(homePage);
         seyirciBtn.Click += (_, _) => NavigateToPage(new FrmSeyirciGiris(_options));
         sanatciBtn.Click += (_, _) => NavigateToPage(new FrmSanatciGiris(_options));
         backBtn.Click += (_, _) => GoBack();
         forwardBtn.Click += (_, _) => GoForward();
-        yedekDisariAktarBtn.Click += async (_, _) => await VeritabaniYedeginiDisariAktarAsync();
+        adminBtn.Click += (_, _) => NavigateToPage(new FrmAdminGiris(_options));
+        memberBtn.Click += (_, _) => NavigateToPage(new FrmUyeGirisi());
+        communityBtn.Click += (_, _) => NavigateToPage(new FrmTopluluk(null));
+        themeBtn.Click += (_, _) =>
+        {
+            UiTheme.ToggleMode();
+            UiTheme.Apply(this);
+            themeBtn.Text = UiTheme.IsDarkMode ? "Açık görünüm" : "Koyu görünüm";
+            Invalidate(true);
+        };
+        Load += (_, _) => AktifKonserleriYukle();
         UpdateNavigationButtons();
     }
 
-    private async Task VeritabaniYedeginiDisariAktarAsync()
+    private void AktifKonserleriYukle()
     {
-        if (KonserMesajKutusu.Show(
-                "Dışa aktarılan yedek bilet seri numaralarını ve sanatçı hesap bilgilerini içerir. Dosyayı yalnızca güvendiğiniz bir konuma kaydedip başkalarıyla paylaşmayın. Devam edilsin mi?",
-                "Yedek verisi hakkında",
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Warning) != DialogResult.Yes)
-            return;
-
-        using var dialog = new SaveFileDialog
-        {
-            Title = "Veritabanı yedeğini kaydet",
-            Filter = "SQLite veritabanı yedeği (*.db)|*.db",
-            DefaultExt = "db",
-            AddExtension = true,
-            OverwritePrompt = true,
-            FileName = $"konser-setlist-yedek-{DateTime.Now:yyyyMMdd-HHmmss}.db"
-        };
-        if (dialog.ShowDialog(this) != DialogResult.OK) return;
-
-        yedekDisariAktarBtn.Enabled = false;
         try
         {
-            await using var db = new KonserDbContext(_options);
-            var databasePath = new SqliteConnectionStringBuilder(db.Database.GetConnectionString()).DataSource;
-            var exportedPath = await Task.Run(() => SqliteVeritabaniYedeklemeServisi.YedegiDisariAktar(databasePath, dialog.FileName));
-            KonserMesajKutusu.Show(
-                $"Doğrulanmış veritabanı yedeği kaydedildi:\n{exportedPath}\n\nDosyada bilet seri numaraları ve grup hesap bilgileri bulunur. Güvenli konumda saklayın.",
-                "Yedek hazır");
+            using var db = new KonserDbContext(_options);
+            var now = DateTime.UtcNow;
+            var concerts = db.Konserler
+                .AsNoTracking()
+                .Include(concert => concert.Sanatci)
+                .Where(concert => concert.KonserTarihi.Date >= DateTime.Today)
+                .ToList()
+                .Where(concert => OylamaZamanPenceresi.MesajGetir(concert, now) is null)
+                .OrderBy(concert => concert.KonserTarihi)
+                .ToList();
+
+            AcikKonserKartlariniGoster(concerts);
         }
         catch (Exception ex)
         {
-            KonserMesajKutusu.Show(ex.Message, "Yedek dışa aktarılamadı", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            liveConcertSummary.Text = "Konserler şu anda yüklenemedi";
+            BosKonserBilgisiGoster("Biletinle giriş yaparak konser listesini yeniden deneyebilirsin.");
+            System.Diagnostics.Trace.TraceError($"Ana sayfa konser listesi yüklenemedi: {ex}");
         }
-        finally { yedekDisariAktarBtn.Enabled = true; }
+    }
+
+    private void AcikKonserKartlariniGoster(IReadOnlyList<Konser> concerts)
+    {
+        liveConcertSummary.Text = $"AÇIK OYLAMA  /  {concerts.Count} KONSER";
+        liveConcerts.SuspendLayout();
+        liveConcerts.Controls.Clear();
+        if (concerts.Count == 0)
+        {
+            BosKonserBilgisiGoster("Şu anda açık oylama yok. Yaklaşan konserler için daha sonra tekrar bak.");
+            liveConcerts.ResumeLayout();
+            return;
+        }
+
+        var index = 0;
+        foreach (var concert in concerts.Take(3))
+        {
+            var tile = new PanelControl
+            {
+                Location = new Point(0, index * 40),
+                Size = new Size(liveConcerts.ClientSize.Width, 36),
+                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.Simple,
+                Appearance = { BackColor = Color.FromArgb(57, 61, 66), BorderColor = Color.FromArgb(74, 79, 85) }
+            };
+            tile.Appearance.Options.UseBackColor = true;
+            tile.Appearance.Options.UseBorderColor = true;
+
+            var accent = new PanelControl
+            {
+                Dock = DockStyle.Left,
+                Width = 4,
+                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+                Appearance = { BackColor = Color.FromArgb(224, 45, 32) }
+            };
+            accent.Appearance.Options.UseBackColor = true;
+            var name = new LabelControl
+            {
+                Text = $"{concert.Sanatci?.Ad ?? "Sanatçı"}  ·  {concert.KonserAdi}",
+                Location = new Point(12, 3),
+                Size = new Size(tile.Width - 24, 16),
+                AutoSizeMode = LabelAutoSizeMode.None,
+                Appearance = { Font = new Font("Segoe UI", 8.5F, FontStyle.Bold), ForeColor = Color.White }
+            };
+            name.Appearance.Options.UseFont = true;
+            name.Appearance.Options.UseForeColor = true;
+            var details = new LabelControl
+            {
+                Text = $"{concert.Mekan}  ·  {concert.KonserTarihi:dd.MM.yyyy}",
+                Location = new Point(12, 18),
+                Size = new Size(tile.Width - 24, 14),
+                AutoSizeMode = LabelAutoSizeMode.None,
+                Appearance = { Font = new Font("Segoe UI", 7.5F), ForeColor = Color.FromArgb(185, 190, 196) }
+            };
+            details.Appearance.Options.UseFont = true;
+            details.Appearance.Options.UseForeColor = true;
+            tile.Controls.AddRange([accent, name, details]);
+            liveConcerts.Controls.Add(tile);
+            UiTheme.Apply(tile);
+            index++;
+        }
+
+        liveConcerts.ResumeLayout();
+    }
+
+    private void BosKonserBilgisiGoster(string message)
+    {
+        liveConcerts.Controls.Clear();
+        var empty = new LabelControl
+        {
+            Text = message,
+            Dock = DockStyle.Fill,
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Appearance = { Font = new Font("Segoe UI", 9F), ForeColor = Color.FromArgb(185, 190, 196) }
+        };
+        empty.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
+        empty.Appearance.Options.UseTextOptions = true;
+        empty.Appearance.Options.UseFont = true;
+        empty.Appearance.Options.UseForeColor = true;
+        liveConcerts.Controls.Add(empty);
+        UiTheme.Apply(empty);
     }
 
     private void NavigateToPage(XtraForm page)
@@ -95,8 +175,27 @@ public partial class FrmGiris : XtraForm
             case FrmSanatciPaneli artistPanel:
                 artistPanel.BackRequested = GoBack;
                 break;
+            case FrmAdminGiris adminLogin:
+                adminLogin.NavigateToPage = NavigateToPage;
+                adminLogin.BackRequested = GoBack;
+                break;
+            case FrmAdminPaneli adminPanel:
+                adminPanel.BackRequested = GoBack;
+                adminPanel.NavigateToPage = NavigateToPage;
+                break;
+            case FrmAdminAiInceleme adminAiReview:
+                adminAiReview.BackRequested = GoBack;
+                break;
             case FrmSeyirciOylama votingPage:
                 votingPage.BackRequested = GoBack;
+                break;
+            case FrmUyeGirisi memberLogin:
+                memberLogin.NavigateToPage = NavigateToPage;
+                memberLogin.BackRequested = GoBack;
+                break;
+            case FrmTopluluk communityPage:
+                communityPage.NavigateToPage = NavigateToPage;
+                communityPage.BackRequested = GoBack;
                 break;
         }
     }
@@ -143,7 +242,6 @@ public partial class FrmGiris : XtraForm
         }
 
         current.BringToFront();
-        navBar.BringToFront();
         UpdateNavigationButtons();
     }
 
@@ -151,5 +249,65 @@ public partial class FrmGiris : XtraForm
     {
         backBtn.Enabled = _historyIndex > 0;
         forwardBtn.Enabled = _historyIndex < _history.Count - 1;
+    }
+}
+
+internal sealed class YedekSifreDialog : XtraForm
+{
+    private readonly TextEdit _password = new();
+    private readonly TextEdit _confirmation = new();
+    public string Password => _password.Text;
+
+    public YedekSifreDialog()
+    {
+        Text = "Yedek parolası oluştur";
+        ClientSize = new Size(520, 320);
+        MinimumSize = new Size(520, 320);
+        MaximumSize = new Size(520, 320);
+        StartPosition = FormStartPosition.CenterParent;
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        MaximizeBox = false;
+        MinimizeBox = false;
+        ShowInTaskbar = false;
+
+        var title = new LabelControl { Text = "Yedeği koruyacak parola", Location = new Point(28, 24), Size = new Size(440, 32) };
+        title.Appearance.Font = new Font("Segoe UI", 18F, FontStyle.Bold);
+        var info = new LabelControl
+        {
+            Text = "En az 12 karakter kullanın. Bu parola yedek dosyasında saklanmaz.",
+            Location = new Point(28, 68), Size = new Size(460, 28)
+        };
+        _password.Location = new Point(28, 118);
+        _password.Size = new Size(460, 40);
+        _password.Properties.UseSystemPasswordChar = true;
+        _password.Properties.NullValuePrompt = "Yedek parolası";
+        _confirmation.Location = new Point(28, 174);
+        _confirmation.Size = new Size(460, 40);
+        _confirmation.Properties.UseSystemPasswordChar = true;
+        _confirmation.Properties.NullValuePrompt = "Parolayı tekrar yazın";
+
+        var cancel = new SimpleButton { Text = "Vazgeç", Location = new Point(278, 248), Size = new Size(96, 40), DialogResult = DialogResult.Cancel };
+        var accept = new SimpleButton { Text = "Devam et", Location = new Point(390, 248), Size = new Size(98, 40) };
+        accept.Click += (_, _) =>
+        {
+            if (_password.Text.Length < 12)
+            {
+                KonserMesajKutusu.Show("Yedek parolası en az 12 karakter olmalıdır.", "Parola çok kısa");
+                _password.Focus();
+                return;
+            }
+            if (!string.Equals(_password.Text, _confirmation.Text, StringComparison.Ordinal))
+            {
+                KonserMesajKutusu.Show("Yazdığınız parolalar aynı değil.", "Parola eşleşmedi");
+                _confirmation.Focus();
+                return;
+            }
+            DialogResult = DialogResult.OK;
+            Close();
+        };
+        Controls.AddRange([title, info, _password, _confirmation, cancel, accept]);
+        AcceptButton = accept;
+        CancelButton = cancel;
+        UiTheme.Apply(this);
     }
 }

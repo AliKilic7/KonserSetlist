@@ -43,20 +43,20 @@ internal sealed class TemaliMesajDialog : XtraForm
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
-        BackColor = Color.FromArgb(9, 12, 27);
+        BackColor = Color.White;
         Font = new Font("Segoe UI", 10F);
 
         var backdrop = new UyariZeminiPanel { Dock = DockStyle.Fill, Padding = new Padding(16) };
         var card = new GlassCardPanel { Dock = DockStyle.Fill, Padding = new Padding(24) };
-        var brand = MakeLabel("KONSER SETLİST", new Point(30, 24), new Size(440, 22), 9F, FontStyle.Bold, Color.FromArgb(246, 167, 205));
-        var heading = MakeLabel(title, new Point(30, 54), new Size(490, 38), 18F, FontStyle.Bold, Color.White);
+        var brand = MakeLabel("ÇAL BAKALIM", new Point(30, 24), new Size(440, 22), 9F, FontStyle.Bold, Color.FromArgb(215, 38, 30));
+        var heading = MakeLabel(title, new Point(30, 54), new Size(490, 38), 18F, FontStyle.Bold, Color.FromArgb(20, 20, 20));
         var close = new SimpleButton
         {
             Text = "",
             Size = new Size(36, 34),
             Location = new Point(554, 16),
             DialogResult = DialogResult.Cancel,
-            Appearance = { BackColor = Color.FromArgb(45, 40, 68), ForeColor = Color.White }
+            Appearance = { BackColor = Color.FromArgb(244, 241, 236), ForeColor = Color.FromArgb(20, 20, 20) }
         };
         UiTheme.SetSvgIcon(close, "svgimages/outlook%20inspired/close.svg", new Size(18, 18));
         close.Appearance.Options.UseBackColor = true;
@@ -78,7 +78,7 @@ internal sealed class TemaliMesajDialog : XtraForm
         };
         iconLabel.Appearance.ForeColor = ToneColor(tone);
         iconLabel.Appearance.Options.UseForeColor = true;
-        var messageLabel = MakeLabel(message, new Point(96, 106), new Size(468, messageHeight), 10F, FontStyle.Regular, Color.FromArgb(224, 225, 239));
+        var messageLabel = MakeLabel(message, new Point(96, 106), new Size(468, messageHeight), 10F, FontStyle.Regular, Color.FromArgb(65, 65, 65));
         messageLabel.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
         messageLabel.Appearance.Options.UseTextOptions = true;
 
@@ -102,8 +102,8 @@ internal sealed class TemaliMesajDialog : XtraForm
                 DialogResult = result,
                 Appearance =
                 {
-                    BackColor = isPrimary ? ToneColor(tone) : Color.FromArgb(61, 52, 96),
-                    ForeColor = Color.White,
+                    BackColor = isPrimary ? ToneColor(tone) : Color.FromArgb(244, 241, 236),
+                    ForeColor = isPrimary ? Color.White : Color.FromArgb(20, 20, 20),
                     Font = new Font("Segoe UI", 10F, FontStyle.Bold)
                 }
             };
@@ -203,11 +203,11 @@ internal sealed class TemaliMesajDialog : XtraForm
 
     private static Color ToneColor(MessageTone tone) => tone switch
     {
-        MessageTone.Success => Color.FromArgb(64, 190, 154),
-        MessageTone.Error => Color.FromArgb(236, 95, 111),
-        MessageTone.Warning => Color.FromArgb(235, 177, 86),
-        MessageTone.Question => Color.FromArgb(151, 123, 231),
-        _ => Color.FromArgb(191, 48, 111)
+        MessageTone.Success => Color.FromArgb(47, 125, 79),
+        MessageTone.Error => Color.FromArgb(215, 38, 30),
+        MessageTone.Warning => Color.FromArgb(165, 104, 18),
+        MessageTone.Question => Color.FromArgb(80, 80, 80),
+        _ => Color.FromArgb(215, 38, 30)
     };
 
     private enum MessageTone
@@ -226,23 +226,15 @@ internal sealed class TemaliMesajDialog : XtraForm
         {
             DoubleBuffered = true;
             ResizeRedraw = true;
-            BackColor = Color.FromArgb(11, 14, 30);
+            BackColor = Color.White;
             BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
         }
 
         protected override void OnPaintBackground(PaintEventArgs e)
         {
             if (ClientSize.Width <= 0 || ClientSize.Height <= 0) return;
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using var gradient = new LinearGradientBrush(
-                ClientRectangle,
-                Color.FromArgb(23, 26, 47),
-                Color.FromArgb(10, 13, 28),
-                LinearGradientMode.ForwardDiagonal);
-            e.Graphics.FillRectangle(gradient, ClientRectangle);
-
-            using var accent = new SolidBrush(Color.FromArgb(24, 191, 48, 111));
-            e.Graphics.FillEllipse(accent, ClientSize.Width - 250, -150, 340, 290);
+            using var surface = new SolidBrush(Color.White);
+            e.Graphics.FillRectangle(surface, ClientRectangle);
         }
     }
 }

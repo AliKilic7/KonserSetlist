@@ -1,27 +1,36 @@
-using System.IO;
+using System.Drawing.Drawing2D;
 using DevExpress.XtraEditors;
 
 namespace KonserSetlist.UI;
 
-/// <summary>Displays a licensed concert photograph behind the login controls.</summary>
+/// <summary>Provides the clean paper canvas used by the supplied concert reference.</summary>
 internal sealed class KonserArkaPlanPanel : PanelControl
 {
-    private readonly Image? _backgroundImage;
+    private bool _useConcertPhoto;
+    private bool _useWoodTexture;
+
+    [System.ComponentModel.Browsable(false)]
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public bool UseConcertPhoto
+    {
+        get => _useConcertPhoto;
+        set { _useConcertPhoto = value; Invalidate(); }
+    }
+
+    [System.ComponentModel.Browsable(false)]
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public bool UseWoodTexture
+    {
+        get => _useWoodTexture;
+        set { _useWoodTexture = value; Invalidate(); }
+    }
 
     public KonserArkaPlanPanel()
     {
         DoubleBuffered = true;
         ResizeRedraw = true;
-        BackColor = Color.FromArgb(9, 12, 27);
+        BackColor = UiTheme.Background;
         BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
-
-        var imagePath = Path.Combine(AppContext.BaseDirectory, "Assets", "concert-background.jpg");
-        if (File.Exists(imagePath))
-        {
-            using var stream = File.OpenRead(imagePath);
-            using var source = Image.FromStream(stream);
-            _backgroundImage = new Bitmap(source);
-        }
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -35,42 +44,23 @@ internal sealed class KonserArkaPlanPanel : PanelControl
         g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighQuality;
         g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
 
-        if (_backgroundImage is null)
+        var topColor = UiTheme.Background;
+        var bottomColor = UiTheme.IsDarkMode ? Color.FromArgb(39, 42, 46) : Color.FromArgb(250, 249, 247);
+        using (var fallback = new LinearGradientBrush(bounds, topColor, bottomColor, LinearGradientMode.Vertical))
         {
-            using var fallback = new System.Drawing.Drawing2D.LinearGradientBrush(
-                bounds, Color.FromArgb(8, 12, 29), Color.FromArgb(47, 20, 58), 28f);
             g.FillRectangle(fallback, bounds);
-            return;
         }
 
-        var sourceRatio = (float)_backgroundImage.Width / _backgroundImage.Height;
-        var targetRatio = (float)bounds.Width / bounds.Height;
-        Rectangle sourceBounds;
-        if (sourceRatio > targetRatio)
+        if (UseWoodTexture)
         {
-            var cropWidth = (int)(_backgroundImage.Height * targetRatio);
-            sourceBounds = new Rectangle((_backgroundImage.Width - cropWidth) / 2, 0, cropWidth, _backgroundImage.Height);
+            using var grain = new Pen(UiTheme.IsDarkMode ? Color.FromArgb(22, 215, 38, 30) : Color.FromArgb(24, 170, 139, 92), Math.Max(1f, DeviceDpi / 96f));
+            using var highlight = new Pen(UiTheme.IsDarkMode ? Color.FromArgb(14, 255, 255, 255) : Color.FromArgb(50, 255, 255, 255), Math.Max(1f, DeviceDpi / 96f));
+            var step = Math.Max(16, (int)Math.Round(24 * DeviceDpi / 96f));
+            for (var x = bounds.Left + step; x < bounds.Right; x += step)
+            {
+                g.DrawLine(grain, x, bounds.Top, x, bounds.Bottom);
+                if (x + 2 < bounds.Right) g.DrawLine(highlight, x + 2, bounds.Top, x + 2, bounds.Bottom);
+            }
         }
-        else
-        {
-            var cropHeight = (int)(_backgroundImage.Width / targetRatio);
-            sourceBounds = new Rectangle(0, (_backgroundImage.Height - cropHeight) / 2, _backgroundImage.Width, cropHeight);
-        }
-
-        g.DrawImage(_backgroundImage, bounds, sourceBounds, GraphicsUnit.Pixel);
-
-        // Dark glass overlay keeps the title and login card readable over bright stage lights.
-        using var overlay = new System.Drawing.Drawing2D.LinearGradientBrush(
-            bounds,
-            Color.FromArgb(150, 5, 8, 20),
-            Color.FromArgb(115, 8, 10, 24),
-            System.Drawing.Drawing2D.LinearGradientMode.Horizontal);
-        g.FillRectangle(overlay, bounds);
-    }
-
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing) _backgroundImage?.Dispose();
-        base.Dispose(disposing);
     }
 }

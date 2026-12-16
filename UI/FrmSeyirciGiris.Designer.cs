@@ -4,6 +4,7 @@ namespace KonserSetlist.UI;
 
 partial class FrmSeyirciGiris
 {
+    private LookUpEdit konserSec = null!;
     private TextEdit seriNo = null!;
     private SimpleButton girisBtn = null!, geriBtn = null!;
     private PanelControl splitLayout = null!;
@@ -11,14 +12,14 @@ partial class FrmSeyirciGiris
     private void InitializeComponent()
     {
         Text = "Seyirci Girişi";
-        ClientSize = new Size(860, 530);
-        MinimumSize = new Size(860, 500);
+        ClientSize = new Size(860, 560);
+        MinimumSize = new Size(860, 540);
         AutoScaleMode = AutoScaleMode.Font;
         StartPosition = FormStartPosition.CenterParent;
         Font = new Font("Segoe UI", 10F);
         BackColor = Color.FromArgb(9, 12, 27);
 
-        var backdrop = new KonserArkaPlanPanel { Dock = DockStyle.Fill };
+        var backdrop = new KonserArkaPlanPanel { Dock = DockStyle.Fill, UseConcertPhoto = true };
         splitLayout = new PanelControl
         {
             Dock = DockStyle.Fill,
@@ -30,10 +31,11 @@ partial class FrmSeyirciGiris
         Controls.Add(backdrop);
         var title = new LabelControl
         {
-            Text = "GECENİN\nŞARKILARINI\nSEN SEÇ.",
+            Text = "Gecenin\nşarkılarını\nsen seç",
             Location = Point.Empty,
             Size = new Size(370, 185),
             AutoSizeMode = LabelAutoSizeMode.None,
+            Tag = "preserve-foreground",
             Appearance = { Font = new Font("Segoe UI", 26F, FontStyle.Bold), ForeColor = Color.White }
         };
         title.Appearance.Options.UseForeColor = true;
@@ -44,15 +46,16 @@ partial class FrmSeyirciGiris
             Location = Point.Empty,
             Size = new Size(370, 64),
             AutoSizeMode = LabelAutoSizeMode.None,
+            Tag = "preserve-foreground",
             Appearance = { Font = new Font("Segoe UI", 9F), ForeColor = Color.FromArgb(219, 223, 238) }
         };
         info.Appearance.Options.UseForeColor = true;
         info.Appearance.Options.UseFont = true;
 
-        var card = new GlassCardPanel { Location = Point.Empty, Size = new Size(368, 376) };
+        var card = new GlassCardPanel { Location = Point.Empty, Size = new Size(368, 440), UseAccentFrame = true };
         var cardTitle = new LabelControl
         {
-            Text = "Biletin hazır mı?",
+            Text = "Biletini doğrula",
             Location = new Point(32, 24),
             Size = new Size(304, 48),
             AutoSizeMode = LabelAutoSizeMode.None,
@@ -70,17 +73,44 @@ partial class FrmSeyirciGiris
         };
         instruction.Appearance.Options.UseForeColor = true;
         instruction.Appearance.Options.UseFont = true;
-        seriNo = new TextEdit { Location = new Point(32, 136), Size = new Size(304, 40) };
+        var concertLabel = new LabelControl
+        {
+            Text = "Konser",
+            Location = new Point(32, 126),
+            Size = new Size(304, 22),
+            Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.FromArgb(20, 20, 20) }
+        };
+        concertLabel.Appearance.Options.UseFont = true;
+        concertLabel.Appearance.Options.UseForeColor = true;
+        konserSec = new LookUpEdit { Location = new Point(32, 152), Size = new Size(304, 40) };
+        konserSec.Properties.DisplayMember = "Etiket";
+        konserSec.Properties.ValueMember = "Id";
+        konserSec.Properties.NullText = "Oylaması açık konseri seçin";
+        konserSec.Properties.ShowHeader = false;
+        konserSec.Properties.ShowFooter = false;
+
+        var serialLabel = new LabelControl
+        {
+            Text = "Bilet seri numarası",
+            Location = new Point(32, 204),
+            Size = new Size(304, 22),
+            Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.FromArgb(20, 20, 20) }
+        };
+        serialLabel.Appearance.Options.UseFont = true;
+        serialLabel.Appearance.Options.UseForeColor = true;
+        seriNo = new TextEdit { Location = new Point(32, 232), Size = new Size(304, 40) };
         seriNo.Properties.NullValuePrompt = "Örnek: GS003-K00003-B002";
-        girisBtn = new SimpleButton { Text = "BİLETİ DOĞRULA", Location = new Point(32, 200), Size = new Size(304, 56), Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), BackColor = Color.FromArgb(191, 48, 111), ForeColor = Color.White } };
+        girisBtn = new SimpleButton { Text = "Bileti doğrula", Location = new Point(32, 296), Size = new Size(304, 56), Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), BackColor = Color.FromArgb(191, 48, 111), ForeColor = Color.White } };
+        UiTheme.SetSvgIcon(girisBtn, "svgimages/arrows/next.svg", new Size(18, 18), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        girisBtn.ImageOptions.ImageToTextAlignment = DevExpress.XtraEditors.ImageAlignToText.LeftCenter;
         girisBtn.Appearance.Options.UseBackColor = true;
         girisBtn.Appearance.Options.UseForeColor = true;
         girisBtn.Appearance.Options.UseFont = true;
-        geriBtn = new SimpleButton { Text = "Geri", Location = new Point(32, 280), Size = new Size(112, 40), Appearance = { ForeColor = Color.FromArgb(207, 203, 226) } };
+        geriBtn = new SimpleButton { Text = "Geri", Location = new Point(32, 376), Size = new Size(112, 40), Appearance = { ForeColor = Color.FromArgb(95, 95, 95) } };
         UiTheme.SetSvgIcon(geriBtn, "svgimages/arrows/prev.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
         geriBtn.ImageOptions.ImageToTextAlignment = DevExpress.XtraEditors.ImageAlignToText.LeftCenter;
         geriBtn.Appearance.Options.UseForeColor = true;
-        card.Controls.AddRange([cardTitle, instruction, seriNo, girisBtn, geriBtn]);
+        card.Controls.AddRange([cardTitle, instruction, concertLabel, konserSec, serialLabel, seriNo, girisBtn, geriBtn]);
         splitLayout.Controls.AddRange([title, info, card]);
         void LayoutAudienceLogin()
         {

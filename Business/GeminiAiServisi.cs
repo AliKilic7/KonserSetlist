@@ -39,7 +39,69 @@ public sealed class GeminiAiServisi(HttpClient http, string? apiKey, string mode
             $"Mevcut coverlar: {existingCovers}");
     }
 
-    private async Task<string> SorAsync(string prompt)
+    public Task<string> SistemOzetiniAnalizEtAsync(string ozet)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(ozet);
+        if (ozet.Length > 24_000)
+            return Task.FromResult("Yönetim özeti çok uzun. Daha az grup verisiyle tekrar deneyin.");
+
+        return SorAsync(
+            "Konser yönetimi admin asistanı olarak aşağıdaki grup düzeyindeki özet istatistikleri Türkçe " +
+            "özetle. Düşük bilet, oy veya repertuvar sayılarına göre uygulanabilir öneriler ver; veri olmayan alanlarda " +
+            "varsayım kurma. Hesapları, konserleri veya oyları değiştirme. En fazla 5 kısa madde yaz.\n" + ozet);
+    }
+
+    public Task<string> VideoBaslikOnerileriGetirAsync(string sanatci, string konser, string aciklama)
+    {
+        var safeDescription = Sinirla(aciklama, 1_000);
+        return SorAsync(
+            "Türkçe konser topluluğuna yüklenen kısa konser videosu için üç kısa, açıklayıcı ve yanıltıcı olmayan başlık öner. " +
+            "Hashtag, doğrulanmamış iddia veya telifli şarkı sözü kullanma. Yalnız numaralı başlıkları döndür. " +
+            $"Sanatçı: {Sinirla(sanatci, 120)}. Konser: {Sinirla(konser, 160)}. Kullanıcının notu: {safeDescription}");
+    }
+
+    public Task<string> SarkiOnerileriGetirAsync(string sanatci, string tur, string secilenlerJson, string katalogJson)
+    {
+        if (secilenlerJson.Length > 8_000 || katalogJson.Length > 20_000)
+            return Task.FromResult("Öneri için gönderilen şarkı listesi çok uzun.");
+        return SorAsync(
+            "Seyircinin seçtiği parçalara müzikal olarak benzeyen, aynı sanatçının sağlanan repertuvarından en fazla beş " +
+            "alternatif öner. Yalnız JSON döndür: {\"songs\":[{\"id\":123,\"reason\":\"Türkçe kısa açıklama\"}]}. " +
+            "Yalnız katalogdaki id değerlerini kullan; seçilmiş parçaları tekrarlama ve yeni şarkı uydurma. " +
+            $"Sanatçı: {Sinirla(sanatci, 120)}, tür: {Sinirla(tur, 100)}. Seçimler: {secilenlerJson}. Katalog: {katalogJson}");
+    }
+
+    public Task<string> OySupheleriniOzetleAsync(string ozetJson)
+    {
+        if (ozetJson.Length > 20_000) return Task.FromResult("Oy analizi özeti çok uzun.");
+        return SorAsync(
+            "Konser oylarında olağandışı örüntü olup olmadığını yalnızca aşağıdaki anonim toplu ölçülere göre değerlendir. " +
+            "Seri numarası veya kişi kimliği isteme. Küçük örneklemi kesin kanıt sayma. En fazla 4 kısa Türkçe maddeyle " +
+            "olası işareti ve admin insanın neyi kontrol edebileceğini yaz. Oyları, biletleri veya setlisti değiştirme; " +
+            "nihai karar her zaman insandadır.\n" + ozetJson);
+    }
+
+    public Task<string> VideoIceriginiInceleAsync(string fileUri, string mimeType, string title)
+    {
+        if (string.IsNullOrWhiteSpace(fileUri) || !fileUri.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            return Task.FromResult("AI video dosyası referansını doğrulayamadı.");
+        var prompt = "Bu konser topluluğuna yüklenen videoyu içerik güvenliği açısından ön incele. " +
+            "Yalnız JSON döndür: {\"risk\":\"dusuk|orta|yuksek\",\"reason\":\"Türkçe kısa gerekçe\"}. " +
+            "Açık cinsel içerik, şiddet/tehdit, nefret veya taciz, kişisel bilgi ifşası ya da konserle ilgisiz zararlı içerik varsa belirt. " +
+            "Belirsiz durumda belirsizliği yaz; bu karar yalnızca öneridir ve hiçbir videoyu otomatik yayımlama veya reddetme. " +
+            $"Kullanıcının başlığı: {Sinirla(title, 160)}";
+        return SorAsync(prompt, new { fileData = new { mimeType, fileUri } });
+    }
+
+    private static string Sinirla(string? value, int maxLength)
+    {
+        var safe = (value ?? string.Empty).Trim();
+        return safe.Length <= maxLength ? safe : safe[..maxLength];
+    }
+
+    private Task<string> SorAsync(string prompt) => SorAsync(prompt, null);
+
+    private async Task<string> SorAsync(string prompt, object? mediaPart)
     {
         if (string.IsNullOrWhiteSpace(apiKey))
             return "Gemini API anahtarı bulunamadı. GEMINI_API_KEY ortam değişkenini tanımlayın.";
@@ -51,8 +113,9 @@ public sealed class GeminiAiServisi(HttpClient http, string? apiKey, string mode
             using var request = new HttpRequestMessage(HttpMethod.Post, $"{Endpoint}{Uri.EscapeDataString(model)}:generateContent");
             request.Headers.TryAddWithoutValidation("x-goog-api-key", apiKey);
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            object[] requestParts = mediaPart is null ? [new { text = prompt }] : [mediaPart, new { text = prompt }];
             request.Content = new StringContent(
-                JsonSerializer.Serialize(new { contents = new[] { new { parts = new[] { new { text = prompt } } } } }),
+                JsonSerializer.Serialize(new { contents = new[] { new { parts = requestParts } } }),
                 Encoding.UTF8,
                 "application/json");
 
