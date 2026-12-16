@@ -11,6 +11,8 @@ public partial class FrmGiris : XtraForm
     private readonly DbContextOptions<KonserDbContext> _options;
     private readonly List<Control> _history = [];
     private int _historyIndex;
+    private AdminOturumu? _adminSession;
+    private HomeScrollWheelFilter? _homeScrollWheelFilter;
 
     public FrmGiris(DbContextOptions<KonserDbContext> options)
     {
@@ -18,6 +20,10 @@ public partial class FrmGiris : XtraForm
         InitializeComponent();
         Icon = new Icon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "brand-emblem.ico"));
         UiTheme.Apply(this);
+        homeScrollBar.ValueChanged += value => homeLayout.Top = -value;
+        _homeScrollWheelFilter = new HomeScrollWheelFilter(homePage, delta => homeScrollBar.ScrollBy(delta));
+        Application.AddMessageFilter(_homeScrollWheelFilter);
+        FormClosed += (_, _) => Application.RemoveMessageFilter(_homeScrollWheelFilter);
         brandLogo.Click += (_, _) => AnaSayfayaDon();
         _history.Add(homePage);
         seyirciBtn.Click += (_, _) => NavigateToPage(new FrmSeyirciGiris(_options));
@@ -25,7 +31,13 @@ public partial class FrmGiris : XtraForm
         sanatciBtn.Click += (_, _) => NavigateToPage(new FrmSanatciGiris(_options));
         backBtn.Click += (_, _) => GoBack();
         forwardBtn.Click += (_, _) => GoForward();
-        adminBtn.Click += (_, _) => NavigateToPage(new FrmAdminGiris(_options));
+        adminBtn.Click += (_, _) =>
+        {
+            if (_adminSession is { GecerliMi: true } session)
+                NavigateToPage(new FrmAdminPaneli(session, _options));
+            else
+                SetAdminSession(null);
+        };
         memberBtn.Click += (_, _) => NavigateToPage(new FrmUyeGirisi());
         communityBtn.Click += (_, _) => NavigateToPage(new FrmTopluluk(null));
         Load += (_, _) =>
@@ -236,7 +248,7 @@ public partial class FrmGiris : XtraForm
                 adminLogin.BackRequested = GoBack;
                 break;
             case FrmAdminPaneli adminPanel:
-                adminPanel.BackRequested = GoBack;
+                adminPanel.BackRequested = AdminOturumunuKapat;
                 adminPanel.NavigateToPage = NavigateToPage;
                 break;
             case FrmAdminAiInceleme adminAiReview:
@@ -248,6 +260,7 @@ public partial class FrmGiris : XtraForm
             case FrmUyeGirisi memberLogin:
                 memberLogin.NavigateToPage = NavigateToPage;
                 memberLogin.BackRequested = GoBack;
+                memberLogin.AdminAuthenticated = AdminGirisiniTamamla;
                 break;
             case FrmUyeProfili memberProfile:
                 memberProfile.BackRequested = GoBack;
@@ -257,6 +270,39 @@ public partial class FrmGiris : XtraForm
                 communityPage.BackRequested = GoBack;
                 break;
         }
+    }
+
+    private void PositionHeaderActions()
+    {
+        var header = memberBtn.Parent;
+        if (header is null) return;
+        var right = header.ClientSize.Width - 24;
+        if (adminBtn.Visible)
+        {
+            adminBtn.Left = right - adminBtn.Width;
+            right = adminBtn.Left - 8;
+        }
+        communityBtn.Left = right - communityBtn.Width;
+        memberBtn.Left = communityBtn.Left - memberBtn.Width - 8;
+    }
+
+    private void AdminGirisiniTamamla(AdminOturumu session)
+    {
+        SetAdminSession(session);
+        NavigateToPage(new FrmAdminPaneli(session, _options));
+    }
+
+    private void AdminOturumunuKapat()
+    {
+        SetAdminSession(null);
+        AnaSayfayaDon();
+    }
+
+    private void SetAdminSession(AdminOturumu? session)
+    {
+        _adminSession = session;
+        adminBtn.Visible = session is { GecerliMi: true };
+        PositionHeaderActions();
     }
 
     private void GoBack()
@@ -301,7 +347,23 @@ public partial class FrmGiris : XtraForm
         }
 
         current.BringToFront();
+        homeScrollBar.Visible = ReferenceEquals(current, homePage) && homeScrollBar.Maximum > 0;
         UpdateNavigationButtons();
+    }
+
+    private sealed class HomeScrollWheelFilter(Control home, Action<int> scroll) : IMessageFilter
+    {
+        public bool PreFilterMessage(ref Message message)
+        {
+            if (message.Msg != 0x020A) return false;
+            var source = Control.FromHandle(message.HWnd);
+            while (source is not null && !ReferenceEquals(source, home)) source = source.Parent;
+            if (source is null) return false;
+            var delta = unchecked((short)((long)message.WParam >> 16));
+            if (delta == 0) return false;
+            scroll(-Math.Sign(delta) * 64);
+            return true;
+        }
     }
 
     private void UpdateNavigationButtons()

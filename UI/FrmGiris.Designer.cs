@@ -13,6 +13,7 @@ partial class FrmGiris
     private DevExpress.XtraEditors.PictureEdit brandLogo = null!;
     private KonserArkaPlanPanel homePage = null!;
     private PanelControl homeLayout = null!;
+    private TemaKaydirmaCubugu homeScrollBar = null!;
 
     private void InitializeComponent()
     {
@@ -26,10 +27,12 @@ partial class FrmGiris
         BackColor = Color.FromArgb(9, 12, 27);
 
         contentHost = new PanelControl { Dock = DockStyle.Fill, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
-        homePage = new KonserArkaPlanPanel { Dock = DockStyle.Fill, AutoScroll = true };
-        homeLayout = new PanelControl { Dock = DockStyle.Top, Location = Point.Empty, Size = new Size(1160, 1080), BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
+        homePage = new KonserArkaPlanPanel { Dock = DockStyle.Fill, AutoScroll = false };
+        homeLayout = new PanelControl { Location = Point.Empty, Size = new Size(1160, 1080), BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
         homeLayout.Appearance.Options.UseBackColor = true;
+        homeScrollBar = new TemaKaydirmaCubugu { Dock = DockStyle.Right, Visible = false };
         homePage.Controls.Add(homeLayout);
+        homePage.Controls.Add(homeScrollBar);
         contentHost.Controls.Add(homePage);
         Controls.Add(contentHost);
 
@@ -83,6 +86,7 @@ partial class FrmGiris
             Location = new Point(1050, 8),
             Width = 88,
             Height = 40,
+            Visible = false,
             Appearance = { Font = new Font("Segoe UI", 9F, FontStyle.Bold), BackColor = Color.FromArgb(244, 241, 236), ForeColor = Color.FromArgb(20, 20, 20) }
         };
         adminBtn.Appearance.Options.UseFont = true;
@@ -101,26 +105,20 @@ partial class FrmGiris
         communityBtn.Appearance.Options.UseForeColor = true;
         memberBtn = new SimpleButton
         {
-            Text = "Üye girişi",
+            Text = "Giriş",
             Anchor = AnchorStyles.Top | AnchorStyles.Right,
             Location = new Point(800, 8),
-            Size = new Size(112, 40),
+            Size = new Size(88, 40),
             Appearance = { Font = new Font("Segoe UI", 9F, FontStyle.Bold), BackColor = Color.White, ForeColor = Color.FromArgb(20, 20, 20) }
         };
         memberBtn.Appearance.Options.UseFont = true;
         memberBtn.Appearance.Options.UseBackColor = true;
         memberBtn.Appearance.Options.UseForeColor = true;
-        void PositionActions()
-        {
-            adminBtn.Left = navBar.ClientSize.Width - adminBtn.Width - 24;
-            communityBtn.Left = adminBtn.Left - communityBtn.Width - 8;
-            memberBtn.Left = communityBtn.Left - memberBtn.Width - 8;
-        }
-        navBar.Resize += (_, _) => PositionActions();
-        PositionActions();
         navBar.Controls.Add(memberBtn);
         navBar.Controls.Add(communityBtn);
         navBar.Controls.Add(adminBtn);
+        navBar.Resize += (_, _) => PositionHeaderActions();
+        PositionHeaderActions();
         Controls.Add(navBar);
 
         var brand = new LabelControl
@@ -278,14 +276,15 @@ partial class FrmGiris
             var scale = homeLayout.DeviceDpi / 96f;
             var padding = (int)Math.Round(48 * scale);
             var gap = (int)Math.Round(40 * scale);
-            var availableWidth = Math.Max(0, Math.Min(homePage.ClientSize.Width - padding * 2, (int)Math.Round(1440 * scale)));
+            var pageWidth = Math.Max(0, homePage.ClientSize.Width - homeScrollBar.Width);
+            var availableWidth = Math.Max(0, Math.Min(pageWidth - padding * 2, (int)Math.Round(1440 * scale)));
             var twoColumns = availableWidth >= (int)Math.Round(960 * scale);
             var leftWidth = twoColumns ? (availableWidth - gap) * 42 / 100 : availableWidth;
             var cardWidth = twoColumns ? availableWidth - leftWidth - gap : availableWidth;
             var top = (int)Math.Round(32 * scale);
-            var left = Math.Max(padding, (homePage.ClientSize.Width - availableWidth) / 2);
+            var left = Math.Max(padding, (pageWidth - availableWidth) / 2);
             var cardTop = twoColumns ? top : top + (int)Math.Round(600 * scale);
-            homeLayout.Width = Math.Max(720, homePage.ClientSize.Width);
+            homeLayout.Width = pageWidth;
             brand.Location = new Point(left, top + (int)Math.Round(144 * scale));
             brand.Size = new Size(leftWidth, (int)Math.Round(28 * scale));
             title.Location = new Point(left, top + (int)Math.Round(192 * scale));
@@ -308,6 +307,9 @@ partial class FrmGiris
             upcomingConcerts.Location = new Point(left, calendarTitle.Bottom + (int)Math.Round(16 * scale));
             upcomingConcerts.Size = new Size(availableWidth, (int)Math.Round(240 * scale));
             homeLayout.Height = Math.Max(homePage.ClientSize.Height, upcomingConcerts.Bottom + (int)Math.Round(32 * scale));
+            homeScrollBar.SetMetrics(Math.Max(0, homeLayout.Height - homePage.ClientSize.Height), homePage.ClientSize.Height);
+            homeScrollBar.Visible = _historyIndex == 0 && homeScrollBar.Maximum > 0;
+            homeLayout.Top = -homeScrollBar.Value;
         }
         homeLayout.Resize += (_, _) => LayoutHomeComposition();
         homeLayout.DpiChangedAfterParent += (_, _) => LayoutHomeComposition();

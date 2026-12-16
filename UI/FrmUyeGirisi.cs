@@ -20,10 +20,12 @@ internal sealed class FrmUyeGirisi : XtraForm
     public Action<XtraForm>? NavigateToPage { get; set; }
     [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Action? BackRequested { get; set; }
+    [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public Action<AdminOturumu>? AdminAuthenticated { get; set; }
 
     public FrmUyeGirisi()
     {
-        Text = "Çal Bakalım · Üye girişi";
+        Text = "Çal Bakalım · Giriş";
         ClientSize = new Size(1120, 720);
         MinimumSize = new Size(920, 640);
         StartPosition = FormStartPosition.CenterScreen;
@@ -153,10 +155,10 @@ internal sealed class FrmUyeGirisi : XtraForm
         _notice.Location = new Point(32, register ? 404 : 340);
         _submit.Location = new Point(32, register ? 456 : 408);
         _toggle.Location = new Point(32, register ? 512 : 460);
-        _title.Text = register ? "Hesap oluştur" : "Üye girişi";
+        _title.Text = register ? "Hesap oluştur" : "Giriş";
         _description.Text = register
             ? "Video paylaşmak ve topluluğa katılmak için e-posta adresinle bir hesap oluştur."
-            : "Konser videolarını paylaşmak, beğenmek ve yorumlamak için hesabına giriş yap.";
+            : "Üye veya yönetici hesabınla giriş yap.";
         _submit.Text = register ? "Üye ol" : "Giriş yap";
         _toggle.Text = register ? "Zaten hesabın var mı? Giriş yap" : "Hesabın yok mu? Üye ol";
         _notice.Text = register
@@ -200,6 +202,19 @@ internal sealed class FrmUyeGirisi : XtraForm
             _busy = true;
             _submit.Enabled = _toggle.Enabled = false;
             UseWaitCursor = true;
+            if (!_registerMode)
+            {
+                try
+                {
+                    var adminSession = await BackendApiClient.YoneticiGirisiAsync(email, password);
+                    AdminAuthenticated?.Invoke(adminSession);
+                    return;
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    // Admin olmayan hesaplar normal üye girişiyle devam eder.
+                }
+            }
             var session = _registerMode
                 ? await CommunityApiClient.RegisterAsync(email, password)
                 : await CommunityApiClient.LoginAsync(email, password);
