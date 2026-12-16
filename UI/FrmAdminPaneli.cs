@@ -72,7 +72,7 @@ public sealed class FrmAdminPaneli : XtraForm
         subtitle.Appearance.Options.UseForeColor = true;
         _addGroup = CreateButton("Grup hesabı oluştur", 8, 184, "svgimages/actions/add.svg", Color.FromArgb(191, 48, 111));
         _refresh = CreateButton("Verileri yenile", 200, 152, "svgimages/actions/refresh.svg", Color.FromArgb(73, 59, 128));
-        _ai = CreateButton("AI yönetici asistanı", 360, 184, "svgimages/miscellaneous/smarttag.svg", Color.FromArgb(73, 59, 128));
+        _ai = CreateButton("AI durum özeti", 360, 168, "svgimages/miscellaneous/smarttag.svg", Color.FromArgb(73, 59, 128));
         _backup = new SimpleButton
         {
             Text = "Şifreli yedek",
@@ -86,7 +86,7 @@ public sealed class FrmAdminPaneli : XtraForm
         _logout = CreateButton("Çıkış", 552, 88, "svgimages/outlook%20inspired/close.svg", Color.FromArgb(42, 38, 64));
         _addGroup.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         _refresh.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        _ai.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        _ai.Anchor = AnchorStyles.Top | AnchorStyles.Left;
         _backup.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         _addAdmin.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         _logout.Anchor = AnchorStyles.Top | AnchorStyles.Right;
@@ -101,20 +101,22 @@ public sealed class FrmAdminPaneli : XtraForm
             _logout.Location = new Point(header.ClientSize.Width - _logout.Width - 24, top);
             _addAdmin.Location = new Point(_logout.Left - _addAdmin.Width - 8, top);
             _backup.Location = new Point(_addAdmin.Left - _backup.Width - 8, top);
-            _ai.Location = new Point(_backup.Left - _ai.Width - 8, top);
-            _refresh.Location = new Point(_ai.Left - _refresh.Width - 8, top);
+            _refresh.Location = new Point(_backup.Left - _refresh.Width - 8, top);
             _addGroup.Location = new Point(_refresh.Left - _addGroup.Width - 8, top);
         }
-        header.Controls.AddRange([title, subtitle, _addGroup, _refresh, _ai, _backup, _addAdmin, _logout]);
+        header.Controls.AddRange([title, subtitle, _addGroup, _refresh, _backup, _addAdmin, _logout]);
         header.Resize += (_, _) => PositionButtons();
         PositionButtons();
 
         var body = new PanelControl { Dock = DockStyle.Fill, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
-        var reviewBar = new PanelControl { Dock = DockStyle.Top, Height = 52, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
-        _review = CreateButton("AI ve video inceleme", 236, 184, "svgimages/miscellaneous/smarttag.svg", Color.FromArgb(42, 38, 64));
-        _review.Location = new Point(8, 4);
+        // AI tools are grouped in one row under the header so the header keeps
+        // account/data actions only and nothing overflows at the minimum width.
+        var reviewBar = new PanelControl { Dock = DockStyle.Top, Height = 56, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
+        _review = CreateButton("AI ve video inceleme", 236, 200, "svgimages/miscellaneous/smarttag.svg", Color.FromArgb(42, 38, 64));
+        _review.Location = new Point(24, 8);
         _review.Click += (_, _) => NavigateToPage?.Invoke(new FrmAdminAiInceleme(_session));
-        reviewBar.Controls.Add(_review);
+        _ai.Location = new Point(_review.Right + 8, 8);
+        reviewBar.Controls.AddRange([_review, _ai]);
         var assistant = new PanelControl { Dock = DockStyle.Bottom, Height = 320, Padding = new Padding(16), BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.Simple };
         var assistantTitle = new LabelControl { Text = "AI Yardımcı", Location = new Point(16, 8), Size = new Size(320, 28), Appearance = { Font = new Font("Segoe UI", 16F, FontStyle.Bold) } };
         var assistantHint = new LabelControl { Text = "Setlist önerisi, şarkı sırası ve içerik kontrolü için sor.", Location = new Point(16, 40), Size = new Size(720, 24) };
@@ -149,21 +151,14 @@ public sealed class FrmAdminPaneli : XtraForm
         _grid = new GridControl { Dock = DockStyle.Fill };
         _view = new GridView(_grid)
         {
-            OptionsView = { ShowGroupPanel = false, ShowIndicator = false, ShowVerticalLines = DevExpress.Utils.DefaultBoolean.False, EnableAppearanceOddRow = true },
+            OptionsView = { ShowGroupPanel = false, ShowIndicator = false, ShowVerticalLines = DevExpress.Utils.DefaultBoolean.False },
             OptionsBehavior = { Editable = false, ReadOnly = true },
             RowHeight = 38
         };
         _grid.MainView = _view;
         _grid.ViewCollection.Add(_view);
-        _view.Appearance.Row.BackColor = Color.FromArgb(23, 25, 48);
-        _view.Appearance.Row.ForeColor = Color.White;
-        _view.Appearance.OddRow.BackColor = Color.FromArgb(29, 31, 56);
-        _view.Appearance.HeaderPanel.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-        _view.Appearance.HeaderPanel.ForeColor = Color.White;
-        _view.Appearance.HeaderPanel.BackColor = Color.FromArgb(73, 59, 128);
-        _view.Appearance.HeaderPanel.Options.UseFont = true;
-        _view.Appearance.HeaderPanel.Options.UseForeColor = true;
-        _view.Appearance.HeaderPanel.Options.UseBackColor = true;
+        // Row/header colors come from UiTheme.StyleGrid; the old fixed navy odd
+        // rows made dark text unreadable in the light theme.
 
         _aiOutput = new MemoEdit
         {

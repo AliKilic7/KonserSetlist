@@ -233,7 +233,7 @@ internal sealed class TemaliMesajDialog : XtraForm
         protected override void OnPaintBackground(PaintEventArgs e)
         {
             if (ClientSize.Width <= 0 || ClientSize.Height <= 0) return;
-            using var surface = new SolidBrush(Color.White);
+            using var surface = new SolidBrush(UiTheme.Background);
             e.Graphics.FillRectangle(surface, ClientRectangle);
         }
     }

@@ -40,31 +40,21 @@ internal sealed class FrmTopluluk : XtraForm
         AutoScaleMode = AutoScaleMode.Font;
         BackColor = Color.White;
 
-        var header = new PanelControl { Dock = DockStyle.Top, Height = 64, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.White } };
-        header.Appearance.Options.UseBackColor = true;
-        var back = new SimpleButton { Text = "Geri", Size = new Size(76, 40), Location = new Point(24, 12) };
-        UiTheme.SetSvgIcon(back, "svgimages/arrows/prev.svg", new Size(16, 16), ImageLocation.MiddleLeft);
-        back.Click += (_, _) => BackRequested?.Invoke();
-        var brand = new LabelControl { Text = "ÇAL BAKALIM", Location = new Point(120, 20), Size = new Size(220, 24), AutoSizeMode = LabelAutoSizeMode.None };
-        brand.Appearance.Font = new Font("Segoe UI", 10, FontStyle.Bold);
-        brand.Appearance.ForeColor = Color.FromArgb(215, 38, 30);
-        brand.Appearance.Options.UseFont = true;
-        brand.Appearance.Options.UseForeColor = true;
-        var signIn = new SimpleButton { Text = _session is null ? "Giriş yap / Kayıt ol" : "Hesap", Size = new Size(160, 40), Anchor = AnchorStyles.Top | AnchorStyles.Right };
-        signIn.Location = new Point(Width - signIn.Width - 32, 12);
-        signIn.Click += (_, _) =>
-        {
-            if (_session is null || _session.IsExpired) NavigateToPage?.Invoke(new FrmUyeGirisi());
-            else NavigateToPage?.Invoke(new FrmUyeProfili(_session));
-        };
-        header.Resize += (_, _) => signIn.Left = header.ClientSize.Width - signIn.Width - 24;
-        header.Controls.AddRange([back, brand, signIn]);
-
-        var top = new PanelControl { Dock = DockStyle.Top, Height = 116, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Padding = new Padding(32, 20, 32, 16) };
-        var overline = MakeLabel("TOPLULUK", 0, 0, 400, 20, 9, true, Color.FromArgb(215, 38, 30));
-        var pageTitle = MakeLabel("Konser videoları", 0, 24, 800, 48, 28, true, Color.FromArgb(20, 20, 20));
-        var subtitle = MakeLabel("Sahneden anları paylaş, diğer dinleyicilerin videolarını keşfet.", 0, 78, 760, 24, 10, false, Color.FromArgb(104, 104, 104));
+        // The app's top navigation bar already offers back, the logo and sign-in,
+        // so this page no longer repeats them in a second header. Signed-in
+        // members keep a single "Hesabım" shortcut to their profile.
+        var top = new PanelControl { Dock = DockStyle.Top, Height = 124, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Padding = new Padding(32, 24, 32, 16) };
+        var overline = MakeLabel("TOPLULUK", 32, 24, 400, 20, 9, true, Color.FromArgb(215, 38, 30));
+        var pageTitle = MakeLabel("Konser videoları", 32, 48, 800, 48, 28, true, Color.FromArgb(20, 20, 20));
+        var subtitle = MakeLabel("Sahneden anları paylaş, diğer dinleyicilerin videolarını keşfet.", 32, 96, 760, 24, 10, false, Color.FromArgb(104, 104, 104));
         top.Controls.AddRange([overline, pageTitle, subtitle]);
+        if (_session is { IsExpired: false } activeSession)
+        {
+            var account = new SimpleButton { Text = "Hesabım", Size = new Size(128, 40), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            account.Click += (_, _) => NavigateToPage?.Invoke(new FrmUyeProfili(activeSession));
+            top.Resize += (_, _) => account.Location = new Point(top.ClientSize.Width - account.Width - 32, 24);
+            top.Controls.Add(account);
+        }
 
         _feed.Dock = DockStyle.Fill;
         _feed.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
@@ -96,7 +86,6 @@ internal sealed class FrmTopluluk : XtraForm
 
         Controls.Add(content);
         Controls.Add(top);
-        Controls.Add(header);
         Load += async (_, _) => await FeedYukleAsync();
         _feed.Resize += (_, _) => { if (_videos.Count > 0) FeedGoster(); };
         UiTheme.Apply(this);
@@ -164,10 +153,14 @@ internal sealed class FrmTopluluk : XtraForm
         _assistantResponse.Size = new Size(300, 112);
         _assistantResponse.Properties.ReadOnly = true;
         _assistantResponse.Text = _session is { IsExpired: false } ? "Konser ve şarkılar hakkında soru sor." : "Asistanı kullanmak için üye girişi yap.";
-        card.Size = new Size(328, 904);
+        var groupTitle = MakeLabel("Grubun mu var?", 16, 904, 300, 28, 16, true, Color.FromArgb(20, 20, 20));
+        var groupRequest = new SimpleButton { Text = "Grup başvurusu yap", Location = new Point(16, 940), Size = new Size(300, 40) };
+        groupRequest.Click += async (_, _) => await GrupBasvurusuAsync();
+        card.Size = new Size(328, 1008);
         card.Controls.AddRange([title, accountText, titleLabel, _title, concertLabel, _concert, choose,
             _selectedFile, _upload, notice, footer, assistantTitle, _assistantPrompt, _sendPrompt, _assistantResponse]);
         card.Controls.AddRange(_assistantQuickQuestions);
+        card.Controls.AddRange([groupTitle, groupRequest]);
         _upload.Click += async (_, _) => await VideoYukleAsync();
         return card;
     }
@@ -203,6 +196,7 @@ internal sealed class FrmTopluluk : XtraForm
             var label = MakeLabel("Henüz video yok. İlk paylaşan sen ol!", 24, 32, empty.Width - 48, 32, 11, false, Color.FromArgb(104, 104, 104));
             empty.Controls.Add(label);
             _feed.Controls.Add(empty);
+            UiTheme.Apply(empty);
             _feed.ResumeLayout();
             return;
         }
@@ -213,11 +207,11 @@ internal sealed class FrmTopluluk : XtraForm
             var card = new GlassCardPanel { UseAccentFrame = false, Location = new Point(16, y), Size = new Size(width, 164) };
             var title = MakeLabel(video.Title, 20, 16, width - 40, 32, 16, true, Color.FromArgb(20, 20, 20));
             var details = MakeLabel($"Topluluk üyesi{(string.IsNullOrWhiteSpace(video.ConcertName) ? "" : " · " + video.ConcertName)} · {video.UploadedAtUtc.ToLocalTime():dd.MM.yyyy}", 20, 52, width - 40, 24, 9, false, Color.FromArgb(104, 104, 104));
-            var stat = MakeLabel($"♥ {video.Likes}   ·   Yorum {video.Comments}", 20, 84, width - 40, 24, 9, true, Color.FromArgb(104, 104, 104));
-            var play = new SimpleButton { Text = "Videoyu izle", Location = new Point(20, 116), Size = new Size(124, 34) };
+            var stat = MakeLabel($"{video.Likes} beğeni   ·   {video.Comments} yorum", 20, 84, width - 40, 24, 9, true, Color.FromArgb(104, 104, 104));
+            var play = new SimpleButton { Text = "Videoyu izle", Location = new Point(20, 116), Size = new Size(144, 34) };
             UiTheme.SetSvgIcon(play, "svgimages/media/play.svg", new Size(16, 16), ImageLocation.MiddleLeft);
-            var like = new SimpleButton { Text = video.LikedByMe ? "Beğenmekten vazgeç" : "Beğen", Location = new Point(152, 116), Size = new Size(140, 34) };
-            var comments = new SimpleButton { Text = "Yorumlar", Location = new Point(300, 116), Size = new Size(116, 34) };
+            var like = new SimpleButton { Text = video.LikedByMe ? "Beğenmekten vazgeç" : "Beğen", Location = new Point(172, 116), Size = new Size(168, 34) };
+            var comments = new SimpleButton { Text = "Yorumlar", Location = new Point(348, 116), Size = new Size(116, 34) };
             var report = new SimpleButton { Text = "Şikayet Et", Anchor = AnchorStyles.Top | AnchorStyles.Right, Size = new Size(104, 34), Visible = _session is { IsExpired: false } };
             report.Location = new Point(width - report.Width - 20, 116);
             play.Click += async (_, _) => await VideoAc(video);
@@ -226,6 +220,7 @@ internal sealed class FrmTopluluk : XtraForm
             report.Click += async (_, _) => await VideoBildirAsync(video);
             card.Controls.AddRange([title, details, stat, play, like, comments, report]);
             _feed.Controls.Add(card);
+            UiTheme.Apply(card);
             y += card.Height + 16;
         }
         _feed.ResumeLayout();
