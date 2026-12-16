@@ -118,6 +118,17 @@ dotnet run --project tests/KonserSetlist.RegressionChecks.csproj
 
 Kontroller oy tekilliği, bilet ve konser uygunluğu, setlist sınırları ve eşitlik sırası, şema yükseltmeleri, CSV aktarımı, yedekleme, UI kuralları ve API güvenlik sınırlarının bir bölümünü kapsar.
 
+### Sürekli entegrasyon (GitHub Actions)
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) her `main` gönderiminde ve her pull request'te `windows-latest` üzerinde masaüstü uygulamasını ve API'yi derler, ardından regresyon kontrollerini çalıştırır. Kontrollerden biri başarısız olursa iş kırmızıya döner.
+
+DevExpress 25.x paketleri nuget.org'dan indirildiği için özel NuGet feed anahtarı gerekmez. Derleme yalnızca DevExpress lisans anahtarını ister:
+
+1. DevExpress hesabınızdaki **.NET License Key** değerini kopyalayın (NuGet feed URL'si değil).
+2. GitHub'da **Settings → Secrets and variables → Actions → New repository secret** ile `DEVEXPRESS_LICENSE_KEY` adlı bir secret ekleyin ve anahtarı değer olarak yapıştırın.
+
+İş akışı bu secret'ı `DevExpress_License` ortam değişkenine aktarır. Secret eklenmezse derleme DevExpress lisans uyarılarıyla yine çalışır ancak lisanssız (deneme) çıktısı üretir. Anahtarı depoya, iş akışı dosyasına veya loglara yazmayın.
+
 ## Güvenlik ve canlıya geçiş
 
 - API giriş ve uç nokta bazlı hız sınırlaması, istek boyutu sınırları ve kısa ömürlü bearer oturumları uygular. Bilet doğrulaması oy için tek kullanımlık, kısa süreli belirteç üretir.
