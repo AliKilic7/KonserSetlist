@@ -103,7 +103,7 @@ public partial class FrmGiris : XtraForm
                 Size = new Size(liveConcerts.ClientSize.Width, 40),
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
                 BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.Simple,
-                Appearance = { BackColor = Color.FromArgb(244, 241, 236), BorderColor = UiTheme.Hairline }
+                Appearance = { BackColor = UiTheme.PaperSurface, BorderColor = UiTheme.Hairline }
             };
             tile.Appearance.Options.UseBackColor = true;
             tile.Appearance.Options.UseBorderColor = true;
