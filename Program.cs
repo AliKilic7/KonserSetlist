@@ -120,10 +120,18 @@ internal static class Program
         try
         {
             BiletSifrePdfRaporu.Guncelle(options);
-            var sharedPdf = BiletSifrePdfRaporu.DosyaYolu;
-            var localCopy = Path.Combine(AppContext.BaseDirectory, "Biletler-ve-Sifreler.pdf");
-            if (!string.Equals(sharedPdf, localCopy, StringComparison.OrdinalIgnoreCase))
-                File.Copy(sharedPdf, localCopy, true);
+            // The PDF lists every ticket serial and group password, so it stays only in the
+            // per-user data folder. Remove the copy older releases left next to the .exe,
+            // where it would travel with a zipped or shared application folder.
+            var legacyCopy = Path.Combine(AppContext.BaseDirectory, "Biletler-ve-Sifreler.pdf");
+            if (!string.Equals(BiletSifrePdfRaporu.DosyaYolu, legacyCopy, StringComparison.OrdinalIgnoreCase) && File.Exists(legacyCopy))
+            {
+                try { File.Delete(legacyCopy); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    System.Diagnostics.Trace.TraceWarning($"Uygulama klasöründeki eski bilet PDF kopyası silinemedi: {ex.Message}");
+                }
+            }
             return true;
         }
         catch (Exception ex)

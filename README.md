@@ -49,7 +49,7 @@ dotnet restore CalBakalim.csproj
 dotnet run --project CalBakalim.csproj
 ```
 
-Uygulama veritabanını `%LOCALAPPDATA%\KonserSetlist\konser-setlist.db` altında hazırlar. İlk açılışta demo sanatçı, konser, bilet ve repertuvar verileri eklenir. Deneme biletleri ve grup giriş bilgileri uygulamanın yerel olarak ürettiği `Biletler-ve-Sifreler.pdf` dosyasında bulunur; bu dosya gizli bilgi içerir ve repoya eklenmemelidir.
+Uygulama veritabanını `%LOCALAPPDATA%\KonserSetlist\konser-setlist.db` altında hazırlar. İlk açılışta demo sanatçı, konser, bilet ve repertuvar verileri eklenir. Deneme biletleri ve grup giriş bilgileri uygulamanın yerel olarak ürettiği `%LOCALAPPDATA%\KonserSetlist\Biletler-ve-Sifreler.pdf` dosyasında bulunur. Demo bilet seri numaraları rastgele bir sonek taşır (ör. `GS001-K00001-7KQ4-XM2P`), grup şifreleri de ilk açılışta rastgele üretilir; kaynak kodda şifre veya sabit seri numarası yoktur. Grup ilk girişte şifresini değiştirir. PDF gizli bilgi içerir; repoya eklenmemeli, uygulama klasörüne de kopyalanmaz.
 
 Veri klasörünü yalnız geçerli PowerShell oturumu için değiştirmek isterseniz:
 
@@ -65,7 +65,7 @@ Windows dağıtım klasörünü üretmek için proje kökünde:
 dotnet publish CalBakalim.csproj -p:PublishProfile=CalBakalim-win-x64
 ```
 
-`publish\CalBakalim` klasörünü bir bütün olarak saklayın ve içindeki `CalBakalim.exe` dosyasına çift tıklayın. Paket DevExpress bağımlılıklarını içerir; Windows'ta .NET 10 Desktop Runtime gerekir. Bilet PDF'si uygulamanın yanına yazılır. Gerçek veritabanı ise uyumluluk için `%LOCALAPPDATA%\KonserSetlist` içinde kalır; uygulama yeni sürüme ait desteklenen şema güncellemelerini açılışta, önceden yedek alarak uygular.
+`publish\CalBakalim` klasörünü bir bütün olarak saklayın ve içindeki `CalBakalim.exe` dosyasına çift tıklayın. Paket DevExpress bağımlılıklarını içerir; Windows'ta .NET 10 Desktop Runtime gerekir. Bilet ve şifre PDF'si uygulama klasörüne değil, `%LOCALAPPDATA%\KonserSetlist` içine yazılır; böylece klasör paylaşıldığında şifreler sızmaz. Gerçek veritabanı ise uyumluluk için `%LOCALAPPDATA%\KonserSetlist` içinde kalır; uygulama yeni sürüme ait desteklenen şema güncellemelerini açılışta, önceden yedek alarak uygular.
 
 ## API'yi çalıştırma
 
