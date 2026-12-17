@@ -33,7 +33,7 @@ partial class FrmSanatciPaneli
     private SimpleButton konserOlustur = null!, oylamaSaatleriKaydet = null!, oylamaSaatleriVazgec = null!;
     private SimpleButton biletGecmisYenile = null!;
     private SimpleButton setlistKesinlestir = null!, sarkiCalindiIsaretle = null!, oylamaQrGoster = null!;
-    private SimpleButton yenile = null!, limitKaydet = null!, limitVazgec = null!, ekle = null!, duzenle = null!, sil = null!, optimize = null!, cover = null!, pdf = null!, excel = null!, sifreDegistir = null!, biletCsvAktar = null!, biletCsvSablon = null!, biletIptalCsv = null!;
+    private SimpleButton yenile = null!, limitKaydet = null!, limitVazgec = null!, ekle = null!, duzenle = null!, sil = null!, optimize = null!, setlistAjani = null!, cover = null!, pdf = null!, excel = null!, sifreDegistir = null!, biletCsvAktar = null!, biletCsvSablon = null!, biletIptalCsv = null!;
 
     private void InitializeComponent()
     {
@@ -95,6 +95,9 @@ partial class FrmSanatciPaneli
         var setlistKarti = CreateMetricCard("SETLİST", out setlistSayisiDegeri);
         optimize = MakeButton("AI ile sırala", 160, primary: false);
         UiTheme.SetSvgIcon(optimize, "svgimages/icon%20builder/business_idea.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        setlistAjani = MakeButton("Setlist ajanı", 160, primary: false);
+        UiTheme.SetSvgIcon(setlistAjani, "svgimages/miscellaneous/ai.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        setlistAjani.ToolTip = "AI ajanı oyları ve repertuvarı okuyup limit içinde, sahne sırasıyla bir setlist taslağı hazırlar. Taslak setlisti değiştirmez.";
         setlistKesinlestir = MakeButton("Setlisti kesinleştir", 200, primary: true);
         setlistKesinlestir.Enabled = false;
         setlistKesinlestir.ToolTip = "Oylamayı kapatır ve sıralamayı bu konser için kalıcı olarak sabitler.";
@@ -111,7 +114,7 @@ partial class FrmSanatciPaneli
         // KPI strip: three metric tiles on the left, voting switches in the
         // middle, the setlist decisions on the right.
         var setlistMetrics = new PanelControl { Dock = DockStyle.Top, Height = 96, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
-        setlistMetrics.Controls.AddRange([oyKullanimKarti, toplamOyKarti, setlistKarti, oylamaAcik, esitOylarinTamaminiDahilEt, optimize, setlistKesinlestir, sarkiCalindiIsaretle]);
+        setlistMetrics.Controls.AddRange([oyKullanimKarti, toplamOyKarti, setlistKarti, oylamaAcik, esitOylarinTamaminiDahilEt, setlistAjani, optimize, setlistKesinlestir, sarkiCalindiIsaretle]);
         void LayoutMetrics()
         {
             int S(int value) => SayfaDuzeni.Olcekle(setlistMetrics, value);
@@ -121,7 +124,7 @@ partial class FrmSanatciPaneli
             var cards = new[] { oyKullanimKarti, toplamOyKarti, setlistKarti };
             for (var i = 0; i < cards.Length; i++) cards[i].SetBounds(i * (tileWidth + S(8)), 0, tileWidth, tileHeight);
             var switchesLeft = 3 * (tileWidth + S(8)) + S(16);
-            var actionsWidth = S(160) + S(8) + S(200);
+            var actionsWidth = S(160) + S(8) + S(160) + S(8) + S(200);
             var stacked = width - switchesLeft - actionsWidth - S(24) < S(280);
             // Stacked (narrower windows): both switches share one row beside the
             // decision buttons, so the grid below keeps more visible rows.
@@ -135,6 +138,7 @@ partial class FrmSanatciPaneli
             sarkiCalindiIsaretle.SetBounds(width - S(176), actionsTop, S(176), S(40));
             var rightEdge = setlistKesinlestir.Visible || !setlistMetrics.Visible ? setlistKesinlestir.Left : sarkiCalindiIsaretle.Left;
             optimize.SetBounds(rightEdge - S(8) - S(160), actionsTop, S(160), S(40));
+            setlistAjani.SetBounds(optimize.Left - S(8) - S(160), actionsTop, S(160), S(40));
             var total = (stacked ? actionsTop + S(40) : tileHeight) + S(16);
             if (setlistMetrics.Height != total) setlistMetrics.Height = total;
         }

@@ -13,6 +13,7 @@
 - **Admin paneli:** Admin hesabı ve grup oluşturma, admin AI özeti, şifreli veritabanı yedeği, video moderasyonu, video şikayetleri ve grup başvurularında insan kararı.
 - **Topluluk:** Üye e-posta/parola hesabı, onaylı konser video akışı, beğeni, yorum, şikayet ve grup başvurusu. Video yüklemek için bilet seri numarası gerekmez.
 - **AI yardımcıları:** Setlist sahne sırası, cover ve benzer şarkı önerileri, video başlığı, konser sohbet asistanı ve videolar için yardımcı güvenlik incelemesi. AI önerileri admin veya sanatçı kararının yerini almaz.
+- **AI ajanları:** Araç kullanan, çok adımlı iki Gemini ajanı vardır (`Business/Ajanlar`). *Moderasyon ajanı* (Admin → AI ve içerik incelemesi → Moderasyon ajanı) bekleyen videoları, açık şikayetleri ve sanatçı / grup başvurularını kendisi okuyup her kayıt için öncelikli bir karar önerisi hazırlar. *Setlist ajanı* (Sanatçı paneli → Setlist ajanı) konser limitini, oyları, repertuvarı ve süreyi araçlarla okuyup sahne sırasıyla bir setlist taslağı önerir; limit aşımı veya sanatçının çıkardığı şarkı gibi hataları araçtan geri alıp kendisi düzeltir. Ajanlar hiçbir kaydı değiştirmez: öneriler yalnız admin veya sanatçı onaylayınca uygulanır. Ortak döngü `YapayZekaAjani<TOneri>` soyut sınıfındadır; model `IAjanModeli` arayüzüyle soyutlanır (gerçek: `GeminiAjanModeli`, testlerde senaryolu sahte model).
 - **Görünüm:** Açık tema ve antrasit yüzey/kırmızı vurgulu koyu tema; tercih yerel Windows kullanıcı profilinde saklanır.
 
 ## Teknoloji ve yapı

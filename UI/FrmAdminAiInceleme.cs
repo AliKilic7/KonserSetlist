@@ -23,6 +23,13 @@ internal sealed class FrmAdminAiInceleme : XtraForm
     private readonly SimpleButton _reject;
     private readonly SimpleButton _refresh;
     private readonly SimpleButton _analyze;
+    private readonly GridControl _agentGrid;
+    private readonly GridView _agentView;
+    private readonly MemoEdit _agentReport;
+    private readonly SimpleButton _agentRun;
+    private readonly SimpleButton _agentApply;
+    private readonly SimpleButton _agentDismiss;
+    private List<AjanOneriSatiri> _agentRows = [];
 
     [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Action? BackRequested { get; set; }
@@ -37,6 +44,7 @@ internal sealed class FrmAdminAiInceleme : XtraForm
             "AI yalnızca ön inceleme yapar; videolar, şikayetler ve başvurular için son kararı insan admin verir.");
 
         var tabs = new XtraTabControl { Dock = DockStyle.Fill };
+        var agentTab = new XtraTabPage { Text = "Moderasyon ajanı", Padding = new Padding(0, 16, 0, 0) };
         var videoTab = new XtraTabPage { Text = "Videolar", Padding = new Padding(0, 16, 0, 0) };
         var reportTab = new XtraTabPage { Text = "Video şikayetleri", Padding = new Padding(0, 16, 0, 0) };
         var requestTab = new XtraTabPage { Text = "Sanatçı / grup başvuruları", Padding = new Padding(0, 16, 0, 0) };
@@ -91,7 +99,27 @@ internal sealed class FrmAdminAiInceleme : XtraForm
         voteCard.Controls.Add(_voteSummary);
         voteTab.Controls.Add(voteCard);
         voteTab.Controls.Add(SayfaDuzeni.AracCubugu([_analyze], []));
-        tabs.TabPages.AddRange([videoTab, reportTab, requestTab, voteTab]);
+        // Moderation agent tab: the agent reads every queue and proposes decisions; the admin applies them one by one.
+        _agentGrid = new GridControl { Dock = DockStyle.Fill };
+        _agentView = NewView(_agentGrid);
+        _agentReport = new MemoEdit { Dock = DockStyle.Bottom, Height = 160, Properties = { ReadOnly = true, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.Simple } };
+        _agentReport.Text = "Ajan bekleyen videoları, açık şikayetleri ve başvuruları kendisi okur, her kayıt için karar önerir. " +
+            "Hiçbir öneri kendiliğinden uygulanmaz: seçip \"Öneriyi uygula\" dediğinde ve onayladığında işlem yapılır.";
+        _agentRun = Button("Ajanı çalıştır", 168, "svgimages/miscellaneous/ai.svg", primary: true);
+        _agentApply = Button("Öneriyi uygula", 160, "svgimages/diagramicons/check.svg", primary: true);
+        _agentDismiss = Button("Öneriyi yoksay", 160, "svgimages/outlook%20inspired/close.svg");
+        _agentRun.Click += async (_, _) => await RunModerationAgentAsync();
+        _agentApply.Click += async (_, _) => await ApplyAgentProposalAsync();
+        _agentDismiss.Click += (_, _) => DismissAgentProposal();
+        var agentCard = GridCard(_agentGrid);
+        var agentGap = new PanelControl { Dock = DockStyle.Bottom, Height = 16, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
+        agentCard.Controls.Add(agentGap);
+        agentCard.Controls.Add(_agentReport);
+        agentTab.Controls.Add(agentCard);
+        agentTab.Controls.Add(SayfaDuzeni.AracCubugu([_agentRun], [_agentDismiss, _agentApply]));
+        ShowAgentRows();
+
+        tabs.TabPages.AddRange([agentTab, videoTab, reportTab, requestTab, voteTab]);
 
         var body = new KonserArkaPlanPanel { Dock = DockStyle.Fill, Padding = new Padding(48, 16, 48, 24) };
         body.Controls.Add(tabs);
@@ -238,4 +266,101 @@ internal sealed class FrmAdminAiInceleme : XtraForm
         catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Oy örüntüsü analizi alınamadı", MessageBoxButtons.OK, MessageBoxIcon.Error); }
         finally { if (!IsDisposed) _analyze.Enabled = true; }
     }
+
+    private async Task RunModerationAgentAsync()
+    {
+        _agentRun.Enabled = false;
+        UseWaitCursor = true;
+        _agentReport.Text = "Ajan çalışıyor: kuyrukları okuyor ve öneri hazırlıyor…";
+        try
+        {
+            var result = await BackendApiClient.ModerasyonAjaniniCalistirAsync(_session);
+            _agentRows = result.Proposals.Select(AjanOneriSatiri.Olustur).OrderBy(x => x.OncelikSirasi).ToList();
+            ShowAgentRows();
+            var steps = result.Steps.Count == 0 ? "" : Environment.NewLine + Environment.NewLine + "Ajanın adımları:" + Environment.NewLine +
+                string.Join(Environment.NewLine, result.Steps.Select((step, i) => $"{i + 1}. {step}"));
+            _agentReport.Text = $"{result.Report}{Environment.NewLine}{Environment.NewLine}{_agentRows.Count} öneri hazır. Öneriler admin onayı olmadan uygulanmaz.{steps}";
+        }
+        catch (Exception ex)
+        {
+            _agentReport.Text = "Ajan çalıştırılamadı.";
+            KonserMesajKutusu.Show(ex.Message, "Moderasyon ajanı", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        finally
+        {
+            if (!IsDisposed) { _agentRun.Enabled = true; UseWaitCursor = false; }
+        }
+    }
+
+    private void ShowAgentRows()
+    {
+        _agentGrid.DataSource = _agentRows.ToList();
+        foreach (DevExpress.XtraGrid.Columns.GridColumn column in _agentView.Columns)
+        {
+            column.Visible = column.FieldName is nameof(AjanOneriSatiri.Oncelik) or nameof(AjanOneriSatiri.Kuyruk) or nameof(AjanOneriSatiri.Kayit) or nameof(AjanOneriSatiri.Oneri) or nameof(AjanOneriSatiri.Gerekce);
+        }
+        if (_agentView.Columns[nameof(AjanOneriSatiri.Kayit)] is { } target) target.Caption = "Kayıt";
+        if (_agentView.Columns[nameof(AjanOneriSatiri.Oneri)] is { } action) action.Caption = "Ajanın önerisi";
+        if (_agentView.Columns[nameof(AjanOneriSatiri.Oncelik)] is { } priority) priority.Caption = "Öncelik";
+        if (_agentView.Columns[nameof(AjanOneriSatiri.Gerekce)] is { } reason) reason.Caption = "Gerekçe";
+        _agentView.BestFitColumns();
+        _agentApply.Enabled = _agentDismiss.Enabled = _agentRows.Count > 0;
+    }
+
+    private void DismissAgentProposal()
+    {
+        if (_agentView.GetFocusedRow() is not AjanOneriSatiri row) { KonserMesajKutusu.Show("Önce bir öneri seç.", "Öneri seçilmedi"); return; }
+        _agentRows.Remove(row);
+        ShowAgentRows();
+    }
+
+    private async Task ApplyAgentProposalAsync()
+    {
+        if (_agentView.GetFocusedRow() is not AjanOneriSatiri row) { KonserMesajKutusu.Show("Önce bir öneri seç.", "Öneri seçilmedi"); return; }
+        if (KonserMesajKutusu.Show($"Ajanın önerisi: {row.Oneri}\nKayıt: {row.Kayit}\nGerekçe: {row.Gerekce}\n\nBu kararı admin olarak uygulamak istiyor musun?",
+                "Ajan önerisini uygula", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        _agentApply.Enabled = false;
+        try
+        {
+            var note = $"Moderasyon ajanı önerisi admin onayıyla uygulandı: {row.Gerekce}";
+            if (note.Length > 500) note = note[..500];
+            switch (row.Eylem)
+            {
+                case "VideoyuOnayla": await BackendApiClient.VideoKarariVerAsync(_session, row.HedefId, "Onaylandi", note); await LoadVideosAsync(); break;
+                case "VideoyuReddet": await BackendApiClient.VideoKarariVerAsync(_session, row.HedefId, "Reddedildi", note); await LoadVideosAsync(); break;
+                case "SikayetiKapat": await BackendApiClient.SikayetKarariVerAsync(_session, row.HedefId, removeVideo: false); await LoadReportsAsync(); break;
+                case "SikayetIleVideoyuKaldir": await BackendApiClient.SikayetKarariVerAsync(_session, row.HedefId, removeVideo: true); await LoadReportsAsync(); await LoadVideosAsync(); break;
+                case "BasvuruyuOnayla": await BackendApiClient.GrupBasvurusuKarariVerAsync(_session, row.HedefId, approve: true); await LoadGroupRequestsAsync(); break;
+                case "BasvuruyuReddet": await BackendApiClient.GrupBasvurusuKarariVerAsync(_session, row.HedefId, approve: false); await LoadGroupRequestsAsync(); break;
+                default: KonserMesajKutusu.Show("Bu öneri türü tanınmadı; uygulanmadı.", "Ajan önerisi"); return;
+            }
+            _agentRows.Remove(row);
+            ShowAgentRows();
+        }
+        catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Ajan önerisi uygulanamadı", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        finally { if (!IsDisposed) _agentApply.Enabled = _agentRows.Count > 0; }
+    }
+}
+
+/// <summary>Moderasyon ajanı önerisinin admin tablosundaki görünümü.</summary>
+internal sealed record AjanOneriSatiri(string Oncelik, string Kuyruk, string Kayit, string Oneri, string Gerekce, string Eylem, int HedefId, int OncelikSirasi)
+{
+    public static AjanOneriSatiri Olustur(ModerasyonOneriYaniti oneri) => new(
+        oneri.Priority,
+        oneri.Queue switch { "Video" => "Video", "Sikayet" => "Şikayet", "Basvuru" => "Başvuru", _ => oneri.Queue },
+        oneri.Target,
+        oneri.Action switch
+        {
+            "VideoyuOnayla" => "Videoyu onayla",
+            "VideoyuReddet" => "Videoyu reddet",
+            "SikayetiKapat" => "Şikayeti incelendi olarak kapat",
+            "SikayetIleVideoyuKaldir" => "Videoyu kaldır",
+            "BasvuruyuOnayla" => "Başvuruyu onayla",
+            "BasvuruyuReddet" => "Başvuruyu reddet",
+            _ => oneri.Action
+        },
+        oneri.Reason,
+        oneri.Action,
+        oneri.TargetId,
+        oneri.Priority switch { "Yüksek" => 0, "Orta" => 1, _ => 2 });
 }
