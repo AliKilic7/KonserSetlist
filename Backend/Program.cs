@@ -601,7 +601,10 @@ app.MapPost("/api/tickets/validate", async (TicketRequest request, CancellationT
     if (string.IsNullOrWhiteSpace(request.Serial)) return Results.BadRequest(new { message = "Seri numarası gerekli." });
     await using var db = new KonserDbContext(dbOptions);
     var ticket = await new BiletBulmaServisi(db).SeriNoIleGetirAsync(request.Serial, cancellationToken);
-    if (ticket?.Konser is null || ticket.GecersizMi || ticket.OyKullanildiMi || ticket.Konser.KonserTarihi.Date < DateTime.Today)
+    // Tüm red nedenleri aynı genel mesajı döndürür; böylece istemci geçerli seri numaralarını deneme yoluyla ayırt edemez.
+    if (ticket?.Konser is null || ticket.GecersizMi || ticket.OyKullanildiMi || ticket.Konser.KonserTarihi.Date < DateTime.Today
+        || (request.ConcertId is int requestedConcertId && ticket.KonserId != requestedConcertId)
+        || OylamaZamanPenceresi.MesajGetir(ticket.Konser, DateTime.UtcNow) is not null)
         return Results.NotFound(new { message = "Bilet bulunamadı veya kullanılamıyor." });
     // QR adresindeki konser numarası yalnız eşleşme kontrolüdür; oy yetkisi her zaman bilet seri numarasından gelir.
     // Başka konserin bileti de aynı genel mesajı alır, böylece seri numarasının var olup olmadığı sızmaz.
@@ -614,7 +617,7 @@ app.MapPost("/api/tickets/validate", async (TicketRequest request, CancellationT
     var concert = ticket.Konser;
     var songs = await db.Sarkilar.AsNoTracking().Where(song => song.SanatciId == concert.SanatciId)
         .OrderBy(song => song.Ad)
-        .Select(song => new { song.Id, song.Ad, song.Tur, song.SureSaniye })
+        .Select(song => new { song.Id, song.Ad, song.Tur, song.SureSaniye, coverMi = song is CoverSarki })
         .ToListAsync(cancellationToken);
     return Results.Ok(new
     {
