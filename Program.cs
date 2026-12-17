@@ -158,8 +158,11 @@ internal sealed class YerelApiYonetici : IDisposable
         if (Erisilebilir(uri)) return new YerelApiYonetici(null);
 
         var packagedDll = Path.Combine(AppContext.BaseDirectory, "Backend", "KonserSetlist.Api.dll");
+        // Zip paketinde API kendi .NET çalışma zamanıyla gelir (self-contained); bilgisayarda
+        // dotnet kurulu olmasa da exe doğrudan çalışır. Exe yalnız bu pakette aranır.
+        var packagedExe = PaketliApiExeYolu();
         var project = ProjeYolunuBul();
-        if (!File.Exists(packagedDll) && project is null)
+        if (packagedExe is null && !File.Exists(packagedDll) && project is null)
         {
             Trace.TraceWarning("Yerel API proje dosyası bulunamadı; otomatik başlatma atlandı.");
             return null;
@@ -167,13 +170,15 @@ internal sealed class YerelApiYonetici : IDisposable
 
         try
         {
-            var start = new ProcessStartInfo("dotnet")
+            var start = new ProcessStartInfo(packagedExe ?? "dotnet")
             {
                 UseShellExecute = false,
                 CreateNoWindow = true,
-                WorkingDirectory = File.Exists(packagedDll) ? Path.GetDirectoryName(packagedDll)! : Path.GetDirectoryName(project)!
+                WorkingDirectory = packagedExe is not null || File.Exists(packagedDll) ? Path.GetDirectoryName(packagedDll)! : Path.GetDirectoryName(project)!
             };
-            if (File.Exists(packagedDll)) start.ArgumentList.Add(packagedDll);
+            // Paketli exe argümansız başlar; diğer yollar dotnet'e dll ya da proje verir.
+            if (packagedExe is not null) { /* exe kendini başlatır */ }
+            else if (File.Exists(packagedDll)) start.ArgumentList.Add(packagedDll);
             else
             {
                 start.ArgumentList.Add("run");
@@ -213,6 +218,15 @@ internal sealed class YerelApiYonetici : IDisposable
         catch (HttpRequestException) { return false; }
         catch (TaskCanceledException) { return false; }
         catch (SocketException) { return false; }
+    }
+
+    private static string? PaketliApiExeYolu()
+    {
+        // Yalnız kendi çalışma zamanını taşıyan pakette (hostfxr.dll yanında) exe'yi kullan;
+        // normal derleme çıktısında eskisi gibi "dotnet KonserSetlist.Api.dll" ile başlatılır.
+        var backendDirectory = Path.Combine(AppContext.BaseDirectory, "Backend");
+        var exe = Path.Combine(backendDirectory, "KonserSetlist.Api.exe");
+        return File.Exists(exe) && File.Exists(Path.Combine(backendDirectory, "hostfxr.dll")) ? exe : null;
     }
 
     private static string? ProjeYolunuBul()

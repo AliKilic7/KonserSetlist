@@ -178,7 +178,7 @@ public sealed class GeminiAiServisi(HttpClient http, string? apiKey, string mode
         }
     }
 
-    private static string ApiHatasi(HttpStatusCode statusCode, string responseBody)
+    internal static string ApiHatasi(HttpStatusCode statusCode, string responseBody)
     {
         var detail = "";
         try

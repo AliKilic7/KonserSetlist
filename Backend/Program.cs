@@ -280,6 +280,36 @@ artistApi.MapPost("/ai/cover-suggestions", async (HttpContext context, Cancellat
     return Results.Ok(new { suggestions = await ai.CoverOnerisiGetirAsync(artist) });
 }).RequireRateLimiting("ai");
 
+artistApi.MapPost("/ai/setlist-agent", async (ArtistSetlistAgentRequest request, HttpContext context, CancellationToken cancellationToken) =>
+{
+    var artistId = (int)context.Items["artist-id"]!;
+    await using var db = new KonserDbContext(dbOptions);
+    var concert = await db.Konserler.AsNoTracking().SingleOrDefaultAsync(x => x.Id == request.ConcertId && x.SanatciId == artistId, cancellationToken);
+    if (concert is null) return Results.NotFound(new { message = "Konser bulunamadı." });
+    if (await db.KesinlesmisSetlistSarkilari.AnyAsync(x => x.KonserId == concert.Id, cancellationToken))
+        return Results.Conflict(new { message = "Bu konserin setlisti kesinleşmiş; ajan yeni taslak hazırlamaz." });
+    var candidates = new SetlistYoneticisi(db).SetlistAdaylariniGetir(concert);
+    if (candidates.Count == 0) return Results.BadRequest(new { message = "Repertuvarda şarkı yok. Önce repertuvara şarkı ekleyin." });
+    var agent = new KonserSetlist.Business.Ajanlar.SetlistTaslakAjani(
+        new KonserSetlist.Business.Ajanlar.GeminiAjanModeli(aiHttpClient, Environment.GetEnvironmentVariable("GEMINI_API_KEY"), Environment.GetEnvironmentVariable("GEMINI_MODEL") ?? "gemini-3.8-flash"),
+        concert, candidates);
+    var result = await agent.CalistirAsync($"{concert.KonserAdi} konseri için oylara dayalı setlist taslağı hazırla.", cancellationToken);
+    var draft = result.Oneriler.LastOrDefault();
+    return Results.Ok(new
+    {
+        report = result.Rapor,
+        completed = result.Tamamlandi,
+        steps = result.Adimlar,
+        draft = draft is null ? null : new
+        {
+            summary = draft.Ozet,
+            totalDuration = draft.ToplamSure,
+            songs = draft.Sarkilar.Select(x => new { id = x.SarkiId, name = x.Ad, duration = x.Sure, votes = x.Oy, reason = x.Neden })
+        },
+        advisoryOnly = true
+    });
+}).RequireRateLimiting("ai");
+
 artistApi.MapPost("/logout", (HttpContext context) =>
 {
     artistSessions.TryRemove(BearerToken(context), out _);
@@ -458,6 +488,31 @@ admin.MapPost("/ai/chat", async (AdminChatRequest request, CancellationToken can
     var ai = new GeminiAiServisi(aiHttpClient, Environment.GetEnvironmentVariable("GEMINI_API_KEY"), Environment.GetEnvironmentVariable("GEMINI_MODEL") ?? "gemini-3.8-flash");
     var reply = await ai.YoneticiSohbetiAsync(context, request.Message);
     return Results.Ok(new { reply, advisoryOnly = true });
+}).RequireRateLimiting("ai");
+
+admin.MapPost("/ai/moderation-agent", async (CancellationToken cancellationToken) =>
+{
+    await using var db = new KonserDbContext(dbOptions);
+    var agent = new KonserSetlist.Business.Ajanlar.ModerasyonAjani(
+        new KonserSetlist.Business.Ajanlar.GeminiAjanModeli(aiHttpClient, Environment.GetEnvironmentVariable("GEMINI_API_KEY"), Environment.GetEnvironmentVariable("GEMINI_MODEL") ?? "gemini-3.8-flash"),
+        new EfModerasyonVeriKaynagi(db));
+    var result = await agent.CalistirAsync("Bekleyen videoları, açık şikayetleri ve sanatçı / grup başvurularını incele; her biri için admin onayına karar önerisi hazırla.", cancellationToken);
+    return Results.Ok(new
+    {
+        report = result.Rapor,
+        completed = result.Tamamlandi,
+        steps = result.Adimlar,
+        proposals = result.Oneriler.Select(x => new
+        {
+            queue = x.Kuyruk.ToString(),
+            targetId = x.HedefId,
+            target = x.Hedef,
+            action = x.Eylem.ToString(),
+            priority = x.Oncelik,
+            reason = x.Gerekce
+        }),
+        advisoryOnly = true
+    });
 }).RequireRateLimiting("ai");
 
 admin.MapGet("/videos/pending", async (CancellationToken cancellationToken) =>
@@ -928,6 +983,7 @@ internal sealed record AssignCommunityArtistRequest(int ArtistId);
 internal sealed record ArtistLoginRequest(int ArtistId, string Password);
 internal sealed record ArtistEmailLoginRequest(string? Email, string? Password);
 internal sealed record ArtistSetlistAiRequest(int ConcertId, List<int>? SelectedSongIds);
+internal sealed record ArtistSetlistAgentRequest(int ConcertId);
 internal sealed record ArtistLoginResponse(string AccessToken, int ExpiresInSeconds, int ArtistId, string ArtistName, bool MustChangePassword);
 internal sealed record PasswordChangeRequest(string CurrentPassword, string NewPassword, string ConfirmPassword);
 internal sealed record ArtistSession(int ArtistId, DateTime ExpiresAtUtc, bool MustChangePassword);

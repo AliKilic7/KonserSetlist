@@ -13,6 +13,7 @@
 - **Admin paneli:** Admin hesabı ve grup oluşturma, admin AI özeti, şifreli veritabanı yedeği, video moderasyonu, video şikayetleri ve grup başvurularında insan kararı.
 - **Topluluk:** Üye e-posta/parola hesabı, onaylı konser video akışı, beğeni, yorum, şikayet ve grup başvurusu. Video yüklemek için bilet seri numarası gerekmez.
 - **AI yardımcıları:** Setlist sahne sırası, cover ve benzer şarkı önerileri, video başlığı, konser sohbet asistanı ve videolar için yardımcı güvenlik incelemesi. AI önerileri admin veya sanatçı kararının yerini almaz.
+- **AI ajanları:** Araç kullanan, çok adımlı iki Gemini ajanı vardır (`Business/Ajanlar`). *Moderasyon ajanı* (Admin → AI ve içerik incelemesi → Moderasyon ajanı) bekleyen videoları, açık şikayetleri ve sanatçı / grup başvurularını kendisi okuyup her kayıt için öncelikli bir karar önerisi hazırlar. *Setlist ajanı* (Sanatçı paneli → Setlist ajanı) konser limitini, oyları, repertuvarı ve süreyi araçlarla okuyup sahne sırasıyla bir setlist taslağı önerir; limit aşımı veya sanatçının çıkardığı şarkı gibi hataları araçtan geri alıp kendisi düzeltir. Ajanlar hiçbir kaydı değiştirmez: öneriler yalnız admin veya sanatçı onaylayınca uygulanır. Ortak döngü `YapayZekaAjani<TOneri>` soyut sınıfındadır; model `IAjanModeli` arayüzüyle soyutlanır (gerçek: `GeminiAjanModeli`, testlerde senaryolu sahte model).
 - **Görünüm:** Açık tema ve antrasit yüzey/kırmızı vurgulu koyu tema; tercih yerel Windows kullanıcı profilinde saklanır.
 
 ## Teknoloji ve yapı
@@ -57,6 +58,32 @@ Veri klasörünü yalnız geçerli PowerShell oturumu için değiştirmek isters
 ```powershell
 $env:KONSER_SETLIST_DATA_DIR = "$env:LOCALAPPDATA\KonserSetlist-Demo"
 ```
+
+## DevExpress lisansı olanlar için tek tıkla açma
+
+Bilgisayarında DevExpress lisansı olan biri (ör. ders hocası) depoyu indirip (**Code → Download ZIP** ya da `git clone`) klasördeki `Baslat.cmd` dosyasına çift tıklayabilir. Betik .NET 10 SDK'yı kontrol eder (yoksa winget ile kurmayı önerir), DevExpress lisans anahtarının yerini kontrol eder, uygulamayı derler ve açar. DevExpress paketleri NuGet'ten iner ve kişinin kendi lisansıyla derlenir; depo DevExpress dosyası içermez.
+
+## Kolay kurulum (zip)
+
+Yazılım bilmeyen kullanıcılar için: [Releases](https://github.com/AliKilic7/KonserSetlist/releases) sayfasından en yeni `CalBakalim-<sürüm>-win-x64.zip` dosyasını indirin, sağ tıklayıp **Tümünü ayıkla** deyin ve çıkan klasördeki `CalBakalim.exe` dosyasına çift tıklayın. Paket .NET çalışma zamanını içinde taşır; Windows 10/11 (64 bit) dışında hiçbir kurulum gerekmez. Zip içindeki `KURULUM-OKU.txt` ilk açılış ve deneme biletleri hakkında kısa bilgi verir.
+
+Zip'i elle üretmek için proje kökünde:
+
+```powershell
+pwsh tools/paketle.ps1 -Surum 1.0.0 -DumanTesti
+```
+
+Çıktı `release\CalBakalim-1.0.0-win-x64.zip` olur. Betik yerel `appsettings*.json`, veritabanı, yedek ve bilet/şifre PDF'si gibi dosyaları pakete almaz; `-DumanTesti` paketli uygulamayı ve yerel API'yi geçici bir veri klasörüyle açıp dener.
+
+**Otomatik sürüm ve paket:** [`.github/workflows/paket.yml`](.github/workflows/paket.yml) `main`'e her birleştirmede zip'i yeniden üretir ve sürümü artırır:
+
+| Artış | Ne zaman |
+| --- | --- |
+| major (`2.0.0`) | PR'da `major` etiketi ya da commit'te `BREAKING CHANGE` |
+| minor (`1.3.0`) | PR'da `minor` etiketi, `feat:` ile başlayan commit ya da yeni bir `UI/Frm*.cs` ekranı |
+| patch (`1.2.4`) | Diğer tüm düzeltme ve küçük değişiklikler |
+
+Actions sekmesinden "Zip paketi" iş akışı elle de çalıştırılıp artış türü seçilebilir. Paket DevExpress DLL'lerini içerdiği için yayımlama yalnız `DEVEXPRESS_LICENSE_KEY` secret'ı tanımlı ve `ZIP_YAYINLA` depo değişkeni `true` olduğunda yapılır; DevExpress deneme lisansı bu dosyaların dağıtımına izin vermez. Koşullar sağlanmadığında paket yine derlenip denenir ama yayımlanmaz.
 
 ## Windows uygulamasını paketleme ve açma
 
