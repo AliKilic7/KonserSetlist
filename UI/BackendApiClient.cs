@@ -60,6 +60,17 @@ internal static class BackendApiClient
         return result.Advice;
     }
 
+    /// <summary>Setlist taslak ajanını çalıştırır. Taslak yalnız öneridir; setlist değiştirilmez.</summary>
+    public static async Task<SetlistAjaniYaniti> ArtistSetlistAgentAsync(ArtistApiSession session, int concertId, CancellationToken cancellationToken = default)
+    {
+        using var request = ArtistAuthenticated(HttpMethod.Post, "api/artist/ai/setlist-agent", session);
+        request.Content = JsonContent.Create(new { concertId });
+        using var response = await Http.SendAsync(request, cancellationToken);
+        await EnsureSuccess(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<SetlistAjaniYaniti>(cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException("Setlist ajanı yanıt vermedi.");
+    }
+
     public static async Task<string> ArtistCoverSuggestionsAsync(ArtistApiSession session, CancellationToken cancellationToken = default)
     {
         using var request = ArtistAuthenticated(HttpMethod.Post, "api/artist/ai/cover-suggestions", session);
@@ -255,6 +266,17 @@ internal static class BackendApiClient
         return payload.Summary;
     }
 
+    /// <summary>Moderasyon ajanını çalıştırır. Ajan yalnız öneri döndürür; hiçbir kaydı değiştirmez.</summary>
+    public static async Task<ModerasyonAjaniYaniti> ModerasyonAjaniniCalistirAsync(AdminOturumu session, CancellationToken cancellationToken = default)
+    {
+        using var request = Authenticated(HttpMethod.Post, "api/admin/ai/moderation-agent", session);
+        request.Content = JsonContent.Create(new { });
+        using var response = await Http.SendAsync(request, cancellationToken);
+        await EnsureSuccess(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<ModerasyonAjaniYaniti>(cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException("Moderasyon ajanı yanıt vermedi.");
+    }
+
     public static async Task<string> AdminAiSohbetAsync(AdminOturumu session, string message, CancellationToken cancellationToken = default)
     {
         try
@@ -344,3 +366,8 @@ internal sealed record VideoIncelemeSatiri(int Id, int KonserId, string? Concert
 internal sealed record VideoSikayetSatiri(int Id, int VideoId, string? Title, string Reason, string? Reporter, DateTime CreatedAtUtc);
 internal sealed record GrupBasvuruSatiri(int Id, string GrupAdi, string Tur, string Mesaj, string Durum, DateTime OlusturulduUtc, string? Eposta);
 internal sealed record SongSuggestionItem(int Id, string Reason);
+internal sealed record ModerasyonAjaniYaniti(string Report, bool Completed, IReadOnlyList<string> Steps, IReadOnlyList<ModerasyonOneriYaniti> Proposals);
+internal sealed record ModerasyonOneriYaniti(string Queue, int TargetId, string Target, string Action, string Priority, string Reason);
+internal sealed record SetlistAjaniYaniti(string Report, bool Completed, IReadOnlyList<string> Steps, SetlistTaslakYaniti? Draft);
+internal sealed record SetlistTaslakYaniti(string Summary, string TotalDuration, IReadOnlyList<SetlistTaslakSarkiYaniti> Songs);
+internal sealed record SetlistTaslakSarkiYaniti(int Id, string Name, string Duration, int Votes, string Reason);

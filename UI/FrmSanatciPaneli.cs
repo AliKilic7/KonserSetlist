@@ -92,6 +92,7 @@ public partial class FrmSanatciPaneli : XtraForm
             Yenile();
         };
         optimize.Click += async (_, _) => await OptimizeAsync();
+        setlistAjani.Click += async (_, _) => await SetlistAjaniCalistirAsync();
         ekle.Click += (_, _) => SarkiEkle();
         duzenle.Click += (_, _) => SarkiDuzenle();
         sil.Click += (_, _) => SarkiSil();
@@ -658,6 +659,52 @@ public partial class FrmSanatciPaneli : XtraForm
         catch (Exception ex) { XtraMessageBox.Show(ex.Message, "AI hatası"); }
     });
 
+    /// <summary>
+    /// Setlist ajanı oyları ve repertuvarı kendisi okuyup bir taslak hazırlar. Taslak yalnız gösterilir;
+    /// setlist, şarkı tercihleri veya oylar değiştirilmez. Sanatçı uygun görürse kendi seçimleriyle uygular.
+    /// </summary>
+    private Task SetlistAjaniCalistirAsync() => AiIstekCalistirAsync(async () =>
+    {
+        try
+        {
+            if (konserSec.EditValue is null) { XtraMessageBox.Show("Önce konser seçin."); return; }
+            if (_artistApiSession is null)
+            {
+                AiCiktisiniGoster("AI erişimi için adminin oluşturduğu e-posta bağlı grup hesabıyla giriş yapın. AI anahtarı bu bilgisayarda tutulmaz.");
+                return;
+            }
+            AiCiktisiniGoster("Setlist ajanı çalışıyor: oyları ve repertuvarı okuyor, taslak hazırlıyor…");
+            var result = await BackendApiClient.ArtistSetlistAgentAsync(_artistApiSession, Convert.ToInt32(konserSec.EditValue));
+            var nl = Environment.NewLine;
+            var text = new System.Text.StringBuilder();
+            if (result.Draft is { } draft)
+            {
+                text.Append($"AJAN TASLAĞI · {draft.Songs.Count} şarkı · {draft.TotalDuration}{nl}");
+                if (!string.IsNullOrWhiteSpace(draft.Summary)) text.Append(draft.Summary).Append(nl);
+                text.Append(nl);
+                for (var i = 0; i < draft.Songs.Count; i++)
+                {
+                    var song = draft.Songs[i];
+                    text.Append($"{i + 1:00}. {song.Name} · {song.Duration} · {song.Votes} oy{nl}");
+                    if (!string.IsNullOrWhiteSpace(song.Reason)) text.Append($"    {song.Reason}{nl}");
+                }
+                text.Append(nl);
+            }
+            else
+            {
+                text.Append("Ajan bu çalıştırmada geçerli bir taslak üretemedi.").Append(nl).Append(nl);
+            }
+            text.Append(result.Report).Append(nl).Append(nl);
+            text.Append("Bu taslak yalnızca öneridir; setlist ve oylar değiştirilmedi. Uygun görürsen şarkıları tablodaki \"Dahil\" seçimiyle düzenleyip kesinleştirebilirsin.");
+            AiCiktisiniGoster(text.ToString());
+        }
+        catch (Exception ex)
+        {
+            AiCiktisiniGizle();
+            XtraMessageBox.Show(ex.Message, "Setlist ajanı");
+        }
+    });
+
     private Task CoverOnerAsync() => AiIstekCalistirAsync(async () =>
     {
         try
@@ -678,6 +725,7 @@ public partial class FrmSanatciPaneli : XtraForm
         if (_aiRequestRunning) return;
         _aiRequestRunning = true;
         optimize.Enabled = false;
+        setlistAjani.Enabled = false;
         cover.Enabled = false;
         UseWaitCursor = true;
         try { await request(); }
@@ -688,6 +736,7 @@ public partial class FrmSanatciPaneli : XtraForm
             {
                 UseWaitCursor = false;
                 optimize.Enabled = true;
+                setlistAjani.Enabled = true;
                 cover.Enabled = true;
             }
         }
