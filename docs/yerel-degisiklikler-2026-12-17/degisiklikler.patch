@@ -1,0 +1,1015 @@
+diff --git a/Backend/CommunityApi.cs b/Backend/CommunityApi.cs
+index 437fd92..49548c3 100644
+--- a/Backend/CommunityApi.cs
++++ b/Backend/CommunityApi.cs
+@@ -211,7 +211,7 @@ internal static class CommunityApi
+         {
+             var name = request.Name?.Trim() ?? ""; var genre = request.Genre?.Trim() ?? ""; var message = request.Message?.Trim() ?? "";
+             if (name.Length is < 2 or > 120 || genre.Length > 80 || message.Length > 2000)
+-                return Results.BadRequest(new { message = "Grup adı 2–120, tür en fazla 80, mesaj en fazla 2000 karakter olmalı." });
++                return Results.BadRequest(new { message = "Sanatçı / grup adı 2–120, tür en fazla 80, açıklama en fazla 2000 karakter olmalı." });
+             await using var db = new KonserDbContext(dbOptions);
+             var requestRow = new GrupBasvurusu { KullaniciId = GetMemberId(context)!.Value, GrupAdi = name, Tur = genre, Mesaj = message };
+             db.GrupBasvurulari.Add(requestRow);
+@@ -264,7 +264,7 @@ internal static class CommunityApi
+             if (applicant is null) return Results.Conflict(new { message = "Başvuran kullanıcı hesabı bulunamadı veya devre dışı." });
+             if (applicant.SanatciId.HasValue || applicant.Rol == "Sanatci") return Results.Conflict(new { message = "Bu hesap zaten bir gruba atanmış." });
+             if (await db.Sanatcilar.AnyAsync(x => x.Ad.ToLower() == application.GrupAdi.ToLower(), ct))
+-                return Results.Conflict(new { message = "Bu grup adı zaten kayıtlı; başvuruyu düzenleyin veya reddedin." });
++                return Results.Conflict(new { message = "Bu sanatçı / grup adı zaten kayıtlı; başvuruyu düzenleyin veya reddedin." });
+             if (await db.Sanatcilar.AnyAsync(x => x.EpostaNorm == applicant.EpostaNorm && x.EpostaNorm != "", ct))
+                 return Results.Conflict(new { message = "Bu e-posta zaten başka bir grup hesabına bağlı." });
+ 
+diff --git a/Backend/Program.cs b/Backend/Program.cs
+index 7cf709d..6265ddc 100644
+--- a/Backend/Program.cs
++++ b/Backend/Program.cs
+@@ -319,6 +319,50 @@ admin.MapGet("/admins", () =>
+     return Results.Ok(accounts);
+ });
+ 
++admin.MapGet("/community/members", async (CancellationToken cancellationToken) =>
++{
++    await using var db = new KonserDbContext(dbOptions);
++    var members = await db.ToplulukHesaplari.AsNoTracking().OrderBy(x => x.EpostaNorm)
++        .Select(x => new
++        {
++            x.Id,
++            x.Eposta,
++            x.OlusturulduUtc,
++            Rol = x.Rol == "Sanatci" ? "Sanatçı" : x.Rol == "Uye" ? "Üye" : x.Rol,
++            x.SanatciId,
++            SanatciAdi = db.Sanatcilar.Where(artist => artist.Id == x.SanatciId).Select(artist => artist.Ad).FirstOrDefault(),
++            x.EtkinMi
++        }).ToListAsync(cancellationToken);
++    return Results.Ok(members);
++});
++
++admin.MapPut("/community/members/{id:int}/artist", async (int id, AssignCommunityArtistRequest request, CancellationToken cancellationToken) =>
++{
++    await using var db = new KonserDbContext(dbOptions);
++    var member = await db.ToplulukHesaplari.SingleOrDefaultAsync(x => x.Id == id && x.EtkinMi, cancellationToken);
++    if (member is null) return Results.NotFound(new { message = "Etkin kullanıcı hesabı bulunamadı." });
++    if (member.Rol == "Admin") return Results.Conflict(new { message = "Admin hesabı sanatçı hesabına atanamaz." });
++
++    var artist = await db.Sanatcilar.SingleOrDefaultAsync(x => x.Id == request.ArtistId, cancellationToken);
++    if (artist is null) return Results.NotFound(new { message = "Sanatçı hesabı bulunamadı." });
++    if (string.IsNullOrWhiteSpace(member.EpostaNorm) || member.EpostaNorm != artist.EpostaNorm)
++        return Results.Conflict(new { message = "Atama için kullanıcı ve sanatçı hesabının e-posta adresleri aynı olmalıdır." });
++    if (member.SanatciId.HasValue && member.SanatciId != artist.Id)
++        return Results.Conflict(new { message = "Kullanıcı başka bir sanatçı hesabına atanmış." });
++    if (await db.ToplulukHesaplari.AnyAsync(x => x.Id != member.Id && x.SanatciId == artist.Id, cancellationToken))
++        return Results.Conflict(new { message = "Bu sanatçı hesabına başka bir kullanıcı atanmış." });
++
++    await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
++    member.Rol = "Sanatci";
++    member.SanatciId = artist.Id;
++    artist.SifreHashiniAyarla(member.SifreHash);
++    await db.SaveChangesAsync(cancellationToken);
++    await transaction.CommitAsync(cancellationToken);
++    foreach (var token in artistSessions.Where(pair => pair.Value.ArtistId == artist.Id).Select(pair => pair.Key))
++        artistSessions.TryRemove(token, out _);
++    return Results.Ok(new { member.Id, member.Eposta, member.Rol, member.SanatciId, artist.Ad });
++});
++
+ admin.MapPost("/ai/chat", async (AdminChatRequest request, CancellationToken cancellationToken) =>
+ {
+     if (string.IsNullOrWhiteSpace(request.Message) || request.Message.Length > 1000)
+@@ -435,6 +479,7 @@ admin.MapGet("/groups", () =>
+         x.Id,
+         x.Ad,
+         x.Tur,
++        Eposta = x.Eposta,
+         KonserSayisi = x.Konserler.Count,
+         SarkiSayisi = x.Sarkilar.Count,
+         BiletSayisi = db.Biletler.Count(ticket => ticket.Konser != null && ticket.Konser.SanatciId == x.Id),
+@@ -787,6 +832,7 @@ internal sealed record AdminChatRequest(string Message);
+ internal sealed record AdminLoginResponse(string AccessToken, int ExpiresInSeconds, int AdminId, string Email);
+ internal sealed record AdminSession(int AdminId, string Email, DateTime ExpiresAtUtc);
+ internal sealed record CreateAdminRequest(string Email, string Password);
++internal sealed record AssignCommunityArtistRequest(int ArtistId);
+ internal sealed record ArtistLoginRequest(int ArtistId, string Password);
+ internal sealed record ArtistEmailLoginRequest(string? Email, string? Password);
+ internal sealed record ArtistSetlistAiRequest(int ConcertId, List<int>? SelectedSongIds);
+diff --git a/Backend/README.md b/Backend/README.md
+index 4c86ca2..a2cd345 100644
+--- a/Backend/README.md
++++ b/Backend/README.md
+@@ -28,7 +28,9 @@ Grup hesabı açılırken API sunucusu geçici ilk giriş parolasını SMTP ile
+ - `GET /api/admin/dashboard`, `GET /api/admin/groups`
+ - `POST /api/admin/groups`, `POST /api/admin/concerts`
+ - `POST /api/admin/ai/summary`
++- `POST /api/admin/ai/chat`
+ - `GET /api/admin/admins`, `POST /api/admin/admins`
++- `GET /api/admin/community/members`, `PUT /api/admin/community/members/{id}/artist`
+ - `POST /api/admin/ai/vote-review`
+ - `GET /api/admin/videos/pending`, `GET /api/admin/videos/{id}/content`, `POST /api/admin/videos/{id}/decision`
+ - `GET /api/artists`, `POST /api/artists/login`
+@@ -44,6 +46,8 @@ Grup hesabı açılırken API sunucusu geçici ilk giriş parolasını SMTP ile
+ 
+ Admin ve sanatçı uçları 30 dakikalık bearer oturumu gerektirir. Oturumlar `POST /api/admin/logout` ve `POST /api/artist/logout` ile iptal edilebilir. Admin geçici grup parolasını yalnız oluşturma yanıtında görür; sanatçı ilk girişte parolasını değiştirmeden diğer panel uçlarını kullanamaz. Bilet doğrulama, 10 dakika geçerli rastgele bir oy belirteci üretir; `/api/votes` seri numarası yerine bu belirteci alır ve ilk denemede tüketir. Oy yazımı mevcut transaction, bilet kilidi ve konser/şarkı kontrollerini kullanır. Oy belirteçleri API belleğinde saklanır; API yeniden başlatılırsa seyirci bileti yeniden doğrular. Masaüstü oy ekranı bu API uçlarını henüz kullanmıyor ve yerel SQLite ile çalışıyor; internete açılmadan önce kalan veri erişimleri sunucuya taşınmalıdır.
+ 
++Kullanıcı yönetiminde adminler kayıtlı topluluk e-posta adreslerini görebilir. Bir kullanıcı mevcut sanatçı hesabına yalnızca e-posta adresleri eşleşiyorsa atanabilir; bu işlem sanatçı paneli parolasını kullanıcının mevcut parolasıyla eşitler. Sanatçı / grup başvurusu onayı ayrı bir sanatçı kaydı oluşturup başvuran topluluk hesabını bu kayda bağlar.
++
+ ## AI önerileri ve moderasyon
+ 
+ Seyirci, seçtiği şarkılara göre repertuvardan benzer şarkı ve konser videosu için başlık önerisi isteyebilir. Topluluk videosu MP4/MOV/WebM biçiminde en fazla 40 MiB olabilir; ticket-free üye yüklemelerinde AI güvenlik ön incelemesi için ayrıca açık onay istenir. Dosyalar `KONSERSETLIST_VIDEO_DIRECTORY` (varsayılan: veri klasöründeki `videos`) altında rastgele adla tutulur. AI önerileri ve risk değerlendirmesi sunucu tarafında çalışır; Gemini anahtarı istemciye verilmez. Servis yanıt vermezse video yayımlanmaz ve adminin insan inceleme kuyruğunda bekler.
+diff --git a/UI/BackendApiClient.cs b/UI/BackendApiClient.cs
+index c67592c..beb4477 100644
+--- a/UI/BackendApiClient.cs
++++ b/UI/BackendApiClient.cs
+@@ -141,6 +141,30 @@ internal static class BackendApiClient
+         await EnsureSuccess(response, cancellationToken);
+     }
+ 
++    public static async Task<IReadOnlyList<AdminHesabiSatiri>> AdminlariGetirAsync(AdminOturumu session, CancellationToken cancellationToken = default)
++    {
++        using var request = Authenticated(HttpMethod.Get, "api/admin/admins", session);
++        using var response = await Http.SendAsync(request, cancellationToken);
++        await EnsureSuccess(response, cancellationToken);
++        return await response.Content.ReadFromJsonAsync<List<AdminHesabiSatiri>>(cancellationToken: cancellationToken) ?? [];
++    }
++
++    public static async Task<IReadOnlyList<ToplulukUyesiSatiri>> ToplulukUyeleriniGetirAsync(AdminOturumu session, CancellationToken cancellationToken = default)
++    {
++        using var request = Authenticated(HttpMethod.Get, "api/admin/community/members", session);
++        using var response = await Http.SendAsync(request, cancellationToken);
++        await EnsureSuccess(response, cancellationToken);
++        return await response.Content.ReadFromJsonAsync<List<ToplulukUyesiSatiri>>(cancellationToken: cancellationToken) ?? [];
++    }
++
++    public static async Task ToplulukUyesiniSanatciyaAtaAsync(AdminOturumu session, int uyeId, int sanatciId, CancellationToken cancellationToken = default)
++    {
++        using var request = Authenticated(HttpMethod.Put, $"api/admin/community/members/{uyeId}/artist", session);
++        request.Content = JsonContent.Create(new { artistId = sanatciId });
++        using var response = await Http.SendAsync(request, cancellationToken);
++        await EnsureSuccess(response, cancellationToken);
++    }
++
+     public static async Task<IReadOnlyList<GrupBasvuruSatiri>> GrupBasvurulariniGetirAsync(AdminOturumu session, CancellationToken cancellationToken = default)
+     {
+         using var request = Authenticated(HttpMethod.Get, "api/admin/community/group-requests", session);
+@@ -285,10 +309,12 @@ internal static class BackendApiClient
+     private sealed record ArtistCoverSuggestionsResponse(string Suggestions);
+ }
+ 
+-internal sealed record GrupOzetSatiri(int Id, string Ad, string Tur, int KonserSayisi, int SarkiSayisi, int BiletSayisi, int OySayisi);
++internal sealed record GrupOzetSatiri(int Id, string Ad, string Tur, string Eposta, int KonserSayisi, int SarkiSayisi, int BiletSayisi, int OySayisi);
+ internal sealed record YeniGrupYanit(int Id, string Ad, string? Email, bool InvitationEmailSent, string? TemporaryPassword, bool MustChangePasswordAtFirstLogin);
+ public sealed record ArtistApiSession(string AccessToken, DateTime ExpiresAtUtc, int ArtistId, string Name, bool MustChangePasswordAtFirstLogin);
+ internal sealed record AdminHesabiYanit(int Id, string Eposta, DateTime OlusturulduUtc);
++internal sealed record AdminHesabiSatiri(int Id, string Eposta, DateTime OlusturulduUtc, bool EtkinMi);
++internal sealed record ToplulukUyesiSatiri(int Id, string Eposta, DateTime OlusturulduUtc, string Rol, int? SanatciId, string? SanatciAdi, bool EtkinMi);
+ internal sealed record AdminOyRiskYanit(string Summary, IReadOnlyList<AdminOyRiskOlcusu> Metrics);
+ internal sealed record AdminOyRiskOlcusu(string Concert, int VoteCount, int VoterCount, int BusiestMinuteVoteCount, int LargestRepeatedSelectionGroup, int RepeatedSelectionGroups);
+ internal sealed record VideoIncelemeSatiri(int Id, int KonserId, string? Concert, string? Artist, string Baslik, string IcerikTuru, long BoyutBayt, DateTime YuklenmeUtc, string AiRisk, string AiGerekce);
+diff --git a/UI/FrmAdminAiInceleme.cs b/UI/FrmAdminAiInceleme.cs
+index 44578c7..e764f4a 100644
+--- a/UI/FrmAdminAiInceleme.cs
++++ b/UI/FrmAdminAiInceleme.cs
+@@ -9,6 +9,7 @@ namespace KonserSetlist.UI;
+ internal sealed class FrmAdminAiInceleme : XtraForm
+ {
+     private readonly AdminOturumu _session;
++    private readonly List<TemaGridKaydirma> _gridScrollbars = [];
+     private readonly GridControl _videos;
+     private readonly GridView _videoView;
+     private readonly GridControl _votes;
+@@ -33,8 +34,15 @@ internal sealed class FrmAdminAiInceleme : XtraForm
+         Text = "Çal Bakalım · AI ve içerik incelemesi";
+         ClientSize = new Size(1120, 720);
+         MinimumSize = new Size(920, 600);
+-        var header = new PanelControl { Dock = DockStyle.Top, Height = 72, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
+-        var title = new LabelControl { Text = "AI ön inceleme · insan admin kararı", Location = new Point(16, 18), Size = new Size(600, 36), Appearance = { Font = new Font("Segoe UI", 18F, FontStyle.Bold), ForeColor = Color.White } };
++        var header = new PanelControl
++        {
++            Dock = DockStyle.Top,
++            Height = 72,
++            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
++            Appearance = { BackColor = UiTheme.Surface }
++        };
++        header.Appearance.Options.UseBackColor = true;
++        var title = new LabelControl { Text = "AI ön inceleme · insan admin kararı", Location = new Point(16, 18), Size = new Size(600, 36), Appearance = { Font = new Font("Segoe UI", 18F, FontStyle.Bold), ForeColor = UiTheme.IsDarkMode ? Color.White : Color.FromArgb(20, 20, 20) } };
+         title.Appearance.Options.UseFont = true;
+         title.Appearance.Options.UseForeColor = true;
+         var back = new SimpleButton { Text = "Geri", Dock = DockStyle.Right, Width = 96 };
+@@ -45,7 +53,7 @@ internal sealed class FrmAdminAiInceleme : XtraForm
+         var tabs = new XtraTabControl { Dock = DockStyle.Fill };
+         var videoTab = new XtraTabPage { Text = "Videolar" };
+         var reportTab = new XtraTabPage { Text = "Video şikayetleri" };
+-        var requestTab = new XtraTabPage { Text = "Grup başvuruları" };
++        var requestTab = new XtraTabPage { Text = "Sanatçı / grup başvuruları" };
+         var voteTab = new XtraTabPage { Text = "Şüpheli oy örüntüleri" };
+         _videos = new GridControl { Dock = DockStyle.Fill };
+         _videoView = new GridView(_videos) { OptionsView = { ShowGroupPanel = false, ShowIndicator = false, ShowVerticalLines = DevExpress.Utils.DefaultBoolean.False }, OptionsBehavior = { Editable = false, ReadOnly = true }, RowHeight = 36 };
+@@ -62,9 +70,9 @@ internal sealed class FrmAdminAiInceleme : XtraForm
+         _approve.Click += async (_, _) => await DecideVideoAsync("Onaylandi");
+         _reject.Click += async (_, _) => await DecideVideoAsync("Reddedildi");
+         videoActions.Controls.AddRange([_refresh, _open, _approve, _reject]);
+-        _reject.Location = new Point(352, 4);
+-        _approve.Location = new Point(240, 4);
+-        _open.Location = new Point(112, 4);
++        _reject.Location = new Point(384, 4);
++        _approve.Location = new Point(272, 4);
++        _open.Location = new Point(144, 4);
+         _refresh.Location = new Point(0, 4);
+         videoTab.Controls.Add(_videos);
+         videoTab.Controls.Add(_note);
+@@ -120,9 +128,14 @@ internal sealed class FrmAdminAiInceleme : XtraForm
+         voteTab.Controls.Add(_voteSummary);
+         voteTab.Controls.Add(voteActions);
+         tabs.TabPages.AddRange([videoTab, reportTab, requestTab, voteTab]);
++        _gridScrollbars.Add(new TemaGridKaydirma(videoTab, _videos, _videoView));
++        _gridScrollbars.Add(new TemaGridKaydirma(reportTab, _reports, _reportView));
++        _gridScrollbars.Add(new TemaGridKaydirma(requestTab, _groupRequests, _groupRequestView));
++        if (_votes.MainView is GridView configuredVoteView) _gridScrollbars.Add(new TemaGridKaydirma(voteTab, _votes, configuredVoteView));
+         Controls.Add(tabs);
+         Controls.Add(header);
+         UiTheme.Apply(this);
++        FormClosed += (_, _) => _gridScrollbars.ForEach(scrollbar => scrollbar.Dispose());
+         Load += async (_, _) => await LoadVideosAsync();
+         Load += async (_, _) => await LoadReportsAsync();
+         Load += async (_, _) => await LoadGroupRequestsAsync();
+@@ -150,6 +163,14 @@ internal sealed class FrmAdminAiInceleme : XtraForm
+             if (_videoView.Columns[nameof(VideoIncelemeSatiri.Id)] is { } id) id.Visible = false;
+             if (_videoView.Columns[nameof(VideoIncelemeSatiri.IcerikTuru)] is { } mime) mime.Visible = false;
+             if (_videoView.Columns[nameof(VideoIncelemeSatiri.KonserId)] is { } concertId) concertId.Visible = false;
++            Caption(_videoView, nameof(VideoIncelemeSatiri.Concert), "Konser");
++            Caption(_videoView, nameof(VideoIncelemeSatiri.Artist), "Sanatçı / grup");
++            Caption(_videoView, nameof(VideoIncelemeSatiri.Baslik), "Başlık");
++            Caption(_videoView, nameof(VideoIncelemeSatiri.BoyutBayt), "Dosya boyutu (bayt)");
++            Caption(_videoView, nameof(VideoIncelemeSatiri.YuklenmeUtc), "Yüklenme tarihi");
++            Caption(_videoView, nameof(VideoIncelemeSatiri.AiRisk), "Yapay zekâ risk işareti");
++            Caption(_videoView, nameof(VideoIncelemeSatiri.AiGerekce), "Ön inceleme notu");
++            _videoView.BestFitColumns();
+         }
+         catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Video inceleme listesi alınamadı", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+     }
+@@ -161,6 +182,11 @@ internal sealed class FrmAdminAiInceleme : XtraForm
+             _reports.DataSource = await BackendApiClient.BekleyenSikayetleriGetirAsync(_session);
+             _reportView.BestFitColumns();
+             if (_reportView.Columns[nameof(VideoSikayetSatiri.Id)] is { } id) id.Visible = false;
++            Caption(_reportView, nameof(VideoSikayetSatiri.Title), "Video başlığı");
++            Caption(_reportView, nameof(VideoSikayetSatiri.Reason), "Bildirim nedeni");
++            Caption(_reportView, nameof(VideoSikayetSatiri.Reporter), "Bildiren e-posta");
++            Caption(_reportView, nameof(VideoSikayetSatiri.CreatedAtUtc), "Bildirim tarihi");
++            _reportView.BestFitColumns();
+         }
+         catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Video şikayetleri alınamadı", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+     }
+@@ -185,19 +211,26 @@ internal sealed class FrmAdminAiInceleme : XtraForm
+             _groupRequests.DataSource = await BackendApiClient.GrupBasvurulariniGetirAsync(_session);
+             _groupRequestView.BestFitColumns();
+             if (_groupRequestView.Columns[nameof(GrupBasvuruSatiri.Id)] is { } id) id.Visible = false;
++            Caption(_groupRequestView, nameof(GrupBasvuruSatiri.GrupAdi), "Sanatçı / grup");
++            Caption(_groupRequestView, nameof(GrupBasvuruSatiri.Tur), "Tür");
++            Caption(_groupRequestView, nameof(GrupBasvuruSatiri.Mesaj), "Başvuru notu");
++            Caption(_groupRequestView, nameof(GrupBasvuruSatiri.Durum), "Durum");
++            Caption(_groupRequestView, nameof(GrupBasvuruSatiri.OlusturulduUtc), "Başvuru tarihi");
++            Caption(_groupRequestView, nameof(GrupBasvuruSatiri.Eposta), "Başvuran e-posta");
++            _groupRequestView.BestFitColumns();
+         }
+-        catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Grup başvuruları alınamadı", MessageBoxButtons.OK, MessageBoxIcon.Error); }
++        catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Sanatçı / grup başvuruları alınamadı", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+     }
+ 
+     private async Task DecideGroupRequestAsync(bool approve)
+     {
+-        if (_groupRequestView.GetFocusedRow() is not GrupBasvuruSatiri request) { KonserMesajKutusu.Show("Önce grup başvurusu seç.", "Başvuru seçilmedi"); return; }
++        if (_groupRequestView.GetFocusedRow() is not GrupBasvuruSatiri request) { KonserMesajKutusu.Show("Önce sanatçı / grup başvurusu seç.", "Başvuru seçilmedi"); return; }
+         if (!string.Equals(request.Durum, "Bekliyor", StringComparison.OrdinalIgnoreCase)) { KonserMesajKutusu.Show("Bu başvuru daha önce karara bağlanmış.", "Başvuru kapalı"); return; }
+         var decision = approve ? "onaylamak" : "reddetmek";
+         var consequence = approve
+-            ? "Başvuranın hesabı, aynı e-posta ve parolayla Sanatçı hesabına çevrilip gruba bağlanacak."
++            ? "Başvuranın hesabı, aynı e-posta ve parolayla sanatçı hesabına çevrilip başvurudaki sanatçı / gruba bağlanacak."
+             : "Başvuru reddedilecek; kullanıcı hesabı değişmeden kalacak.";
+-        if (KonserMesajKutusu.Show($"Başvuruyu {decision} istediğini onaylıyor musun?\n\n{consequence}", "Grup başvurusu", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
++        if (KonserMesajKutusu.Show($"Başvuruyu {decision} istediğini onaylıyor musun?\n\n{consequence}", "Sanatçı / grup başvurusu", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+         try
+         {
+             await BackendApiClient.GrupBasvurusuKarariVerAsync(_session, request.Id, approve);
+@@ -238,10 +271,25 @@ internal sealed class FrmAdminAiInceleme : XtraForm
+         {
+             var result = await BackendApiClient.OyRiskAnaliziAlAsync(_session);
+             _votes.DataSource = result.Metrics;
+-            if (_votes.MainView is GridView view) view.BestFitColumns();
++            if (_votes.MainView is GridView view)
++            {
++                view.BestFitColumns();
++                Caption(view, nameof(AdminOyRiskOlcusu.Concert), "Konser");
++                Caption(view, nameof(AdminOyRiskOlcusu.VoteCount), "Oy sayısı");
++                Caption(view, nameof(AdminOyRiskOlcusu.VoterCount), "Oy kullanan kişi sayısı");
++                Caption(view, nameof(AdminOyRiskOlcusu.BusiestMinuteVoteCount), "En yoğun dakikadaki oy");
++                Caption(view, nameof(AdminOyRiskOlcusu.LargestRepeatedSelectionGroup), "En büyük tekrar grubu");
++                Caption(view, nameof(AdminOyRiskOlcusu.RepeatedSelectionGroups), "Tekrarlanan seçim grubu");
++                view.BestFitColumns();
++            }
+             _voteSummary.Text = result.Summary + Environment.NewLine + Environment.NewLine + "Bu yalnızca anonim örüntü uyarısıdır; karar ve işlem admin tarafından verilir. Bilet/oy kayıtları otomatik değiştirilmez.";
+         }
+         catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Oy örüntüsü analizi alınamadı", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+         finally { if (!IsDisposed) _analyze.Enabled = true; }
+     }
++
++    private static void Caption(GridView view, string field, string caption)
++    {
++        if (view.Columns[field] is { } column) column.Caption = caption;
++    }
+ }
+diff --git a/UI/FrmAdminHesapYonetimi.cs b/UI/FrmAdminHesapYonetimi.cs
+new file mode 100644
+index 0000000..7cc04bc
+--- /dev/null
++++ b/UI/FrmAdminHesapYonetimi.cs
+@@ -0,0 +1,295 @@
++using DevExpress.XtraEditors;
++using DevExpress.XtraGrid;
++using DevExpress.XtraGrid.Views.Grid;
++using DevExpress.XtraTab;
++
++namespace KonserSetlist.UI;
++
++internal sealed class FrmAdminHesapYonetimi : XtraForm
++{
++    private readonly AdminOturumu _session;
++    private readonly List<TemaGridKaydirma> _gridScrollbars = [];
++    private readonly GridControl _admins;
++    private readonly GridView _adminView;
++    private readonly GridControl _members;
++    private readonly GridView _memberView;
++    private readonly GridControl _applications;
++    private readonly GridView _applicationView;
++    private readonly LookUpEdit _artistChoice;
++    private IReadOnlyList<GrupOzetSatiri> _artists = [];
++    private readonly SimpleButton _assignArtist;
++
++    [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
++    public Action? BackRequested { get; set; }
++
++    public FrmAdminHesapYonetimi(AdminOturumu session)
++    {
++        _session = session;
++        Text = "Çal Bakalım · Hesaplar ve başvurular";
++        ClientSize = new Size(1120, 720);
++        MinimumSize = new Size(920, 600);
++
++        var header = new PanelControl
++        {
++            Dock = DockStyle.Top,
++            Height = 88,
++            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
++            Padding = new Padding(24, 16, 24, 16),
++            Appearance = { BackColor = UiTheme.Surface }
++        };
++        header.Appearance.Options.UseBackColor = true;
++        var title = new LabelControl
++        {
++            Text = "Hesaplar ve başvurular",
++            Location = new Point(24, 12),
++            Size = new Size(640, 36),
++            Appearance = { Font = new Font("Segoe UI", 18F, FontStyle.Bold) }
++        };
++        title.Appearance.Options.UseFont = true;
++        var subtitle = new LabelControl
++        {
++            Text = "Kullanıcı e-posta adreslerini, adminleri ve sanatçı başvurularını yönetin.",
++            Location = new Point(24, 48),
++            Size = new Size(760, 24)
++        };
++        var back = new SimpleButton { Text = "Geri", Dock = DockStyle.Right, Width = 96 };
++        back.Click += (_, _) => BackRequested?.Invoke();
++        header.Controls.AddRange([title, subtitle, back]);
++
++        var tabs = new XtraTabControl { Dock = DockStyle.Fill };
++        var adminTab = new XtraTabPage { Text = "Admin hesapları" };
++        var memberTab = new XtraTabPage { Text = "Kayıtlı kullanıcılar" };
++        var applicationTab = new XtraTabPage { Text = "Sanatçı / grup başvuruları" };
++
++        (_admins, _adminView) = CreateGrid();
++        var adminActions = CreateActionBar();
++        var refreshAdmins = CreateButton("Adminleri yenile", 160);
++        var addAdmin = CreateButton("Admin hesabı ekle", 176, UiTheme.Primary);
++        refreshAdmins.Location = new Point(8, 8);
++        addAdmin.Location = new Point(176, 8);
++        adminActions.Controls.AddRange([refreshAdmins, addAdmin]);
++        adminTab.Controls.Add(_admins);
++        adminTab.Controls.Add(adminActions);
++
++        (_members, _memberView) = CreateGrid();
++        var memberActions = CreateActionBar(104);
++        _artistChoice = new LookUpEdit
++        {
++            Location = new Point(8, 8),
++            Size = new Size(320, 40)
++        };
++        _artistChoice.Properties.NullText = "Aynı e-posta adresine bağlı sanatçıyı seçin";
++        _artistChoice.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
++        _artistChoice.Properties.DisplayMember = nameof(GrupOzetSatiri.Ad);
++        _artistChoice.Properties.ValueMember = nameof(GrupOzetSatiri.Id);
++        var refreshMembers = CreateButton("Kullanıcıları yenile", 176);
++        refreshMembers.Location = new Point(344, 8);
++        _assignArtist = CreateButton("Sanatçıya ata", 152, UiTheme.Primary);
++        _assignArtist.Location = new Point(528, 8);
++        memberActions.Controls.AddRange([_artistChoice, refreshMembers, _assignArtist]);
++        memberTab.Controls.Add(_members);
++        memberTab.Controls.Add(memberActions);
++
++        (_applications, _applicationView) = CreateGrid();
++        var applicationActions = CreateActionBar();
++        var refreshApplications = CreateButton("Başvuruları yenile", 176);
++        var approve = CreateButton("Başvuruyu onayla", 168, UiTheme.Primary);
++        var reject = CreateButton("Başvuruyu reddet", 168);
++        refreshApplications.Location = new Point(8, 8);
++        approve.Location = new Point(192, 8);
++        reject.Location = new Point(368, 8);
++        applicationActions.Controls.AddRange([refreshApplications, approve, reject]);
++        applicationTab.Controls.Add(_applications);
++        applicationTab.Controls.Add(applicationActions);
++
++        tabs.TabPages.AddRange([adminTab, memberTab, applicationTab]);
++        _gridScrollbars.Add(new TemaGridKaydirma(adminTab, _admins, _adminView));
++        _gridScrollbars.Add(new TemaGridKaydirma(memberTab, _members, _memberView));
++        _gridScrollbars.Add(new TemaGridKaydirma(applicationTab, _applications, _applicationView));
++        Controls.Add(tabs);
++        Controls.Add(header);
++        UiTheme.Apply(this);
++        FormClosed += (_, _) => _gridScrollbars.ForEach(scrollbar => scrollbar.Dispose());
++
++        refreshAdmins.Click += async (_, _) => await LoadAdminsAsync();
++        addAdmin.Click += async (_, _) => await AddAdminAsync();
++        refreshMembers.Click += async (_, _) => await LoadMembersAsync();
++        _memberView.FocusedRowChanged += (_, _) => UpdateArtistChoices();
++        _assignArtist.Click += async (_, _) => await AssignArtistAsync();
++        refreshApplications.Click += async (_, _) => await LoadApplicationsAsync();
++        approve.Click += async (_, _) => await DecideApplicationAsync(true);
++        reject.Click += async (_, _) => await DecideApplicationAsync(false);
++        Load += async (_, _) =>
++        {
++            await LoadAdminsAsync();
++            await LoadMembersAsync();
++            await LoadApplicationsAsync();
++        };
++    }
++
++    private static (GridControl Grid, GridView View) CreateGrid()
++    {
++        var grid = new GridControl { Dock = DockStyle.Fill };
++        var view = new GridView(grid)
++        {
++            OptionsView =
++            {
++                ShowGroupPanel = false,
++                ShowIndicator = false,
++                ShowVerticalLines = DevExpress.Utils.DefaultBoolean.False,
++                EnableAppearanceOddRow = true,
++                ShowAutoFilterRow = true
++            },
++            OptionsBehavior = { Editable = false, ReadOnly = true },
++            RowHeight = 40
++        };
++        grid.MainView = view;
++        grid.ViewCollection.Add(view);
++        return (grid, view);
++    }
++
++    private static PanelControl CreateActionBar(int height = 56) => new()
++    {
++        Dock = DockStyle.Bottom,
++        Height = height,
++        Padding = new Padding(8),
++        BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
++    };
++
++    private static SimpleButton CreateButton(string text, int width, Color? color = null)
++    {
++        var button = new SimpleButton { Text = text, Size = new Size(width, 40) };
++        if (color is { } value)
++        {
++            button.Appearance.BackColor = value;
++            button.Appearance.ForeColor = Color.White;
++            button.Appearance.Options.UseBackColor = true;
++            button.Appearance.Options.UseForeColor = true;
++        }
++        return button;
++    }
++
++    private async Task LoadAdminsAsync()
++    {
++        try
++        {
++            _admins.DataSource = await BackendApiClient.AdminlariGetirAsync(_session);
++            _adminView.BestFitColumns();
++            HideId(_adminView);
++            Caption(_adminView, nameof(AdminHesabiSatiri.Eposta), "E-posta");
++            Caption(_adminView, nameof(AdminHesabiSatiri.OlusturulduUtc), "Oluşturulma tarihi");
++            Caption(_adminView, nameof(AdminHesabiSatiri.EtkinMi), "Etkin");
++            _adminView.BestFitColumns();
++        }
++        catch (Exception ex) { ShowError(ex, "Admin hesapları yüklenemedi"); }
++    }
++
++    private async Task AddAdminAsync()
++    {
++        using var dialog = new AdminHesabiDialog();
++        if (dialog.ShowDialog(this) != DialogResult.OK) return;
++        try
++        {
++            var account = await BackendApiClient.AdminHesabiOlusturAsync(_session, dialog.Eposta, dialog.Sifre);
++            await LoadAdminsAsync();
++            KonserMesajKutusu.Show($"Admin hesabı oluşturuldu: {account.Eposta}", "Admin hesabı eklendi");
++        }
++        catch (Exception ex) { ShowError(ex, "Admin hesabı eklenemedi"); }
++    }
++
++    private async Task LoadMembersAsync()
++    {
++        try
++        {
++            _members.DataSource = await BackendApiClient.ToplulukUyeleriniGetirAsync(_session);
++            _memberView.BestFitColumns();
++            HideId(_memberView);
++            Caption(_memberView, nameof(ToplulukUyesiSatiri.Eposta), "E-posta");
++            Caption(_memberView, nameof(ToplulukUyesiSatiri.OlusturulduUtc), "Kayıt tarihi");
++            Caption(_memberView, nameof(ToplulukUyesiSatiri.Rol), "Rol");
++            Caption(_memberView, nameof(ToplulukUyesiSatiri.SanatciAdi), "Sanatçı / grup");
++            Caption(_memberView, nameof(ToplulukUyesiSatiri.EtkinMi), "Etkin");
++            _memberView.BestFitColumns();
++            _artists = await BackendApiClient.GruplariGetirAsync(_session);
++            UpdateArtistChoices();
++        }
++        catch (Exception ex) { ShowError(ex, "Kullanıcı hesapları yüklenemedi"); }
++    }
++
++    private void UpdateArtistChoices()
++    {
++        var member = _memberView.GetFocusedRow() as ToplulukUyesiSatiri;
++        var choices = member is null
++            ? Array.Empty<GrupOzetSatiri>()
++            : _artists.Where(artist => string.Equals(artist.Eposta, member.Eposta, StringComparison.OrdinalIgnoreCase)).ToArray();
++        _artistChoice.Properties.DataSource = choices;
++        _artistChoice.EditValue = null;
++        _assignArtist.Enabled = choices.Length > 0 && member is { EtkinMi: true, SanatciId: null };
++    }
++
++    private async Task AssignArtistAsync()
++    {
++        if (_memberView.GetFocusedRow() is not ToplulukUyesiSatiri member || _artistChoice.EditValue is not int artistId) return;
++        if (KonserMesajKutusu.Show(
++                $"{member.Eposta} adresli kullanıcıyı seçilen sanatçı hesabına atamak istiyor musunuz? Bu atamada sanatçı paneli parolası, kullanıcının kayıtlı hesabındaki parolayla eşitlenir.",
++                "Sanatçı atamasını onayla", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
++        try
++        {
++            await BackendApiClient.ToplulukUyesiniSanatciyaAtaAsync(_session, member.Id, artistId);
++            await LoadMembersAsync();
++            KonserMesajKutusu.Show("Sanatçı hesabı kullanıcıya atandı.", "Atama tamamlandı");
++        }
++        catch (Exception ex) { ShowError(ex, "Sanatçı ataması yapılamadı"); }
++    }
++
++    private async Task LoadApplicationsAsync()
++    {
++        try
++        {
++            _applications.DataSource = await BackendApiClient.GrupBasvurulariniGetirAsync(_session);
++            _applicationView.BestFitColumns();
++            HideId(_applicationView);
++            Caption(_applicationView, nameof(GrupBasvuruSatiri.GrupAdi), "Sanatçı / grup");
++            Caption(_applicationView, nameof(GrupBasvuruSatiri.Tur), "Tür");
++            Caption(_applicationView, nameof(GrupBasvuruSatiri.Mesaj), "Başvuru notu");
++            Caption(_applicationView, nameof(GrupBasvuruSatiri.Durum), "Durum");
++            Caption(_applicationView, nameof(GrupBasvuruSatiri.OlusturulduUtc), "Başvuru tarihi");
++            Caption(_applicationView, nameof(GrupBasvuruSatiri.Eposta), "Başvuran e-posta");
++            _applicationView.BestFitColumns();
++        }
++        catch (Exception ex) { ShowError(ex, "Başvurular yüklenemedi"); }
++    }
++
++    private async Task DecideApplicationAsync(bool approve)
++    {
++        if (_applicationView.GetFocusedRow() is not GrupBasvuruSatiri application) return;
++        if (application.Durum != "Bekliyor")
++        {
++            KonserMesajKutusu.Show("Bu başvuru daha önce karara bağlanmış.", "Başvuru tamamlandı");
++            return;
++        }
++        var action = approve ? "onaylamak" : "reddetmek";
++        if (KonserMesajKutusu.Show($"{application.GrupAdi} başvurusunu {action} istediğinize emin misiniz?", "Başvuru kararı", MessageBoxButtons.YesNo, approve ? MessageBoxIcon.Question : MessageBoxIcon.Warning) != DialogResult.Yes) return;
++        try
++        {
++            await BackendApiClient.GrupBasvurusuKarariVerAsync(_session, application.Id, approve);
++            await LoadApplicationsAsync();
++            if (approve) await LoadMembersAsync();
++            KonserMesajKutusu.Show(approve ? "Başvuru onaylandı; kullanıcı sanatçı hesabına bağlandı." : "Başvuru reddedildi.", "Karar kaydedildi");
++        }
++        catch (Exception ex) { ShowError(ex, "Başvuru kararı kaydedilemedi"); }
++    }
++
++    private static void HideId(GridView view)
++    {
++        if (view.Columns["Id"] is { } id) id.Visible = false;
++    }
++
++    private static void Caption(GridView view, string field, string caption)
++    {
++        if (view.Columns[field] is { } column) column.Caption = caption;
++    }
++
++    private static void ShowError(Exception error, string title) =>
++        KonserMesajKutusu.Show(error.Message, title, MessageBoxButtons.OK, MessageBoxIcon.Error);
++}
+diff --git a/UI/FrmAdminPaneli.cs b/UI/FrmAdminPaneli.cs
+index d6eb357..e1e8927 100644
+--- a/UI/FrmAdminPaneli.cs
++++ b/UI/FrmAdminPaneli.cs
+@@ -13,12 +13,13 @@ public sealed class FrmAdminPaneli : XtraForm
+     private readonly DbContextOptions<KonserDbContext> _options;
+     private readonly GridControl _grid;
+     private readonly GridView _view;
++    private readonly TemaGridKaydirma _gridScroll;
+     private readonly MemoEdit _aiOutput;
+     private readonly SimpleButton _addGroup;
+     private readonly SimpleButton _refresh;
+     private readonly SimpleButton _ai;
+     private readonly SimpleButton _backup;
+-    private readonly SimpleButton _addAdmin;
++    private readonly SimpleButton _accounts;
+     private readonly SimpleButton _review;
+     private readonly SimpleButton _logout;
+     private readonly MemoEdit _chatHistory = new();
+@@ -82,30 +83,30 @@ public sealed class FrmAdminPaneli : XtraForm
+         _backup.Appearance.Options.UseFont = true;
+         _backup.Appearance.Options.UseBackColor = true;
+         _backup.Appearance.Options.UseForeColor = true;
+-        _addAdmin = CreateButton("Admin ekle", 704, 112, "svgimages/actions/add.svg", Color.FromArgb(42, 38, 64));
++        _accounts = CreateButton("Hesaplar ve başvurular", 704, 184, "svgimages/actions/add.svg", Color.FromArgb(42, 38, 64));
+         _logout = CreateButton("Çıkış", 552, 88, "svgimages/outlook%20inspired/close.svg", Color.FromArgb(42, 38, 64));
+         _addGroup.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+         _refresh.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+         _ai.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+         _backup.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+-        _addAdmin.Anchor = AnchorStyles.Top | AnchorStyles.Right;
++        _accounts.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+         _logout.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+         void PositionButtons()
+         {
+-            var compact = header.ClientSize.Width < 1120;
++            var compact = header.ClientSize.Width < 1500;
+             var top = compact ? 72 : 32;
+-            var headerHeight = compact ? 120 : 104;
++            var headerHeight = compact ? 128 : 104;
+             if (header.Height != headerHeight) header.Height = headerHeight;
+             title.Location = new Point(24, compact ? 8 : 16);
+             subtitle.Location = new Point(24, compact ? 48 : 58);
+             _logout.Location = new Point(header.ClientSize.Width - _logout.Width - 24, top);
+-            _addAdmin.Location = new Point(_logout.Left - _addAdmin.Width - 8, top);
+-            _backup.Location = new Point(_addAdmin.Left - _backup.Width - 8, top);
++            _accounts.Location = new Point(_logout.Left - _accounts.Width - 8, top);
++            _backup.Location = new Point(_accounts.Left - _backup.Width - 8, top);
+             _ai.Location = new Point(_backup.Left - _ai.Width - 8, top);
+             _refresh.Location = new Point(_ai.Left - _refresh.Width - 8, top);
+             _addGroup.Location = new Point(_refresh.Left - _addGroup.Width - 8, top);
+         }
+-        header.Controls.AddRange([title, subtitle, _addGroup, _refresh, _ai, _backup, _addAdmin, _logout]);
++        header.Controls.AddRange([title, subtitle, _addGroup, _refresh, _ai, _backup, _accounts, _logout]);
+         header.Resize += (_, _) => PositionButtons();
+         PositionButtons();
+ 
+@@ -120,13 +121,15 @@ public sealed class FrmAdminPaneli : XtraForm
+         var assistantHint = new LabelControl { Text = "Setlist önerisi, şarkı sırası ve içerik kontrolü için sor.", Location = new Point(16, 40), Size = new Size(720, 24) };
+         var quickPrompts = new[]
+         {
+-            "Duman konseri için 12 şarkılık setlist öner", "Oylama sonuçlarına göre bis şarkısı öner",
+-            "Konser açıklaması yaz: maNga Zorlu PSM", "İncelenmesi gereken veya AI tarafından riskli işaretlenen videolar hangileri?"
++            "Duman konseri için 12 şarkılık setlist öner", "Oylamaya göre bis şarkısı öner",
++            "maNga Zorlu PSM için konser açıklaması yaz", "Riskli veya inceleme bekleyen videoları listele"
+         };
+         for (var i = 0; i < quickPrompts.Length; i++)
+         {
+             var prompt = quickPrompts[i];
+             var button = new SimpleButton { Text = prompt, Location = new Point(16 + (i % 2) * 460, 72 + (i / 2) * 40), Size = new Size(448, 36) };
++            button.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
++            button.Appearance.Options.UseTextOptions = true;
+             button.Click += async (_, _) => await AdminSohbetGonderAsync(prompt);
+             assistant.Controls.Add(button);
+         }
+@@ -176,15 +179,17 @@ public sealed class FrmAdminPaneli : XtraForm
+         body.Controls.Add(_aiOutput);
+         body.Controls.Add(assistant);
+         body.Controls.Add(reviewBar);
++        _gridScroll = new TemaGridKaydirma(body, _grid, _view);
+         Controls.Add(body);
+         Controls.Add(header);
++        FormClosed += (_, _) => _gridScroll.Dispose();
+         UiTheme.Apply(this);
+ 
+         _addGroup.Click += async (_, _) => await CreateGroupAsync();
+         _refresh.Click += async (_, _) => await RefreshDataAsync();
+         _ai.Click += async (_, _) => await AskAiAsync();
+         _backup.Click += async (_, _) => await VeritabaniYedeginiDisariAktarAsync();
+-        _addAdmin.Click += async (_, _) => await AdminHesabiEkleAsync();
++        _accounts.Click += (_, _) => NavigateToPage?.Invoke(new FrmAdminHesapYonetimi(_session));
+         _logout.Click += async (_, _) => await LogoutAsync();
+         Load += async (_, _) => await RefreshDataAsync();
+     }
+@@ -214,6 +219,14 @@ public sealed class FrmAdminPaneli : XtraForm
+             _grid.DataSource = await BackendApiClient.GruplariGetirAsync(_session);
+             _view.BestFitColumns();
+             if (_view.Columns[nameof(GrupOzetSatiri.Id)] is { } idColumn) idColumn.Visible = false;
++            if (_view.Columns[nameof(GrupOzetSatiri.Eposta)] is { } emailColumn) emailColumn.Visible = false;
++            SetColumnCaption(nameof(GrupOzetSatiri.Ad), "Sanatçı / grup");
++            SetColumnCaption(nameof(GrupOzetSatiri.Tur), "Tür");
++            SetColumnCaption(nameof(GrupOzetSatiri.KonserSayisi), "Konser sayısı");
++            SetColumnCaption(nameof(GrupOzetSatiri.SarkiSayisi), "Şarkı sayısı");
++            SetColumnCaption(nameof(GrupOzetSatiri.BiletSayisi), "Bilet sayısı");
++            SetColumnCaption(nameof(GrupOzetSatiri.OySayisi), "Oy sayısı");
++            _view.BestFitColumns();
+         }
+         catch (Exception ex)
+         {
+@@ -221,6 +234,11 @@ public sealed class FrmAdminPaneli : XtraForm
+         }
+     }
+ 
++    private void SetColumnCaption(string fieldName, string caption)
++    {
++        if (_view.Columns[fieldName] is { } column) column.Caption = caption;
++    }
++
+     private async Task CreateGroupAsync()
+     {
+         try
+@@ -342,22 +360,6 @@ public sealed class FrmAdminPaneli : XtraForm
+         finally { if (!IsDisposed) _backup.Enabled = true; }
+     }
+ 
+-    private async Task AdminHesabiEkleAsync()
+-    {
+-        try
+-        {
+-            OturumuDogrula();
+-            using var dialog = new AdminHesabiDialog();
+-            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+-            var account = await BackendApiClient.AdminHesabiOlusturAsync(_session, dialog.Eposta, dialog.Sifre);
+-            KonserMesajKutusu.Show($"Admin hesabı oluşturuldu: {account.Eposta}", "Admin eklendi");
+-        }
+-        catch (Exception ex)
+-        {
+-            KonserMesajKutusu.Show(ex.Message, "Admin hesabı oluşturulamadı", MessageBoxButtons.OK, MessageBoxIcon.Error);
+-        }
+-    }
+-
+     private async Task LogoutAsync()
+     {
+         _logout.Enabled = false;
+diff --git a/UI/FrmGiris.cs b/UI/FrmGiris.cs
+index a9799e6..b0c9059 100644
+--- a/UI/FrmGiris.cs
++++ b/UI/FrmGiris.cs
+@@ -251,6 +251,9 @@ public partial class FrmGiris : XtraForm
+                 adminPanel.BackRequested = AdminOturumunuKapat;
+                 adminPanel.NavigateToPage = NavigateToPage;
+                 break;
++            case FrmAdminHesapYonetimi adminAccounts:
++                adminAccounts.BackRequested = GoBack;
++                break;
+             case FrmAdminAiInceleme adminAiReview:
+                 adminAiReview.BackRequested = GoBack;
+                 break;
+diff --git a/UI/FrmSanatciPaneli.cs b/UI/FrmSanatciPaneli.cs
+index d30c78b..0dc38f0 100644
+--- a/UI/FrmSanatciPaneli.cs
++++ b/UI/FrmSanatciPaneli.cs
+@@ -25,6 +25,9 @@ public partial class FrmSanatciPaneli : XtraForm
+         _sanatciId = sanatciId;
+         _artistApiSession = artistApiSession;
+         InitializeComponent();
++        _ = new TemaGridKaydirma(grid.Parent ?? this, grid, view);
++        _ = new TemaGridKaydirma(repertuvarGrid.Parent ?? this, repertuvarGrid, repertuvarView);
++        _ = new TemaGridKaydirma(biletIslemGrid.Parent ?? this, biletIslemGrid, biletIslemView);
+         UiTheme.Apply(this);
+ 
+         _refreshTimer.Tick += (_, _) =>
+diff --git a/UI/FrmSeyirciOylama.cs b/UI/FrmSeyirciOylama.cs
+index 0fd2211..5c8c18d 100644
+--- a/UI/FrmSeyirciOylama.cs
++++ b/UI/FrmSeyirciOylama.cs
+@@ -29,6 +29,7 @@ public partial class FrmSeyirciOylama : XtraForm
+         _biletId = biletId;
+         _biletSeriNo = biletSeriNo;
+         InitializeComponent();
++        _ = new TemaGridKaydirma(grid.Parent ?? this, grid, view);
+         UiTheme.Apply(this);
+ 
+         Load += (_, _) => Yukle();
+diff --git a/UI/FrmTopluluk.cs b/UI/FrmTopluluk.cs
+index b776c7f..931eff8 100644
+--- a/UI/FrmTopluluk.cs
++++ b/UI/FrmTopluluk.cs
+@@ -345,7 +345,7 @@ internal sealed class FrmTopluluk : XtraForm
+         try
+         {
+             await CommunityApiClient.GroupRequestAsync(_session, dialog.GroupName, dialog.Genre, dialog.Message);
+-            KonserMesajKutusu.Show("Grup başvurun admin incelemesine iletildi.", "Başvuru alındı");
++            KonserMesajKutusu.Show("Sanatçı / grup başvurunuz yönetici incelemesine iletildi.", "Başvuru alındı");
+         }
+         catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Başvuru gönderilemedi"); }
+     }
+@@ -456,27 +456,29 @@ internal sealed class GrupBasvuruDialog : XtraForm
+ 
+     public GrupBasvuruDialog()
+     {
+-        Text = "Grup başvurusu";
++        Text = "Sanatçı / grup başvurusu";
+         ClientSize = new Size(600, 512);
+         MinimumSize = new Size(560, 472);
+         StartPosition = FormStartPosition.CenterParent;
+-        var title = new LabelControl { Text = "Grup başvurusu", Location = new Point(24, 20), Size = new Size(536, 36), AutoSizeMode = LabelAutoSizeMode.None };
++        var title = new LabelControl { Text = "Sanatçı / grup başvurusu", Location = new Point(24, 20), Size = new Size(536, 36), AutoSizeMode = LabelAutoSizeMode.None };
+         title.Appearance.Font = new Font("Segoe UI", 18, FontStyle.Bold);
+         title.Appearance.ForeColor = Color.FromArgb(20, 20, 20);
+         title.Appearance.Options.UseFont = true;
+         title.Appearance.Options.UseForeColor = true;
+         var explanation = new LabelControl
+         {
+-            Text = "Grupları sadece adminler açar. Grubunu eklemek için başvur; onaylanınca bu hesap grubunun hesabı olur ve panelden şarkılarını, konserlerini ve bilet seri numaralarını yönetirsin.",
++            Text = "Sanatçı veya grubunu eklemek için başvur. Onaylanınca bu e-posta hesabı sanatçı paneline bağlanır; şarkılarını, konserlerini ve bilet işlemlerini yönetebilirsin.",
+             Location = new Point(24, 64), Size = new Size(536, 64), AutoSizeMode = LabelAutoSizeMode.None
+         };
++        explanation.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
++        explanation.Appearance.Options.UseTextOptions = true;
+         explanation.Appearance.Font = new Font("Segoe UI", 9F);
+         explanation.Appearance.ForeColor = Color.FromArgb(104, 104, 104);
+         explanation.Appearance.Options.UseFont = true;
+         explanation.Appearance.Options.UseForeColor = true;
+-        _name.Location = new Point(24, 144); _name.Size = new Size(536, 40); _name.Properties.NullValuePrompt = "Grup adı"; _name.Properties.NullValuePromptShowForEmptyValue = true; _name.Properties.MaxLength = 120;
++        _name.Location = new Point(24, 144); _name.Size = new Size(536, 40); _name.Properties.NullValuePrompt = "Sanatçı veya grup adı"; _name.Properties.NullValuePromptShowForEmptyValue = true; _name.Properties.MaxLength = 120;
+         _genre.Location = new Point(24, 200); _genre.Size = new Size(536, 40); _genre.Properties.NullValuePrompt = "Tür (Rock, Pop…)"; _genre.Properties.NullValuePromptShowForEmptyValue = true; _genre.Properties.MaxLength = 80;
+-        _message.Location = new Point(24, 256); _message.Size = new Size(536, 168); _message.Properties.NullValuePrompt = "Admine mesajın: grubunu tanıt, sosyal medya hesaplarını ekle…"; _message.Properties.NullValuePromptShowForEmptyValue = true; _message.Properties.MaxLength = 1000;
++        _message.Location = new Point(24, 256); _message.Size = new Size(536, 168); _message.Properties.NullValuePrompt = "Yöneticiye not: sanatçı veya grubunu tanıt…"; _message.Properties.NullValuePromptShowForEmptyValue = true; _message.Properties.MaxLength = 1000;
+         var send = new SimpleButton { Text = "Başvuruyu gönder", DialogResult = DialogResult.OK, Location = new Point(360, 448), Size = new Size(200, 40) };
+         send.Appearance.BackColor = Color.FromArgb(215, 38, 30); send.Appearance.ForeColor = Color.White; send.Appearance.Options.UseBackColor = true; send.Appearance.Options.UseForeColor = true;
+         Controls.AddRange([title, explanation, _name, _genre, _message, send]);
+diff --git a/UI/FrmUyeProfili.cs b/UI/FrmUyeProfili.cs
+index 59f173d..225b2ee 100644
+--- a/UI/FrmUyeProfili.cs
++++ b/UI/FrmUyeProfili.cs
+@@ -42,7 +42,32 @@ internal sealed class FrmUyeProfili : XtraForm
+             Invalidate(true);
+             Update();
+         };
+-        card.Controls.AddRange([heading, email, theme]);
++        var application = new SimpleButton
++        {
++            Text = "Sanatçı / grup hesabı için başvur",
++            Location = new Point(32, 224),
++            Size = new Size(360, 48)
++        };
++        application.Click += async (_, _) =>
++        {
++            using var dialog = new GrupBasvuruDialog();
++            if (dialog.ShowDialog(this) != DialogResult.OK) return;
++            application.Enabled = false;
++            try
++            {
++                await CommunityApiClient.GroupRequestAsync(session, dialog.GroupName, dialog.Genre, dialog.Message);
++                KonserMesajKutusu.Show("Sanatçı / grup başvurunuz yönetici incelemesine gönderildi.", "Başvuru alındı");
++            }
++            catch (Exception ex)
++            {
++                KonserMesajKutusu.Show(ex.Message, "Başvuru gönderilemedi", MessageBoxButtons.OK, MessageBoxIcon.Error);
++            }
++            finally
++            {
++                if (!IsDisposed) application.Enabled = true;
++            }
++        };
++        card.Controls.AddRange([heading, email, theme, application]);
+         body.Controls.Add(card);
+         Controls.Add(body);
+         Controls.Add(header);
+diff --git a/UI/SarkiOneriDialog.cs b/UI/SarkiOneriDialog.cs
+index 1be8598..5a25bf9 100644
+--- a/UI/SarkiOneriDialog.cs
++++ b/UI/SarkiOneriDialog.cs
+@@ -48,6 +48,7 @@ internal sealed class SarkiOneriDialog : XtraForm
+         Controls.Add(grid);
+         Controls.Add(footer);
+         Controls.Add(heading);
++        _ = new TemaGridKaydirma(this, grid, _view);
+         UiTheme.Apply(this);
+         AcceptButton = choose;
+         CancelButton = close;
+diff --git a/UI/TemaGridKaydirma.cs b/UI/TemaGridKaydirma.cs
+new file mode 100644
+index 0000000..71fd367
+--- /dev/null
++++ b/UI/TemaGridKaydirma.cs
+@@ -0,0 +1,56 @@
++using DevExpress.XtraEditors;
++using DevExpress.XtraGrid;
++using DevExpress.XtraGrid.Views.Base;
++using DevExpress.XtraGrid.Views.Grid;
++
++namespace KonserSetlist.UI;
++
++internal sealed class TemaGridKaydirma : IDisposable
++{
++    private readonly GridControl _grid;
++    private readonly GridView _view;
++    private readonly Control _host;
++    private readonly TemaKaydirmaCubugu _scrollbar;
++    private readonly EventHandler _metricsChanged;
++
++    public TemaGridKaydirma(Control host, GridControl grid, GridView view)
++    {
++        _grid = grid;
++        _view = view;
++        _host = host;
++        _scrollbar = new TemaKaydirmaCubugu { Dock = DockStyle.Right, Width = 16 };
++        _view.VertScrollVisibility = ScrollVisibility.Never;
++        _scrollbar.ValueChanged += value => _view.TopRowIndex = value;
++        _metricsChanged = (_, _) => UpdateMetrics();
++        _view.TopRowChanged += _metricsChanged;
++        _view.RowCountChanged += _metricsChanged;
++        _grid.Resize += _metricsChanged;
++        if (!ReferenceEquals(_grid.Parent, host)) host.Controls.Add(_grid);
++        host.Controls.Add(_scrollbar);
++        host.Resize += _metricsChanged;
++        host.Disposed += HostDisposed;
++        UpdateMetrics();
++    }
++
++    private void HostDisposed(object? sender, EventArgs e) => Dispose();
++
++    private void UpdateMetrics()
++    {
++        if (_grid.IsDisposed || _scrollbar.IsDisposed) return;
++        var rowHeight = Math.Max(1, _view.RowHeight);
++        var contentHeight = Math.Max(0, _grid.ClientSize.Height - _view.ColumnPanelRowHeight);
++        var viewport = Math.Max(1, contentHeight / rowHeight);
++        _scrollbar.SetMetrics(Math.Max(0, _view.RowCount - viewport), viewport);
++        _scrollbar.SetPosition(_view.TopRowIndex);
++    }
++
++    public void Dispose()
++    {
++        _view.TopRowChanged -= _metricsChanged;
++        _view.RowCountChanged -= _metricsChanged;
++        _grid.Resize -= _metricsChanged;
++        _host.Resize -= _metricsChanged;
++        _host.Disposed -= HostDisposed;
++        _scrollbar.Dispose();
++    }
++}
+diff --git a/UI/TemaKaydirmaCubugu.cs b/UI/TemaKaydirmaCubugu.cs
+index c967f41..6c3eed7 100644
+--- a/UI/TemaKaydirmaCubugu.cs
++++ b/UI/TemaKaydirmaCubugu.cs
+@@ -53,6 +53,14 @@ internal sealed class TemaKaydirmaCubugu : PanelControl
+ 
+     public void ScrollBy(int delta) => SetValue(_value + delta);
+ 
++    public void SetPosition(int value)
++    {
++        var next = Math.Clamp(value, 0, _maximum);
++        if (_value == next) return;
++        _value = next;
++        Invalidate();
++    }
++
+     private void SetValue(int value)
+     {
+         var next = Math.Clamp(value, 0, _maximum);
+diff --git a/tests/Program.cs b/tests/Program.cs
+index 243819d..7a8a758 100644
+--- a/tests/Program.cs
++++ b/tests/Program.cs
+@@ -734,7 +734,7 @@ static Task AdminCanReviewCommunityQueues()
+     var adminUi = File.ReadAllText(Path.Combine(root, "UI", "FrmAdminAiInceleme.cs"));
+     var client = File.ReadAllText(Path.Combine(root, "UI", "BackendApiClient.cs"));
+     var backend = File.ReadAllText(Path.Combine(root, "Backend", "CommunityApi.cs"));
+-    Assert(adminUi.Contains("Video şikayetleri", StringComparison.Ordinal) && adminUi.Contains("Grup başvuruları", StringComparison.Ordinal) &&
++    Assert(adminUi.Contains("Video şikayetleri", StringComparison.Ordinal) && adminUi.Contains("Sanatçı / grup başvuruları", StringComparison.Ordinal) &&
+            client.Contains("api/admin/community/reports", StringComparison.Ordinal) && client.Contains("api/admin/community/group-requests", StringComparison.Ordinal) &&
+            backend.Contains("group-requests/{id:int}/decision", StringComparison.Ordinal),
+         "Admin insan kararıyla topluluk şikayet ve başvurularını inceleyebilmeli.");
+@@ -1170,12 +1170,18 @@ static Task AdminCanAddAdminsAndReviewAiFlags()
+ {
+     var uiDirectory = Path.Combine(FindProjectRoot(), "UI");
+     var panel = File.ReadAllText(Path.Combine(uiDirectory, "FrmAdminPaneli.cs"));
++    var accountUi = File.ReadAllText(Path.Combine(uiDirectory, "FrmAdminHesapYonetimi.cs"));
+     var review = File.ReadAllText(Path.Combine(uiDirectory, "FrmAdminAiInceleme.cs"));
+     var client = File.ReadAllText(Path.Combine(uiDirectory, "BackendApiClient.cs"));
+     var api = File.ReadAllText(Path.Combine(FindProjectRoot(), "Backend", "Program.cs"));
+-    Assert(panel.Contains("AdminHesabiEkleAsync", StringComparison.Ordinal) && panel.Contains("FrmAdminAiInceleme", StringComparison.Ordinal), "Admin oluşturma ve AI inceleme sayfası panelden açılmalıydı.");
++    Assert(panel.Contains("Hesaplar ve başvurular", StringComparison.Ordinal) && panel.Contains("FrmAdminHesapYonetimi", StringComparison.Ordinal) && panel.Contains("FrmAdminAiInceleme", StringComparison.Ordinal), "Hesap yönetimi ve AI inceleme sayfası admin panelinden açılmalıydı.");
++    Assert(accountUi.Contains("AdminHesabiOlusturAsync", StringComparison.Ordinal) && accountUi.Contains("AdminlariGetirAsync", StringComparison.Ordinal) &&
++           accountUi.Contains("ToplulukUyeleriniGetirAsync", StringComparison.Ordinal) && accountUi.Contains("ToplulukUyesiniSanatciyaAtaAsync", StringComparison.Ordinal) &&
++           accountUi.Contains("GrupBasvurusuKarariVerAsync", StringComparison.Ordinal), "Adminler, kayıtlı e-postalar, sanatçı ataması ve başvurular genel hesap yönetiminden yönetilebilmeli.");
+     Assert(review.Contains("DecideVideoAsync", StringComparison.Ordinal) && review.Contains("insan admin", StringComparison.Ordinal) && review.Contains("AnalyzeVotesAsync", StringComparison.Ordinal), "AI bulguları insan inceleme/kararı ve oy örüntüsü sayfasında bulunmalıydı.");
+-    Assert(client.Contains("AdminHesabiOlusturAsync", StringComparison.Ordinal) && api.Contains("admin.MapPost(\"/admins\"", StringComparison.Ordinal) && api.Contains("admin.MapPost(\"/videos/{id:int}/decision\"", StringComparison.Ordinal), "Admin ekleme ve insan video kararı backend tarafından doğrulanmalıydı.");
++    Assert(client.Contains("AdminHesabiOlusturAsync", StringComparison.Ordinal) && api.Contains("admin.MapPost(\"/admins\"", StringComparison.Ordinal) && api.Contains("admin.MapPost(\"/videos/{id:int}/decision\"", StringComparison.Ordinal) &&
++           api.Contains("admin.MapGet(\"/community/members\"", StringComparison.Ordinal) && api.Contains("admin.MapPut(\"/community/members/{id:int}/artist\"", StringComparison.Ordinal) &&
++           api.Contains("member.EpostaNorm != artist.EpostaNorm", StringComparison.Ordinal), "Admin yönetimi ve e-posta eşleşmeli sanatçı ataması backend tarafından doğrulanmalıydı.");
+     return Task.CompletedTask;
+ }
+ 

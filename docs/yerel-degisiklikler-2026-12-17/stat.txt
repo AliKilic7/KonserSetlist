@@ -1,0 +1,22 @@
+commit 6043dc348c66955edcd2feb94c619cef8bb2b5e0 (parent 18d9b3931dbec6c10d1ba1319510879ec904c396)
+
+Ali'nin yerel değişiklikleri (2026-12-17 yedek)
+
+
+ Backend/CommunityApi.cs     |   4 +-
+ Backend/Program.cs          |  46 +++++++
+ Backend/README.md           |   4 +
+ UI/BackendApiClient.cs      |  28 ++++-
+ UI/FrmAdminAiInceleme.cs    |  70 +++++++++--
+ UI/FrmAdminHesapYonetimi.cs | 295 ++++++++++++++++++++++++++++++++++++++++++++
+ UI/FrmAdminPaneli.cs        |  56 +++++----
+ UI/FrmGiris.cs              |   3 +
+ UI/FrmSanatciPaneli.cs      |   3 +
+ UI/FrmSeyirciOylama.cs      |   1 +
+ UI/FrmTopluluk.cs           |  14 ++-
+ UI/FrmUyeProfili.cs         |  27 +++-
+ UI/SarkiOneriDialog.cs      |   1 +
+ UI/TemaGridKaydirma.cs      |  56 +++++++++
+ UI/TemaKaydirmaCubugu.cs    |   8 ++
+ tests/Program.cs            |  12 +-
+ 16 files changed, 577 insertions(+), 51 deletions(-)
