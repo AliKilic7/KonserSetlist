@@ -101,7 +101,7 @@ jobs:
             else { $artis = 'patch'; $neden = 'düzeltme / küçük değişiklik' }
           }
 
-          if (-not $sonEtiket) { $yeni = '1.0.0'; $neden = 'ilk sürüm' }
+          if (-not $sonEtiket) { $yeni = '1.0.0'; $artis = 'ilk sürüm'; $neden = 'önceki sürüm etiketi yok' }
           else {
             switch ($artis) {
               'major' { $yeni = "$($parca[0] + 1).0.0" }
