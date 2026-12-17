@@ -2655,7 +2655,7 @@ static async Task ModerationDataSourceHidesPersonalData()
 static Task AgentProposalsNeedHumanConfirmation()
 {
     var root = FindProjectRoot();
-    var admin = File.ReadAllText(Path.Combine(root, "UI", "FrmAdminAiInceleme.cs"));
+    var admin = File.ReadAllText(Path.Combine(root, "UI", "FrmAdminAiInceleme.cs")).Replace("\r\n", "\n");
     var apply = admin[admin.IndexOf("private async Task ApplyAgentProposalAsync", StringComparison.Ordinal)..];
     apply = apply[..apply.IndexOf("\n    }\n", StringComparison.Ordinal)];
     Assert(apply.IndexOf("KonserMesajKutusu.Show", StringComparison.Ordinal) is >= 0 and var confirm &&
@@ -2664,12 +2664,12 @@ static Task AgentProposalsNeedHumanConfirmation()
     var run = admin[admin.IndexOf("private async Task RunModerationAgentAsync", StringComparison.Ordinal)..];
     run = run[..run.IndexOf("\n    }\n", StringComparison.Ordinal)];
     Assert(!run.Contains("KarariVerAsync", StringComparison.Ordinal), "Ajanı çalıştırmak hiçbir kararı uygulamamalıydı.");
-    var artist = File.ReadAllText(Path.Combine(root, "UI", "FrmSanatciPaneli.cs"));
+    var artist = File.ReadAllText(Path.Combine(root, "UI", "FrmSanatciPaneli.cs")).Replace("\r\n", "\n");
     var agent = artist[artist.IndexOf("private Task SetlistAjaniCalistirAsync", StringComparison.Ordinal)..];
     agent = agent[..agent.IndexOf("private Task CoverOnerAsync", StringComparison.Ordinal)];
     Assert(!agent.Contains("SaveChanges", StringComparison.Ordinal) && !agent.Contains("SarkiTercihiniKaydet", StringComparison.Ordinal) && !agent.Contains("Kesinlestir", StringComparison.Ordinal),
         "Setlist ajanı setlisti veya tercihleri kendiliğinden değiştirmemeliydi.");
-    var backend = File.ReadAllText(Path.Combine(root, "Backend", "Program.cs"));
+    var backend = File.ReadAllText(Path.Combine(root, "Backend", "Program.cs")).Replace("\r\n", "\n");
     Assert(backend.Contains("\"/ai/moderation-agent\"", StringComparison.Ordinal) && backend.Contains("\"/ai/setlist-agent\"", StringComparison.Ordinal), "Ajan uçları backend'de olmalıydı.");
     foreach (var endpoint in new[] { "\"/ai/moderation-agent\"", "\"/ai/setlist-agent\"" })
     {
