@@ -143,7 +143,7 @@ public partial class FrmSeyirciOylama : XtraForm
         try
         {
             konserBaslik.Text = _oturum.KonserAdi;
-            konserDetay.Text = $"ADIM 2 / 2  ·  {_oturum.SanatciAdi}  ·  {_oturum.Mekan}\nEn fazla {_oturum.SecimLimiti} şarkı seç. Oyun gönderilince değiştirilemez.";
+            konserDetay.Text = $"{_oturum.SanatciAdi}  ·  {_oturum.Mekan}. En fazla {_oturum.SecimLimiti} şarkı seç; oyun gönderilince değiştirilemez.";
 
             var songs = _oturum.Sarkilar
                 .OrderBy(song => song.Ad)
@@ -165,6 +165,7 @@ public partial class FrmSeyirciOylama : XtraForm
             view.Columns[nameof(SarkiSatiri.Tur)].Caption = "Tür";
             view.Columns[nameof(SarkiSatiri.KayitTuru)].Caption = "Kayıt türü";
             view.BestFitColumns();
+            UiTheme.CompactNumericColumns(view);
             SecimDurumunuGuncelle();
         }
         catch (Exception ex)
@@ -182,7 +183,7 @@ public partial class FrmSeyirciOylama : XtraForm
             : $"{count} / {limit} şarkı seçildi";
         // Theme-aware colors: plain white text was invisible on the light card.
         secimBilgisi.Appearance.ForeColor = count > limit
-            ? UiTheme.Primary
+            ? UiTheme.PrimaryText
             : UiTheme.TextColor;
         secimBilgisi.Appearance.Options.UseForeColor = true;
         gonder.Enabled = count > 0 && count <= limit;

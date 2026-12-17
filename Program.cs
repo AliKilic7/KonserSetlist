@@ -28,6 +28,7 @@ internal static class Program
     {
         WindowsFormsSettings.ForceDirectXPaint();
         UserLookAndFeel.Default.SetSkinStyle("WXI");
+        KonserSetlist.UI.UiTheme.ApplySkinPalette();
         ApplicationConfiguration.Initialize();
         using var instanceMutex = args.Contains(RefreshTicketPdfArgument, StringComparer.OrdinalIgnoreCase)
             ? null

@@ -84,7 +84,7 @@ internal sealed class SampleData
             Admin = Run(BackendApiClient.YoneticiGirisiAsync(adminEmail, adminPassword));
             // Leave the last video pending so the admin review screen has work in it.
             foreach (var video in uploaded.Take(uploaded.Count - 1))
-                Run(BackendApiClient.VideoKarariVerAsync(Admin, video.Id, "approve", "Örnek veri: onaylandı."));
+                Run(BackendApiClient.VideoKarariVerAsync(Admin, video.Id, "Onaylandi", "Örnek veri: onaylandı."));
         }
         catch (Exception ex) { log($"Yönetici örnek işlemleri yapılamadı: {ex.Message}"); }
 

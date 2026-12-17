@@ -31,7 +31,13 @@ public partial class FrmSeyirciGiris : XtraForm
         AcceptButton = null;
         girisBtn.NotifyDefault(false);
         girisBtn.Click += async (_, _) => await BiletleGirAsync();
-        geriBtn.Click += (_, _) => BackRequested?.Invoke();
+        // Back lives in the app's top bar; Esc keeps the keyboard shortcut.
+        KeyDown += (_, e) =>
+        {
+            if (e.KeyCode != Keys.Escape) return;
+            e.Handled = true;
+            BackRequested?.Invoke();
+        };
         Load += (_, _) => KonserleriYukle();
         seriNo.KeyDown += (_, e) =>
         {

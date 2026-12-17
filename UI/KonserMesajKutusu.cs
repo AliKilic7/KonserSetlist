@@ -70,9 +70,11 @@ internal sealed class TemaliMesajDialog : XtraForm
             Size = new Size(48, 54),
             ImageOptions =
             {
-                SvgImage = UiTheme.GetSvgImage(ToneIconResource(tone)),
+                // Tinted copy keeps the tone colour in both light and dark mode
+                // (Full colorization followed the light skin and turned black).
+                SvgImage = UiTheme.GetTintedSvgImage(ToneIconResource(tone), ToneColor(tone), Color.White) ?? UiTheme.GetSvgImage(ToneIconResource(tone)),
                 SvgImageSize = new Size(32, 32),
-                SvgImageColorizationMode = DevExpress.Utils.SvgImageColorizationMode.Full,
+                SvgImageColorizationMode = DevExpress.Utils.SvgImageColorizationMode.None,
                 Alignment = ContentAlignment.MiddleCenter
             }
         };
@@ -102,7 +104,8 @@ internal sealed class TemaliMesajDialog : XtraForm
                 DialogResult = result,
                 Appearance =
                 {
-                    BackColor = isPrimary ? ToneColor(tone) : Color.FromArgb(244, 241, 236),
+                    // One primary colour for every dialog: the red accent.
+                    BackColor = isPrimary ? Color.FromArgb(215, 38, 30) : Color.FromArgb(244, 241, 236),
                     ForeColor = isPrimary ? Color.White : Color.FromArgb(20, 20, 20),
                     Font = new Font("Segoe UI", 10F, FontStyle.Bold)
                 }
@@ -206,7 +209,7 @@ internal sealed class TemaliMesajDialog : XtraForm
         MessageTone.Success => Color.FromArgb(47, 125, 79),
         MessageTone.Error => Color.FromArgb(215, 38, 30),
         MessageTone.Warning => Color.FromArgb(165, 104, 18),
-        MessageTone.Question => Color.FromArgb(80, 80, 80),
+        MessageTone.Question => Color.FromArgb(215, 38, 30),
         _ => Color.FromArgb(215, 38, 30)
     };
 

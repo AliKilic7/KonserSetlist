@@ -39,6 +39,14 @@ public partial class FrmGiris : XtraForm
         };
         memberBtn.Click += (_, _) => NavigateToPage(new FrmUyeGirisi());
         communityBtn.Click += (_, _) => NavigateToPage(new FrmTopluluk(null));
+        themeBtn.Click += (_, _) =>
+        {
+            UiTheme.ToggleMode();
+            TemaButonunuGuncelle();
+        };
+        UiTheme.ModeChanged += TemaButonunuGuncelle;
+        FormClosed += (_, _) => UiTheme.ModeChanged -= TemaButonunuGuncelle;
+        TemaButonunuGuncelle();
         if (homeLayout.Controls.Find("upcomingConcerts", false).FirstOrDefault() is PanelControl upcomingPanel)
             upcomingPanel.Resize += (_, _) => UpcomingKartlariniYerlestir(upcomingPanel);
         Load += (_, _) =>
@@ -93,8 +101,9 @@ public partial class FrmGiris : XtraForm
             {
                 Location = new Point(0, index * 44),
                 Size = new Size(liveConcerts.ClientSize.Width, 40),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
                 BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.Simple,
-                Appearance = { BackColor = Color.FromArgb(244, 241, 236), BorderColor = UiTheme.Hairline }
+                Appearance = { BackColor = UiTheme.PaperSurface, BorderColor = UiTheme.Hairline }
             };
             tile.Appearance.Options.UseBackColor = true;
             tile.Appearance.Options.UseBorderColor = true;
@@ -112,6 +121,7 @@ public partial class FrmGiris : XtraForm
                 Text = $"{concert.Sanatci?.Ad ?? "Sanatçı"}",
                 Location = new Point(16, 2),
                 Size = new Size(tile.Width - 24, 18),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
                 AutoSizeMode = LabelAutoSizeMode.None,
                 Appearance = { Font = new Font("Segoe UI", 9.5F, FontStyle.Bold), ForeColor = Color.FromArgb(20, 20, 20) }
             };
@@ -122,8 +132,9 @@ public partial class FrmGiris : XtraForm
                 Text = $"{concert.Mekan}  ·  {concert.KonserTarihi:dd.MM.yyyy}",
                 Location = new Point(16, 20),
                 Size = new Size(tile.Width - 24, 16),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
                 AutoSizeMode = LabelAutoSizeMode.None,
-                Appearance = { Font = new Font("Segoe UI", 8.5F), ForeColor = Color.FromArgb(104, 104, 104) }
+                Appearance = { Font = new Font("Segoe UI", 9F), ForeColor = Color.FromArgb(104, 104, 104) }
             };
             details.Appearance.Options.UseFont = true;
             details.Appearance.Options.UseForeColor = true;
@@ -293,6 +304,16 @@ public partial class FrmGiris : XtraForm
         }
     }
 
+    private void TemaButonunuGuncelle()
+    {
+        // Show the mode you switch *to*: a moon in light mode, a sun in dark mode.
+        var dark = UiTheme.IsDarkMode;
+        UiTheme.SetSvgIcon(themeBtn, dark ? "svgimages/icon%20builder/weather_sunny.svg" : "svgimages/icon%20builder/weather_moon.svg", new Size(20, 20));
+        UiTheme.Apply(themeBtn);
+        themeBtn.ToolTip = dark ? "Açık temaya geç" : "Koyu temaya geç";
+        themeBtn.AccessibleDescription = themeBtn.ToolTip;
+    }
+
     private void PositionHeaderActions()
     {
         var header = memberBtn.Parent;
@@ -302,6 +323,12 @@ public partial class FrmGiris : XtraForm
         right = memberBtn.Left - 8;
         communityBtn.Left = right - communityBtn.Width;
         right = communityBtn.Left - 8;
+        if (themeBtn is not null)
+        {
+            themeBtn.Left = right - themeBtn.Width;
+            themeBtn.Top = communityBtn.Top;
+            right = themeBtn.Left - 8;
+        }
         if (adminBtn.Visible)
             adminBtn.Left = right - adminBtn.Width;
     }
@@ -401,34 +428,24 @@ internal sealed class YedekSifreDialog : XtraForm
 
     public YedekSifreDialog()
     {
-        Text = "Yedek parolası oluştur";
-        ClientSize = new Size(520, 320);
-        MinimumSize = new Size(520, 320);
-        MaximumSize = new Size(520, 320);
-        StartPosition = FormStartPosition.CenterParent;
-        FormBorderStyle = FormBorderStyle.FixedDialog;
-        MaximizeBox = false;
-        MinimizeBox = false;
-        ShowInTaskbar = false;
-
-        var title = new LabelControl { Text = "Yedeği koruyacak parola", Location = new Point(28, 24), Size = new Size(440, 32) };
-        title.Appearance.Font = new Font("Segoe UI", 18F, FontStyle.Bold);
-        var info = new LabelControl
-        {
-            Text = "En az 12 karakter kullanın. Bu parola yedek dosyasında saklanmaz.",
-            Location = new Point(28, 68), Size = new Size(460, 28)
-        };
-        _password.Location = new Point(28, 118);
-        _password.Size = new Size(460, 40);
         _password.Properties.UseSystemPasswordChar = true;
-        _password.Properties.NullValuePrompt = "Yedek parolası";
-        _confirmation.Location = new Point(28, 174);
-        _confirmation.Size = new Size(460, 40);
+        _password.Properties.NullValuePrompt = "En az 12 karakter";
+        _password.Properties.NullValuePromptShowForEmptyValue = true;
         _confirmation.Properties.UseSystemPasswordChar = true;
         _confirmation.Properties.NullValuePrompt = "Parolayı tekrar yazın";
-
-        var cancel = new SimpleButton { Text = "Vazgeç", Location = new Point(278, 248), Size = new Size(96, 40), DialogResult = DialogResult.Cancel };
-        var accept = new SimpleButton { Text = "Devam et", Location = new Point(390, 248), Size = new Size(98, 40) };
+        _confirmation.Properties.NullValuePromptShowForEmptyValue = true;
+        var cancel = SayfaDuzeni.Ikincil(new SimpleButton { Text = "Vazgeç", Width = 112, DialogResult = DialogResult.Cancel });
+        var accept = SayfaDuzeni.Birincil(new SimpleButton { Text = "Devam et", Width = 128 });
+        // Same small-dialog layout as the community dialogs: card, labelled
+        // fields, 24px gap, then the action row with its own bottom margin.
+        KucukDialog.Kur(this, "Yedek parolası oluştur", 520)
+            .Ekle(SayfaDuzeni.Baslik("Yedeği koruyacak parola", SayfaDuzeni.KartBasligiYazisi))
+            .Ekle(SayfaDuzeni.Aciklama("En az 12 karakter kullanın. Bu parola yedek dosyasında saklanmaz."), SayfaDuzeni.Bosluk1)
+            .Alan("Yedek parolası", _password)
+            .Alan("Parola tekrarı", _confirmation)
+            .Ekle(KucukDialog.Eylemler(cancel, accept), SayfaDuzeni.Bosluk3, SayfaDuzeni.IkincilButonYuksekligi)
+            .Yerlestir();
+        ShowInTaskbar = false;
         accept.Click += (_, _) =>
         {
             if (_password.Text.Length < 12)
@@ -446,7 +463,6 @@ internal sealed class YedekSifreDialog : XtraForm
             DialogResult = DialogResult.OK;
             Close();
         };
-        Controls.AddRange([title, info, _password, _confirmation, cancel, accept]);
         AcceptButton = accept;
         CancelButton = cancel;
         UiTheme.Apply(this);

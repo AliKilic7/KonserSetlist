@@ -42,135 +42,122 @@ public sealed class FrmAdminPaneli : XtraForm
         BackColor = Color.FromArgb(9, 12, 27);
         Font = new Font("Segoe UI", 10F);
 
-        var header = new PanelControl
-        {
-            Dock = DockStyle.Top,
-            Height = 104,
-            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
-            Appearance = { BackColor = Color.FromArgb(16, 18, 37) }
-        };
-        header.Appearance.Options.UseBackColor = true;
-        var title = new LabelControl
-        {
-            Text = "Admin merkezi",
-            Location = new Point(24, 16),
-            Size = new Size(480, 38),
-            AutoSizeMode = LabelAutoSizeMode.None,
-            Appearance = { Font = new Font("Segoe UI", 18F, FontStyle.Bold), ForeColor = Color.White }
-        };
-        title.Appearance.Options.UseFont = true;
-        title.Appearance.Options.UseForeColor = true;
-        var subtitle = new LabelControl
-        {
-            Text = "Grup hesapları ve konser hareketleri",
-            Location = new Point(24, 58),
-            Size = new Size(264, 24),
-            AutoSizeMode = LabelAutoSizeMode.None,
-            Appearance = { Font = new Font("Segoe UI", 9F), ForeColor = Color.FromArgb(184, 190, 211) }
-        };
-        subtitle.Appearance.Options.UseFont = true;
-        subtitle.Appearance.Options.UseForeColor = true;
-        _addGroup = CreateButton("Grup hesabı oluştur", 8, 184, "svgimages/actions/add.svg", Color.FromArgb(191, 48, 111));
-        _refresh = CreateButton("Verileri yenile", 200, 152, "svgimages/actions/refresh.svg", Color.FromArgb(73, 59, 128));
-        _ai = CreateButton("AI durum özeti", 360, 168, "svgimages/miscellaneous/smarttag.svg", Color.FromArgb(73, 59, 128));
-        _backup = new SimpleButton
-        {
-            Text = "Şifreli yedek",
-            Size = new Size(152, 40),
-            Appearance = { Font = new Font("Segoe UI", 9F, FontStyle.Bold), BackColor = Color.FromArgb(42, 38, 64), ForeColor = Color.White }
-        };
-        _backup.Appearance.Options.UseFont = true;
-        _backup.Appearance.Options.UseBackColor = true;
-        _backup.Appearance.Options.UseForeColor = true;
-        _addAdmin = CreateButton("Admin ekle", 704, 112, "svgimages/actions/add.svg", Color.FromArgb(42, 38, 64));
-        _logout = CreateButton("Çıkış", 552, 88, "svgimages/outlook%20inspired/close.svg", Color.FromArgb(42, 38, 64));
-        _addGroup.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        _refresh.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        _ai.Anchor = AnchorStyles.Top | AnchorStyles.Left;
-        _backup.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        _addAdmin.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        _logout.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        void PositionButtons()
-        {
-            var compact = header.ClientSize.Width < 1120;
-            var top = compact ? 72 : 32;
-            var headerHeight = compact ? 120 : 104;
-            if (header.Height != headerHeight) header.Height = headerHeight;
-            title.Location = new Point(24, compact ? 8 : 16);
-            subtitle.Location = new Point(24, compact ? 48 : 58);
-            _logout.Location = new Point(header.ClientSize.Width - _logout.Width - 24, top);
-            _addAdmin.Location = new Point(_logout.Left - _addAdmin.Width - 8, top);
-            _backup.Location = new Point(_addAdmin.Left - _backup.Width - 8, top);
-            _refresh.Location = new Point(_backup.Left - _refresh.Width - 8, top);
-            _addGroup.Location = new Point(_refresh.Left - _addGroup.Width - 8, top);
-        }
-        header.Controls.AddRange([title, subtitle, _addGroup, _refresh, _backup, _addAdmin, _logout]);
-        header.Resize += (_, _) => PositionButtons();
-        PositionButtons();
+        // Header: same band as every content page; only account-level actions live here.
+        _addAdmin = CreateButton("Admin ekle", 136, "svgimages/icon%20builder/actions_add.svg", primary: false);
+        _backup = CreateButton("Şifreli yedek", 160, "svgimages/export/export.svg", primary: false);
+        _logout = CreateButton("Çıkış", 104, "svgimages/outlook%20inspired/close.svg", primary: false);
+        var header = SayfaDuzeni.BaslikBandi("Yönetim", "Admin merkezi", $"{session.Eposta} · Grup hesapları, video incelemesi ve AI yardımcı", _addAdmin, _backup, _logout);
 
-        var body = new PanelControl { Dock = DockStyle.Fill, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
-        // AI tools are grouped in one row under the header so the header keeps
-        // account/data actions only and nothing overflows at the minimum width.
-        var reviewBar = new PanelControl { Dock = DockStyle.Top, Height = 56, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
-        _review = CreateButton("AI ve video inceleme", 236, 200, "svgimages/miscellaneous/smarttag.svg", Color.FromArgb(42, 38, 64));
-        _review.Location = new Point(24, 8);
-        _review.Click += (_, _) => NavigateToPage?.Invoke(new FrmAdminAiInceleme(_session));
-        _ai.Location = new Point(_review.Right + 8, 8);
-        reviewBar.Controls.AddRange([_review, _ai]);
-        var assistant = new PanelControl { Dock = DockStyle.Bottom, Height = 320, Padding = new Padding(16), BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.Simple };
-        var assistantTitle = new LabelControl { Text = "AI Yardımcı", Location = new Point(16, 8), Size = new Size(320, 28), Appearance = { Font = new Font("Segoe UI", 16F, FontStyle.Bold) } };
-        var assistantHint = new LabelControl { Text = "Setlist önerisi, şarkı sırası ve içerik kontrolü için sor.", Location = new Point(16, 40), Size = new Size(720, 24) };
-        var quickPrompts = new[]
+        var body = new KonserArkaPlanPanel { Dock = DockStyle.Fill, Padding = new Padding(48, 16, 48, 24) };
+        var tabs = new DevExpress.XtraTab.XtraTabControl { Dock = DockStyle.Fill };
+        var groupsPage = new DevExpress.XtraTab.XtraTabPage { Text = "Grup hesapları", Padding = new Padding(0, 16, 0, 0) };
+        var aiPage = new DevExpress.XtraTab.XtraTabPage { Text = "AI ve inceleme", Padding = new Padding(0, 16, 0, 0) };
+        tabs.TabPages.AddRange([groupsPage, aiPage]);
+
+        // Groups tab: toolbar (refresh + primary create) above the grid card.
+        var groupsToolbar = new PanelControl { Dock = DockStyle.Top, Height = 56, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
+        var groupsTitle = SayfaDuzeni.Baslik("Gruplar ve konser hareketleri", SayfaDuzeni.BolumBasligiYazisi);
+        _refresh = CreateButton("Verileri yenile", 160, "svgimages/icon%20builder/actions_refresh.svg", primary: false);
+        _addGroup = CreateButton("Grup hesabı oluştur", 200, "svgimages/icon%20builder/actions_add.svg", primary: true);
+        groupsToolbar.Controls.AddRange([groupsTitle, _refresh, _addGroup]);
+        groupsToolbar.Resize += (_, _) =>
         {
-            "Duman konseri için 12 şarkılık setlist öner", "Oylama sonuçlarına göre bis şarkısı öner",
-            "Konser açıklaması yaz: maNga Zorlu PSM", "İncelenmesi gereken veya AI tarafından riskli işaretlenen videolar hangileri?"
+            int S(int value) => SayfaDuzeni.Olcekle(groupsToolbar, value);
+            _addGroup.SetBounds(groupsToolbar.ClientSize.Width - S(200), 0, S(200), S(40));
+            _refresh.SetBounds(_addGroup.Left - S(8) - S(160), 0, S(160), S(40));
+            groupsTitle.SetBounds(0, S(4), Math.Max(S(120), _refresh.Left - S(16)), S(32));
         };
-        for (var i = 0; i < quickPrompts.Length; i++)
-        {
-            var prompt = quickPrompts[i];
-            var button = new SimpleButton { Text = prompt, Location = new Point(16 + (i % 2) * 460, 72 + (i / 2) * 40), Size = new Size(448, 36) };
-            button.Click += async (_, _) => await AdminSohbetGonderAsync(prompt);
-            assistant.Controls.Add(button);
-        }
-        _chatHistory.Location = new Point(16, 160);
-        _chatHistory.Size = new Size(920, 88);
-        _chatHistory.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-        _chatHistory.Properties.ReadOnly = true;
-        _chatHistory.Text = "AI önerileri danışma niteliğindedir. Moderasyon kararını admin verir.";
-        _chatInput.Location = new Point(16, 256);
-        _chatInput.Size = new Size(760, 40);
-        _chatInput.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-        _chatInput.Properties.NullValuePrompt = "Sorunu yaz…";
-        _chatInput.Properties.MaxLength = 1000;
-        _chatSend.Text = "Gönder";
-        _chatSend.Location = new Point(784, 256);
-        _chatSend.Size = new Size(120, 40);
-        _chatSend.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-        _chatSend.Click += async (_, _) => await AdminSohbetGonderAsync();
-        assistant.Controls.AddRange([assistantTitle, assistantHint, _chatHistory, _chatInput, _chatSend]);
         _grid = new GridControl { Dock = DockStyle.Fill };
         _view = new GridView(_grid)
         {
             OptionsView = { ShowGroupPanel = false, ShowIndicator = false, ShowVerticalLines = DevExpress.Utils.DefaultBoolean.False },
             OptionsBehavior = { Editable = false, ReadOnly = true },
-            RowHeight = 38
+            RowHeight = 40
         };
         _grid.MainView = _view;
         _grid.ViewCollection.Add(_view);
-        // Row/header colors come from UiTheme.StyleGrid; the old fixed navy odd
-        // rows made dark text unreadable in the light theme.
+        // Row/header colors come from UiTheme.StyleGrid.
+        var gridCard = new GlassCardPanel { Dock = DockStyle.Fill, Padding = new Padding(16) };
+        gridCard.Controls.Add(_grid);
+        groupsPage.Controls.Add(gridCard);
+        groupsPage.Controls.Add(groupsToolbar);
 
+        // AI tab: review shortcuts, status summary and the assistant chat.
+        var aiToolbar = new PanelControl { Dock = DockStyle.Top, Height = 56, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
+        _review = CreateButton("AI ve video inceleme", 216, "svgimages/miscellaneous/ai.svg", primary: true);
+        _review.Click += (_, _) => NavigateToPage?.Invoke(new FrmAdminAiInceleme(_session));
+        _ai = CreateButton("AI durum özeti", 176, "svgimages/miscellaneous/ai.svg", primary: false);
+        aiToolbar.Controls.AddRange([_review, _ai]);
+        aiToolbar.Resize += (_, _) =>
+        {
+            int S(int value) => SayfaDuzeni.Olcekle(aiToolbar, value);
+            _review.SetBounds(0, 0, S(216), S(40));
+            _ai.SetBounds(_review.Right + S(8), 0, S(176), S(40));
+        };
         _aiOutput = new MemoEdit
         {
-            Dock = DockStyle.Bottom,
-            Height = 176,
+            Dock = DockStyle.Top,
+            Height = 160,
             Visible = false,
             Properties = { ReadOnly = true, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.Simple }
         };
-        body.Controls.Add(_grid);
-        body.Controls.Add(_aiOutput);
-        body.Controls.Add(assistant);
-        body.Controls.Add(reviewBar);
+        var aiOutputGap = new PanelControl { Dock = DockStyle.Top, Height = 16, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
+        _aiOutput.VisibleChanged += (_, _) => aiOutputGap.Visible = _aiOutput.Visible;
+        aiOutputGap.Visible = false;
+
+        var assistant = new GlassCardPanel { Dock = DockStyle.Fill, Padding = new Padding(24) };
+        var assistantTitle = SayfaDuzeni.Baslik("AI yardımcı", SayfaDuzeni.BolumBasligiYazisi);
+        var assistantHint = SayfaDuzeni.Aciklama("Setlist önerisi, şarkı sırası ve içerik kontrolü için sor. Öneriler danışma niteliğindedir; kararı admin verir.");
+        var quickPrompts = new[]
+        {
+            "Duman konseri için 12 şarkılık setlist öner", "Oylama sonuçlarına göre bis şarkısı öner",
+            "Konser açıklaması yaz: maNga Zorlu PSM", "İncelenmesi gereken veya AI tarafından riskli işaretlenen videolar hangileri?"
+        };
+        var promptButtons = quickPrompts.Select(prompt =>
+        {
+            var button = SayfaDuzeni.Ikincil(new SimpleButton { Text = prompt });
+            button.Appearance.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Near;
+            button.Appearance.TextOptions.Trimming = DevExpress.Utils.Trimming.EllipsisCharacter;
+            button.Appearance.Options.UseTextOptions = true;
+            button.ToolTip = prompt;
+            button.Click += async (_, _) => await AdminSohbetGonderAsync(prompt);
+            return button;
+        }).ToArray();
+        _chatHistory.Properties.ReadOnly = true;
+        _chatHistory.Text = "AI önerileri danışma niteliğindedir. Moderasyon kararını admin verir.";
+        _chatInput.Properties.NullValuePrompt = "Sorunu yaz…";
+        _chatInput.Properties.NullValuePromptShowForEmptyValue = true;
+        _chatInput.Properties.MaxLength = 1000;
+        _chatSend.Text = "Gönder";
+        SayfaDuzeni.Birincil(_chatSend);
+        _chatSend.Click += async (_, _) => await AdminSohbetGonderAsync();
+        assistant.Controls.AddRange([assistantTitle, assistantHint, _chatHistory, _chatInput, _chatSend]);
+        assistant.Controls.AddRange(promptButtons);
+        void LayoutAssistant()
+        {
+            int S(int value) => SayfaDuzeni.Olcekle(assistant, value);
+            var left = S(24);
+            var width = assistant.ClientSize.Width - 2 * left;
+            assistantTitle.SetBounds(left, S(24), width, S(28));
+            assistantHint.SetBounds(left, assistantTitle.Bottom + S(4), width, SayfaDuzeni.MetinYuksekligi(assistantHint, width));
+            var y = assistantHint.Bottom + S(16);
+            var columnWidth = (width - S(8)) / 2;
+            for (var i = 0; i < promptButtons.Length; i++)
+                promptButtons[i].SetBounds(left + (i % 2) * (columnWidth + S(8)), y + (i / 2) * S(48), columnWidth, S(40));
+            y += S(96);
+            var inputTop = assistant.ClientSize.Height - S(24) - S(40);
+            _chatSend.SetBounds(left + width - S(128), inputTop, S(128), S(40));
+            _chatInput.SetBounds(left, inputTop, width - S(128) - S(8), S(40));
+            _chatHistory.SetBounds(left, y, width, Math.Max(S(64), inputTop - S(16) - y));
+        }
+        assistant.Resize += (_, _) => LayoutAssistant();
+        assistant.DpiChangedAfterParent += (_, _) => LayoutAssistant();
+        aiPage.Controls.Add(assistant);
+        aiPage.Controls.Add(aiOutputGap);
+        aiPage.Controls.Add(_aiOutput);
+        aiPage.Controls.Add(aiToolbar);
+
+        body.Controls.Add(tabs);
         Controls.Add(body);
         Controls.Add(header);
         UiTheme.Apply(this);
@@ -184,19 +171,12 @@ public sealed class FrmAdminPaneli : XtraForm
         Load += async (_, _) => await RefreshDataAsync();
     }
 
-    private static SimpleButton CreateButton(string text, int x, int width, string svg, Color color)
+    private static SimpleButton CreateButton(string text, int width, string svg, bool primary)
     {
-        var button = new SimpleButton
-        {
-            Text = text,
-            Location = new Point(x, 28),
-            Size = new Size(width, 40),
-            Appearance = { Font = new Font("Segoe UI", 9F, FontStyle.Bold), BackColor = color, ForeColor = Color.White }
-        };
-        button.Appearance.Options.UseFont = true;
-        button.Appearance.Options.UseBackColor = true;
-        button.Appearance.Options.UseForeColor = true;
-        UiTheme.SetSvgIcon(button, svg, new Size(18, 18), ImageLocation.MiddleLeft);
+        var button = new SimpleButton { Text = text, Size = new Size(width, SayfaDuzeni.IkincilButonYuksekligi) };
+        if (primary) SayfaDuzeni.Birincil(button);
+        else SayfaDuzeni.Ikincil(button);
+        UiTheme.SetSvgIcon(button, svg, new Size(16, 16), ImageLocation.MiddleLeft);
         button.ImageOptions.ImageToTextAlignment = ImageAlignToText.LeftCenter;
         return button;
     }
@@ -207,8 +187,9 @@ public sealed class FrmAdminPaneli : XtraForm
         {
             OturumuDogrula();
             _grid.DataSource = await BackendApiClient.GruplariGetirAsync(_session);
+            UiTheme.ApplyTurkishCaptions(_view);
             _view.BestFitColumns();
-            if (_view.Columns[nameof(GrupOzetSatiri.Id)] is { } idColumn) idColumn.Visible = false;
+            UiTheme.CompactNumericColumns(_view);
         }
         catch (Exception ex)
         {
