@@ -25,6 +25,8 @@
     <Copy SourceFiles="@(LocalBackendFiles)" DestinationFiles="@(LocalBackendFiles->'$(TargetDir)Backend\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>
   <Target Name="BundleLocalBackendForPublish" AfterTargets="Publish">
-    <MSBuild Projects="Backend\KonserSetlist.Api.csproj" Targets="Publish" Properties="Configuration=$(Configuration);PublishDir=$(PublishDir)Backend\" />
+    <MSBuild Condition="'$(RuntimeIdentifier)' == ''" Projects="Backend\KonserSetlist.Api.csproj" Targets="Publish" Properties="Configuration=$(Configuration);PublishDir=$(PublishDir)Backend\" />
+    <!-- Zip paketi (tools\paketle.ps1): API de aynı çalışma zamanı kimliği ve self-contained ayarıyla yayımlanır. -->
+    <MSBuild Condition="'$(RuntimeIdentifier)' != ''" Projects="Backend\KonserSetlist.Api.csproj" Targets="Publish" Properties="Configuration=$(Configuration);PublishDir=$(PublishDir)Backend\;RuntimeIdentifier=$(RuntimeIdentifier);SelfContained=$(SelfContained);Version=$(Version);SatelliteResourceLanguages=$(SatelliteResourceLanguages)" />
   </Target>
 </Project>
