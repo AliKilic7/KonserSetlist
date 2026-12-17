@@ -53,12 +53,48 @@ internal sealed class FrmUyeProfili : XtraForm
         UiTheme.ModeChanged += OnModeChanged;
         Disposed += (_, _) => UiTheme.ModeChanged -= OnModeChanged;
 
-        body.Controls.Add(card);
-        body.Resize += (_, _) =>
+        // Second card: members apply here to get an artist / band account.
+        var applicationCard = new GlassCardPanel { Size = new Size(480, 200) };
+        var application = SayfaDuzeni.Birincil(new SimpleButton { Text = "Sanatçı / grup hesabı için başvur" });
+        UiTheme.SetSvgIcon(application, "svgimages/business%20objects/bo_user.svg", new Size(16, 16), ImageLocation.MiddleLeft);
+        new DikeyYigin(applicationCard)
+            .Ekle(SayfaDuzeni.Baslik("Sanatçı / grup hesabı", SayfaDuzeni.BolumBasligiYazisi))
+            .Ekle(SayfaDuzeni.Aciklama("Sanatçı veya grubunu eklemek için başvur. Onaylanınca bu e-posta hesabı sanatçı paneline bağlanır."), SayfaDuzeni.Bosluk1)
+            .Ekle(application, SayfaDuzeni.Bosluk3, SayfaDuzeni.IkincilButonYuksekligi)
+            .Yerlestir();
+        application.Click += async (_, _) =>
         {
-            card.Width = Math.Min(SayfaDuzeni.Olcekle(body, 560), body.ClientSize.Width - 2 * SayfaDuzeni.Olcekle(body, SayfaDuzeni.SayfaKenari));
-            card.Location = new Point(SayfaDuzeni.Olcekle(body, SayfaDuzeni.SayfaKenari), SayfaDuzeni.Olcekle(body, SayfaDuzeni.Bosluk4));
+            using var dialog = new GrupBasvuruDialog();
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            application.Enabled = false;
+            try
+            {
+                await CommunityApiClient.GroupRequestAsync(session, dialog.GroupName, dialog.Genre, dialog.Message);
+                KonserMesajKutusu.Show("Sanatçı / grup başvurunuz yönetici incelemesine gönderildi.", "Başvuru alındı");
+            }
+            catch (Exception ex)
+            {
+                KonserMesajKutusu.Show(ex.Message, "Başvuru gönderilemedi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                if (!IsDisposed) application.Enabled = true;
+            }
         };
+
+        body.Controls.Add(card);
+        body.Controls.Add(applicationCard);
+        void LayoutCards()
+        {
+            var left = SayfaDuzeni.Olcekle(body, SayfaDuzeni.SayfaKenari);
+            var width = Math.Min(SayfaDuzeni.Olcekle(body, 560), body.ClientSize.Width - 2 * left);
+            card.Width = width;
+            card.Location = new Point(left, SayfaDuzeni.Olcekle(body, SayfaDuzeni.Bosluk4));
+            applicationCard.Width = width;
+            applicationCard.Location = new Point(left, card.Bottom + SayfaDuzeni.Olcekle(body, SayfaDuzeni.Bosluk3));
+        }
+        body.Resize += (_, _) => LayoutCards();
+        card.SizeChanged += (_, _) => LayoutCards();
         Controls.Add(body);
         Controls.Add(header);
         MarkSelection();

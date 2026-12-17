@@ -362,6 +362,50 @@ admin.MapGet("/admins", () =>
     return Results.Ok(accounts);
 });
 
+admin.MapGet("/community/members", async (CancellationToken cancellationToken) =>
+{
+    await using var db = new KonserDbContext(dbOptions);
+    var members = await db.ToplulukHesaplari.AsNoTracking().OrderBy(x => x.EpostaNorm)
+        .Select(x => new
+        {
+            x.Id,
+            x.Eposta,
+            x.OlusturulduUtc,
+            Rol = x.Rol == "Sanatci" ? "Sanatçı" : x.Rol == "Uye" ? "Üye" : x.Rol,
+            x.SanatciId,
+            SanatciAdi = db.Sanatcilar.Where(artist => artist.Id == x.SanatciId).Select(artist => artist.Ad).FirstOrDefault(),
+            x.EtkinMi
+        }).ToListAsync(cancellationToken);
+    return Results.Ok(members);
+});
+
+admin.MapPut("/community/members/{id:int}/artist", async (int id, AssignCommunityArtistRequest request, CancellationToken cancellationToken) =>
+{
+    await using var db = new KonserDbContext(dbOptions);
+    var member = await db.ToplulukHesaplari.SingleOrDefaultAsync(x => x.Id == id && x.EtkinMi, cancellationToken);
+    if (member is null) return Results.NotFound(new { message = "Etkin kullanıcı hesabı bulunamadı." });
+    if (member.Rol == "Admin") return Results.Conflict(new { message = "Admin hesabı sanatçı hesabına atanamaz." });
+
+    var artist = await db.Sanatcilar.SingleOrDefaultAsync(x => x.Id == request.ArtistId, cancellationToken);
+    if (artist is null) return Results.NotFound(new { message = "Sanatçı hesabı bulunamadı." });
+    if (string.IsNullOrWhiteSpace(member.EpostaNorm) || member.EpostaNorm != artist.EpostaNorm)
+        return Results.Conflict(new { message = "Atama için kullanıcı ve sanatçı hesabının e-posta adresleri aynı olmalıdır." });
+    if (member.SanatciId.HasValue && member.SanatciId != artist.Id)
+        return Results.Conflict(new { message = "Kullanıcı başka bir sanatçı hesabına atanmış." });
+    if (await db.ToplulukHesaplari.AnyAsync(x => x.Id != member.Id && x.SanatciId == artist.Id, cancellationToken))
+        return Results.Conflict(new { message = "Bu sanatçı hesabına başka bir kullanıcı atanmış." });
+
+    await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+    member.Rol = "Sanatci";
+    member.SanatciId = artist.Id;
+    artist.SifreHashiniAyarla(member.SifreHash);
+    await db.SaveChangesAsync(cancellationToken);
+    await transaction.CommitAsync(cancellationToken);
+    foreach (var token in artistSessions.Where(pair => pair.Value.ArtistId == artist.Id).Select(pair => pair.Key))
+        artistSessions.TryRemove(token, out _);
+    return Results.Ok(new { member.Id, member.Eposta, member.Rol, member.SanatciId, artist.Ad });
+});
+
 admin.MapPost("/ai/chat", async (AdminChatRequest request, CancellationToken cancellationToken) =>
 {
     if (string.IsNullOrWhiteSpace(request.Message) || request.Message.Length > 1000)
@@ -478,6 +522,7 @@ admin.MapGet("/groups", () =>
         x.Id,
         x.Ad,
         x.Tur,
+        Eposta = x.Eposta,
         KonserSayisi = x.Konserler.Count,
         SarkiSayisi = x.Sarkilar.Count,
         BiletSayisi = db.Biletler.Count(ticket => ticket.Konser != null && ticket.Konser.SanatciId == x.Id),
@@ -844,6 +889,7 @@ internal sealed record AdminChatRequest(string Message);
 internal sealed record AdminLoginResponse(string AccessToken, int ExpiresInSeconds, int AdminId, string Email);
 internal sealed record AdminSession(int AdminId, string Email, DateTime ExpiresAtUtc);
 internal sealed record CreateAdminRequest(string Email, string Password);
+internal sealed record AssignCommunityArtistRequest(int ArtistId);
 internal sealed record ArtistLoginRequest(int ArtistId, string Password);
 internal sealed record ArtistEmailLoginRequest(string? Email, string? Password);
 internal sealed record ArtistSetlistAiRequest(int ConcertId, List<int>? SelectedSongIds);
