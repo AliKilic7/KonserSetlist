@@ -58,6 +58,28 @@ Veri klasörünü yalnız geçerli PowerShell oturumu için değiştirmek isters
 $env:KONSER_SETLIST_DATA_DIR = "$env:LOCALAPPDATA\KonserSetlist-Demo"
 ```
 
+## Kolay kurulum (zip)
+
+Yazılım bilmeyen kullanıcılar için: [Releases](https://github.com/AliKilic7/KonserSetlist/releases) sayfasından en yeni `CalBakalim-<sürüm>-win-x64.zip` dosyasını indirin, sağ tıklayıp **Tümünü ayıkla** deyin ve çıkan klasördeki `CalBakalim.exe` dosyasına çift tıklayın. Paket .NET çalışma zamanını içinde taşır; Windows 10/11 (64 bit) dışında hiçbir kurulum gerekmez. Zip içindeki `KURULUM-OKU.txt` ilk açılış ve deneme biletleri hakkında kısa bilgi verir.
+
+Zip'i elle üretmek için proje kökünde:
+
+```powershell
+pwsh tools/paketle.ps1 -Surum 1.0.0 -DumanTesti
+```
+
+Çıktı `release\CalBakalim-1.0.0-win-x64.zip` olur. Betik yerel `appsettings*.json`, veritabanı, yedek ve bilet/şifre PDF'si gibi dosyaları pakete almaz; `-DumanTesti` paketli uygulamayı ve yerel API'yi geçici bir veri klasörüyle açıp dener.
+
+**Otomatik sürüm ve paket:** [`.github/workflows/paket.yml`](.github/workflows/paket.yml) `main`'e her birleştirmede zip'i yeniden üretir ve sürümü artırır:
+
+| Artış | Ne zaman |
+| --- | --- |
+| major (`2.0.0`) | PR'da `major` etiketi ya da commit'te `BREAKING CHANGE` |
+| minor (`1.3.0`) | PR'da `minor` etiketi, `feat:` ile başlayan commit ya da yeni bir `UI/Frm*.cs` ekranı |
+| patch (`1.2.4`) | Diğer tüm düzeltme ve küçük değişiklikler |
+
+Actions sekmesinden "Zip paketi" iş akışı elle de çalıştırılıp artış türü seçilebilir. Paket DevExpress DLL'lerini içerdiği için yayımlama yalnız `DEVEXPRESS_LICENSE_KEY` secret'ı tanımlı ve `ZIP_YAYINLA` depo değişkeni `true` olduğunda yapılır; DevExpress deneme lisansı bu dosyaların dağıtımına izin vermez. Koşullar sağlanmadığında paket yine derlenip denenir ama yayımlanmaz.
+
 ## Windows uygulamasını paketleme ve açma
 
 Windows dağıtım klasörünü üretmek için proje kökünde:

@@ -50,6 +50,7 @@ var checks = new (string Name, Func<Task> Run)[]
     ("sanatçı paneli mevcut konserin oylama planını düzenleyip geri alabilir", ArtistPanelSupportsVotingWindowEdits),
     ("uygulama başlangıcı DirectX çizimini ve WXI vektör temasını etkinleştirir", UiStartupUsesModernRendering),
     ("ikinci uygulama açılışı mevcut pencereye döner ve PDF bakım komutu çalışır", ApplicationEnforcesSingleInstance),
+    ("zip paketi .NET kurulu olmayan bilgisayarda çalışır ve gizli dosya taşımaz", ZipPackageIsSelfContainedAndClean),
     ("yarı saydam kartlar yüksek DPI ekranlarda köşe ölçüsünü ve çizgi kalınlığını ölçekler", GlassCardsScaleWithDpi),
     ("setlist AI açıklama alanı kullanılmadığında grid için yer bırakır", AiSetlistOutputStartsCollapsed),
     ("sanatçı paneli ana pencerenin içerik alanına sığacak minimum ölçü kullanır", ArtistPanelFitsMainWindow),
@@ -919,6 +920,26 @@ static Task ApplicationEnforcesSingleInstance()
            program.Contains("RefreshTicketPdfArgument", StringComparison.Ordinal) &&
            program.Contains("args.Contains(RefreshTicketPdfArgument", StringComparison.Ordinal),
         "İkinci açılış mevcut pencereyi öne almalı; PDF bakım komutu uygulama kilidine takılmamalıydı.");
+    return Task.CompletedTask;
+}
+
+static Task ZipPackageIsSelfContainedAndClean()
+{
+    var root = FindProjectRoot();
+    var profile = File.ReadAllText(Path.Combine(root, "Properties", "PublishProfiles", "CalBakalim-zip-win-x64.pubxml"));
+    Assert(profile.Contains("<RuntimeIdentifier>win-x64</RuntimeIdentifier>", StringComparison.Ordinal) &&
+           profile.Contains("<SelfContained>true</SelfContained>", StringComparison.Ordinal),
+        "Zip yayın profili .NET çalışma zamanını pakete koymalıydı (win-x64, self-contained).");
+    var project = File.ReadAllText(Path.Combine(root, "CalBakalim.csproj"));
+    Assert(project.Contains("RuntimeIdentifier=$(RuntimeIdentifier);SelfContained=$(SelfContained)", StringComparison.Ordinal),
+        "Paketteki yerel API de aynı çalışma zamanı ayarıyla yayımlanmalıydı.");
+    var program = File.ReadAllText(Path.Combine(root, "Program.cs"));
+    Assert(program.Contains("new ProcessStartInfo(packagedExe ?? \"dotnet\")", StringComparison.Ordinal) &&
+           program.Contains("\"hostfxr.dll\"", StringComparison.Ordinal),
+        "Paketli API, bilgisayarda dotnet olmasa da kendi exe'siyle başlamalı; normal derlemede dotnet yolu korunmalıydı.");
+    var script = File.ReadAllText(Path.Combine(root, "tools", "paketle.ps1"));
+    foreach (var secret in new[] { "'appsettings.json'", "'*.db'", "'Biletler-ve-Sifreler.pdf'", "'.env'" })
+        Assert(script.Contains(secret, StringComparison.Ordinal), $"Paketleme betiği {secret} dosyalarını zip'ten ayıklamalıydı.");
     return Task.CompletedTask;
 }
 
