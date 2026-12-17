@@ -134,7 +134,7 @@ internal sealed class FrmTopluluk : XtraForm
         _sendPrompt.Click += async (_, _) => await AsistanaSorAsync();
         _assistantResponse.Properties.ReadOnly = true;
         _assistantResponse.Text = signedIn ? "Konser ve şarkılar hakkında soru sor." : "Asistanı kullanmak için üye girişi yap.";
-        var groupRequest = SayfaDuzeni.Ikincil(new SimpleButton { Text = "Grup başvurusu yap" });
+        var groupRequest = SayfaDuzeni.Ikincil(new SimpleButton { Text = "Sanatçı / grup başvurusu yap" });
         groupRequest.Click += async (_, _) => await GrupBasvurusuAsync();
 
         var stack = new DikeyYigin(card, SayfaDuzeni.Bosluk3)
@@ -387,7 +387,7 @@ internal sealed class FrmTopluluk : XtraForm
         try
         {
             await CommunityApiClient.GroupRequestAsync(_session, dialog.GroupName, dialog.Genre, dialog.Message);
-            KonserMesajKutusu.Show("Grup başvurun admin incelemesine iletildi.", "Başvuru alındı");
+            KonserMesajKutusu.Show("Sanatçı / grup başvurunuz yönetici incelemesine iletildi.", "Başvuru alındı");
         }
         catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Başvuru gönderilemedi"); }
     }
@@ -527,12 +527,12 @@ internal sealed class GrupBasvuruDialog : XtraForm
         _message.Properties.MaxLength = 1000;
         var cancel = SayfaDuzeni.Ikincil(new SimpleButton { Text = "Vazgeç", Width = 112, DialogResult = DialogResult.Cancel });
         var send = SayfaDuzeni.Birincil(new SimpleButton { Text = "Başvuruyu gönder", Width = 184, DialogResult = DialogResult.OK });
-        KucukDialog.Kur(this, "Grup başvurusu", 600)
-            .Ekle(SayfaDuzeni.Baslik("Grup başvurusu", SayfaDuzeni.KartBasligiYazisi))
-            .Ekle(SayfaDuzeni.Aciklama("Grupları sadece adminler açar. Onaylanınca bu hesap grubunun hesabı olur; panelden şarkılarını, konserlerini ve biletlerini yönetirsin."), SayfaDuzeni.Bosluk1)
-            .Alan("Grup adı", _name)
+        KucukDialog.Kur(this, "Sanatçı / grup başvurusu", 600)
+            .Ekle(SayfaDuzeni.Baslik("Sanatçı / grup başvurusu", SayfaDuzeni.KartBasligiYazisi))
+            .Ekle(SayfaDuzeni.Aciklama("Sanatçı veya grubunu eklemek için başvur. Onaylanınca bu e-posta hesabı sanatçı paneline bağlanır; şarkılarını, konserlerini ve bilet işlemlerini yönetebilirsin."), SayfaDuzeni.Bosluk1)
+            .Alan("Sanatçı veya grup adı", _name)
             .Alan("Tür", _genre)
-            .Alan("Admine mesajın · en az 10 karakter", _message, editorHeight: 128)
+            .Alan("Yöneticiye not · en az 10 karakter", _message, editorHeight: 128)
             .Ekle(KucukDialog.Eylemler(cancel, send), SayfaDuzeni.Bosluk3, SayfaDuzeni.IkincilButonYuksekligi)
             .Yerlestir();
         AcceptButton = send;

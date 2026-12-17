@@ -161,6 +161,7 @@ internal static class Program
         {
             Page("12-admin-paneli", () => new FrmAdminPaneli(sample.Admin, options), _ => Wait(1500));
             Page("13-admin-ai-video-inceleme", () => new FrmAdminAiInceleme(sample.Admin), _ => Wait(1500));
+            Page("14-admin-hesaplar", () => new FrmAdminHesapYonetimi(sample.Admin), _ => Wait(1500));
         }
 
         Dialog(shell, "20-mesaj-bilgi", () => new TemaliMesajDialog("Oyların kaydedildi. Setlist açıklandığında bu ekranda göreceksin.", "Oy gönderildi", MessageBoxButtons.OK, MessageBoxIcon.Information));

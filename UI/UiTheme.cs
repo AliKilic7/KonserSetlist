@@ -579,15 +579,19 @@ internal static class UiTheme
         view.Appearance.FooterPanel.Options.UseForeColor = true;
     }
 
+    // Wording follows Ali's admin pages ("Sanatçı / grup", full Turkish labels).
     private static readonly Dictionary<string, string> ColumnCaptions = new(StringComparer.Ordinal)
     {
-        ["Ad"] = "Ad", ["Tur"] = "Tür", ["KonserSayisi"] = "Konser", ["SarkiSayisi"] = "Şarkı", ["BiletSayisi"] = "Bilet", ["OySayisi"] = "Oy",
-        ["Concert"] = "Konser", ["Artist"] = "Sanatçı", ["Baslik"] = "Başlık", ["Title"] = "Video", ["BoyutBayt"] = "Boyut (bayt)",
-        ["YuklenmeUtc"] = "Yüklenme", ["AiRisk"] = "AI risk", ["AiGerekce"] = "AI gerekçesi", ["Reason"] = "Şikayet nedeni",
-        ["Reporter"] = "Bildiren", ["CreatedAtUtc"] = "Tarih", ["GrupAdi"] = "Grup", ["Mesaj"] = "Mesaj", ["Durum"] = "Durum",
-        ["OlusturulduUtc"] = "Başvuru tarihi", ["Eposta"] = "E-posta", ["VoteCount"] = "Oy", ["VoterCount"] = "Bilet",
-        ["BusiestMinuteVoteCount"] = "En yoğun dakika", ["LargestRepeatedSelectionGroup"] = "En büyük aynı seçim",
-        ["RepeatedSelectionGroups"] = "Tekrarlanan seçim grubu", ["Sarki"] = "Şarkı", ["Neden"] = "Neden",
+        ["Ad"] = "Sanatçı / grup", ["Tur"] = "Tür", ["KonserSayisi"] = "Konser sayısı", ["SarkiSayisi"] = "Şarkı sayısı",
+        ["BiletSayisi"] = "Bilet sayısı", ["OySayisi"] = "Oy sayısı",
+        ["Concert"] = "Konser", ["Artist"] = "Sanatçı / grup", ["Baslik"] = "Başlık", ["Title"] = "Video başlığı",
+        ["BoyutBayt"] = "Dosya boyutu (bayt)", ["YuklenmeUtc"] = "Yüklenme tarihi", ["AiRisk"] = "Yapay zekâ risk işareti",
+        ["AiGerekce"] = "Ön inceleme notu", ["Reason"] = "Bildirim nedeni", ["Reporter"] = "Bildiren e-posta",
+        ["CreatedAtUtc"] = "Bildirim tarihi", ["GrupAdi"] = "Sanatçı / grup", ["Mesaj"] = "Başvuru notu", ["Durum"] = "Durum",
+        ["OlusturulduUtc"] = "Başvuru tarihi", ["Eposta"] = "E-posta", ["VoteCount"] = "Oy sayısı",
+        ["VoterCount"] = "Oy kullanan kişi sayısı", ["BusiestMinuteVoteCount"] = "En yoğun dakikadaki oy",
+        ["LargestRepeatedSelectionGroup"] = "En büyük tekrar grubu", ["RepeatedSelectionGroups"] = "Tekrarlanan seçim grubu",
+        ["Sarki"] = "Şarkı", ["Neden"] = "Neden", ["Rol"] = "Rol", ["SanatciAdi"] = "Sanatçı / grup", ["EtkinMi"] = "Etkin",
     };
 
     /// <summary>
@@ -611,7 +615,7 @@ internal static class UiTheme
         }
         foreach (DevExpress.XtraGrid.Columns.GridColumn column in view.Columns)
         {
-            if (column.FieldName is "Id" or "VideoId" or "KonserId" or "IcerikTuru") { column.Visible = false; continue; }
+            if (column.FieldName is "Id" or "VideoId" or "KonserId" or "IcerikTuru" or "SanatciId") { column.Visible = false; continue; }
             if (ColumnCaptions.TryGetValue(column.FieldName, out var caption)) column.Caption = caption;
             if (column.ColumnType == typeof(DateTime) || column.ColumnType == typeof(DateTime?))
             {

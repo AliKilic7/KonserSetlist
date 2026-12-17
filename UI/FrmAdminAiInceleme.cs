@@ -39,7 +39,7 @@ internal sealed class FrmAdminAiInceleme : XtraForm
         var tabs = new XtraTabControl { Dock = DockStyle.Fill };
         var videoTab = new XtraTabPage { Text = "Videolar", Padding = new Padding(0, 16, 0, 0) };
         var reportTab = new XtraTabPage { Text = "Video şikayetleri", Padding = new Padding(0, 16, 0, 0) };
-        var requestTab = new XtraTabPage { Text = "Grup başvuruları", Padding = new Padding(0, 16, 0, 0) };
+        var requestTab = new XtraTabPage { Text = "Sanatçı / grup başvuruları", Padding = new Padding(0, 16, 0, 0) };
         var voteTab = new XtraTabPage { Text = "Şüpheli oy örüntüleri", Padding = new Padding(0, 16, 0, 0) };
 
         // Every tab: toolbar (refresh on the left, decisions on the right) above a grid card.
@@ -180,18 +180,18 @@ internal sealed class FrmAdminAiInceleme : XtraForm
             _groupRequestView.BestFitColumns();
             if (_groupRequestView.Columns[nameof(GrupBasvuruSatiri.Id)] is { } id) id.Visible = false;
         }
-        catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Grup başvuruları alınamadı", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Sanatçı / grup başvuruları alınamadı", MessageBoxButtons.OK, MessageBoxIcon.Error); }
     }
 
     private async Task DecideGroupRequestAsync(bool approve)
     {
-        if (_groupRequestView.GetFocusedRow() is not GrupBasvuruSatiri request) { KonserMesajKutusu.Show("Önce grup başvurusu seç.", "Başvuru seçilmedi"); return; }
+        if (_groupRequestView.GetFocusedRow() is not GrupBasvuruSatiri request) { KonserMesajKutusu.Show("Önce sanatçı / grup başvurusu seç.", "Başvuru seçilmedi"); return; }
         if (!string.Equals(request.Durum, "Bekliyor", StringComparison.OrdinalIgnoreCase)) { KonserMesajKutusu.Show("Bu başvuru daha önce karara bağlanmış.", "Başvuru kapalı"); return; }
         var decision = approve ? "onaylamak" : "reddetmek";
         var consequence = approve
-            ? "Başvuranın hesabı, aynı e-posta ve parolayla Sanatçı hesabına çevrilip gruba bağlanacak."
+            ? "Başvuranın hesabı, aynı e-posta ve parolayla sanatçı hesabına çevrilip başvurudaki sanatçı / gruba bağlanacak."
             : "Başvuru reddedilecek; kullanıcı hesabı değişmeden kalacak.";
-        if (KonserMesajKutusu.Show($"Başvuruyu {decision} istediğini onaylıyor musun?\n\n{consequence}", "Grup başvurusu", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        if (KonserMesajKutusu.Show($"Başvuruyu {decision} istediğini onaylıyor musun?\n\n{consequence}", "Sanatçı / grup başvurusu", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
         try
         {
             await BackendApiClient.GrupBasvurusuKarariVerAsync(_session, request.Id, approve);

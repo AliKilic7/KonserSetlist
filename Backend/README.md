@@ -32,7 +32,9 @@ Grup hesabı açılırken API sunucusu geçici ilk giriş parolasını SMTP ile 
 - `GET /api/admin/dashboard`, `GET /api/admin/groups`
 - `POST /api/admin/groups`, `POST /api/admin/concerts`
 - `POST /api/admin/ai/summary`
+- `POST /api/admin/ai/chat`
 - `GET /api/admin/admins`, `POST /api/admin/admins`
+- `GET /api/admin/community/members`, `PUT /api/admin/community/members/{id}/artist`
 - `POST /api/admin/ai/vote-review`
 - `GET /api/admin/videos/pending`, `GET /api/admin/videos/{id}/content`, `POST /api/admin/videos/{id}/decision`
 - `GET /api/artists`, `POST /api/artists/login`
@@ -52,6 +54,8 @@ Admin, üye ve grup girişlerinde art arda 5 hatalı parola hesabı 15 dakika ki
 ### Yerel ağ seyirci modu
 
 `KONSERSETLIST_SEYIRCI_AGI=1` ile başlatılan API (masaüstü uygulaması yerel API'yi `http://0.0.0.0:5147` üzerinde böyle başlatır) loopback dışından gelen istekleri süzer: yalnız `/oy/` sayfası, `/health`, `POST /api/tickets/validate` ve `POST /api/votes` yanıt verir; diğer tüm uçlar 404 döner. Bu mod yerel ağda sunum/etkinlik içindir; internete açık kurulumda HTTPS, reverse proxy ve yukarıdaki koruma sınırları yine gerekir.
+
+Kullanıcı yönetiminde adminler kayıtlı topluluk e-posta adreslerini görebilir. Bir kullanıcı mevcut sanatçı hesabına yalnızca e-posta adresleri eşleşiyorsa atanabilir; bu işlem sanatçı paneli parolasını kullanıcının mevcut parolasıyla eşitler. Sanatçı / grup başvurusu onayı ayrı bir sanatçı kaydı oluşturup başvuran topluluk hesabını bu kayda bağlar.
 
 ## AI önerileri ve moderasyon
 
