@@ -191,7 +191,9 @@ internal static class SayfaDuzeni
                 foreach (Control child in content.Controls)
                     if (child.Visible && child.Dock is DockStyle.Top or DockStyle.Bottom) min += child.Height;
                 var needsScroll = host.Height < min;
-                var width = host.Width - (needsScroll ? SystemInformation.VerticalScrollBarWidth : 0);
+                // Skinned scrollbars can be a few px wider than the system metric;
+                // leave slack so a vertical bar never forces a horizontal one.
+                var width = host.Width - (needsScroll ? SystemInformation.VerticalScrollBarWidth + Olcekle(host, 4) : 0);
                 content.Bounds = new Rectangle(host.AutoScrollPosition.X, host.AutoScrollPosition.Y, Math.Max(1, width), Math.Max(min, host.Height));
             }
             finally { busy = false; }
