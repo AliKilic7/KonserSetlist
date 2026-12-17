@@ -78,10 +78,15 @@ internal static class CommunityApi
         app.MapGet("/api/community/concerts", async (CancellationToken ct) =>
         {
             await using var db = new KonserDbContext(dbOptions);
-            var concerts = await db.Konserler.AsNoTracking().OrderByDescending(x => x.KonserTarihi)
-                .Select(x => new { x.Id, name = x.KonserAdi, artist = x.Sanatci!.Ad, x.KonserTarihi })
-                .ToListAsync(ct);
-            return Results.Ok(concerts);
+            var concerts = await db.Konserler.AsNoTracking().Include(x => x.Sanatci).OrderByDescending(x => x.KonserTarihi).ToListAsync(ct);
+            var now = DateTime.UtcNow;
+            // Web ana sayfası mekanı ve oylamanın açık olup olmadığını da gösterir; eski alanlar masaüstü istemcisi için aynen kalır.
+            return Results.Ok(concerts.Select(x => new
+            {
+                x.Id, name = x.KonserAdi, artist = x.Sanatci?.Ad ?? "", x.KonserTarihi,
+                venue = x.Mekan, maxSongs = x.MaxSetlistSarkiSayisi,
+                votingOpen = x.KonserTarihi.Date >= DateTime.Today && OylamaZamanPenceresi.MesajGetir(x, now) is null
+            }));
         });
 
         app.MapGet("/api/community/videos/{id:int}/content", async Task<IResult> (int id, CancellationToken ct) =>

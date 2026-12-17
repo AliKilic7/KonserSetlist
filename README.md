@@ -81,6 +81,18 @@ Sunum/demo kontrol listesi:
 
 Ağ çalışmazsa masaüstündeki **Biletinle oy ver** akışı aynen kullanılabilir. Yerel ağ erişimini kapatmak için uygulamayı `KONSERSETLIST_SEYIRCI_AGI=0` ortam değişkeniyle başlatın. QR'da başka bir adres (ör. HTTPS'li sunucu) gösterilecekse `KONSERSETLIST_PUBLIC_VOTE_URL` ayarlanabilir.
 
+## Web sürümü (tarayıcıdan kullanım)
+
+Masaüstü uygulamasına ek olarak aynı API, tarayıcıda çalışan bir web sürümü de sunar. API çalışırken `http://127.0.0.1:5147/` adresini açmanız yeterli; kurulum gerekmez, telefonda da çalışır (alt menülü mobil görünüm, açık/koyu tema).
+
+- **Konserler:** yaklaşan konserler, geri sayım rozetleri ve bilet seri numarasıyla oy verme (`/oy/` sayfası).
+- **Topluluk:** onaylı konser videolarını izleme, beğenme, yorum ve bildirim; üyelik, video yükleme, AI başlık önerisi, AI asistan ve sanatçı başvurusu.
+- **Sanatçı paneli:** e-postayla giriş, ilk girişte şifre değişimi, konser özetleri, canlı oy sıralaması (masaüstüyle aynı eşitlik bozma ve setlist kuralları) ve AI sahne sırası / cover önerileri.
+- **Admin paneli:** özet sayıları, grup ve konser oluşturma, video onayı, kullanıcı bildirimleri, sanatçı başvuruları, kullanıcı → sanatçı ataması, admin hesapları ve AI incelemeleri.
+- **Masaüstü uygulamasını indir:** web sayfasından Windows sürümünün indirme sayfasına gidilir.
+
+Setlist kesinleştirme, PDF / Excel dışa aktarma, repertuvar düzenleme ve bilet üretimi şimdilik yalnız masaüstü uygulamasındadır. Web ve masaüstü aynı API ve veritabanını kullandığı için aynı bilgisayarda aynı verileri görür. Web sayfaları satır içi betik/stil kullanmaz ve katı CSP ile sunulur; oturum belirteçleri yalnız ilgili tarayıcı sekmesinde tutulur, bilet seri numaraları saklanmaz. Yerel ağ seyirci modunda (`KONSERSETLIST_SEYIRCI_AGI=1`) dışarıdan yalnız `/oy/` sayfası açılır; web sürümünü internete açmak için HTTPS, reverse proxy ve aşağıdaki "Güvenlik ve canlıya geçiş" adımları gerekir.
+
 ## API'yi çalıştırma
 
 API'yi ayrı PowerShell penceresinde başlatın. Üretim parolalarını ve anahtarları komut geçmişine yazmayın; geliştirme ortamında kullanıcı/geliştirici gizli değişkenleri kullanın.
