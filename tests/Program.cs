@@ -7,6 +7,7 @@ using System.Diagnostics;
 using KonserSetlist.Business;
 using KonserSetlist.DataAccess;
 using KonserSetlist.Entities;
+using KonserSetlist.Interfaces;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -35,6 +36,10 @@ var checks = new (string Name, Func<Task> Run)[]
     ("UI kaynakları standart WinForms görsel kontrollerine veya eski layout panellerine dönmez", UiUsesDevExpressControls),
     ("giriş ekranları yeniden boyutlandırıldığında iki sütunlu kompozisyonu ortalar", AuthScreensUseResponsiveCenteredLayouts),
     ("seyirci girişi açık konser seçtirir ve bilet eşleşmesini doğrular", AudienceLoginRequiresMatchingConcert),
+    ("yerel oy kanalı bileti seçili konsere göre doğrular ve oyu bir kez kaydeder", LocalVoteChannelValidatesAndVotes),
+    ("API oy kanalı konseri doğrulama isteğine ekler, oturum belirtecini kullanır ve süresi dolan oturumu bildirir", ApiVoteChannelUsesVoteToken),
+    ("API'ye ulaşılamazsa oy kanalı yerel veritabanına geçer, API reddederse geçmez", VoteChannelFallsBackOnlyWhenApiUnreachable),
+    ("backend bilet doğrulaması seçili konseri ve oylama saatini kontrol eder", BackendTicketValidationChecksConcertAndWindow),
     ("UI editörleri net odak çerçevesi ve tutarlı DevExpress SVG ikonları kullanır", UiThemeAndSvgIconsAreConsistent),
     ("açık ve antrasit-kırmızı koyu tema seçimi saklanır", ThemeSupportsLightAndDarkModes),
     ("Gemini anahtarı masaüstü istemcisinde tutulmaz", AiKeyStaysOnServer),
@@ -643,9 +648,96 @@ static Task AudienceLoginRequiresMatchingConcert()
     Assert(designer.Contains("konserSec = new LookUpEdit", StringComparison.Ordinal) &&
            designer.Contains("Oylaması açık konseri seçin", StringComparison.Ordinal),
         "Seyirci bilet girişi öncesinde oylaması açık konseri seçebilmeliydi.");
+    var localChannel = File.ReadAllText(Path.Combine(FindProjectRoot(), "Business", "YerelOyKanali.cs"));
     Assert(form.Contains("OylamaZamanPenceresi.MesajGetir(concert, now) is null", StringComparison.Ordinal) &&
-           form.Contains("ticket.KonserId != selectedConcertId", StringComparison.Ordinal),
+           form.Contains("kanal.BiletDogrulaAsync(selectedConcertId", StringComparison.Ordinal) &&
+           localChannel.Contains("ticket.KonserId != konserId", StringComparison.Ordinal),
         "Konser seçicisi yalnızca açık oylamaları göstermeli ve seri numarasının seçili konsere ait olduğunu doğrulamalıydı.");
+    Assert(!form.Contains("BiletBulmaServisi", StringComparison.Ordinal),
+        "Seyirci girişi bileti doğrudan veritabanından değil IOyKanali üzerinden doğrulamalıydı.");
+    return Task.CompletedTask;
+}
+
+static async Task LocalVoteChannelValidatesAndVotes()
+{
+    await using var fixture = await Fixture.CreateAsync();
+    var channel = new YerelOyKanali(fixture.Options);
+    await AssertThrowsAsync<BiletDogrulanamadiException>(() => channel.BiletDogrulaAsync(fixture.ConcertId + 999, "TEST-0001"));
+    await AssertThrowsAsync<BiletDogrulanamadiException>(() => channel.BiletDogrulaAsync(fixture.ConcertId, "YOK-000000"));
+    var session = await channel.BiletDogrulaAsync(fixture.ConcertId, " test-0001 ");
+    Assert(session.KonserId == fixture.ConcertId && session.SeriNo == "TEST-0001" && !session.YedekKanalKullanildi,
+        "Yerel kanal seri numarasını normalleştirip seçili konser için oturum açmalıydı.");
+    Assert(session.Sarkilar.Select(song => song.Id).Order().SequenceEqual(new[] { fixture.SongOneId, fixture.SongTwoId, fixture.SongThreeId }.Order()),
+        "Oturum yalnızca konserin sanatçısına ait şarkıları içermeliydi.");
+    Assert(session.SecimLimiti == 2, "Seçim limiti konserin setlist limitini izlemeliydi.");
+    await channel.OyGonderAsync(session, [fixture.SongOneId]);
+    await using var db = fixture.NewContext();
+    Assert(await db.Oylar.CountAsync(x => x.BiletId == fixture.TicketId) == 1, "Yerel kanal oyu kaydetmeliydi.");
+    await AssertThrowsAsync<BiletDogrulanamadiException>(() => channel.BiletDogrulaAsync(fixture.ConcertId, "TEST-0001"));
+    await AssertThrowsAsync<InvalidOperationException>(() => channel.OyGonderAsync(session, [fixture.SongTwoId]));
+}
+
+static async Task ApiVoteChannelUsesVoteToken()
+{
+    var requests = new List<(string Path, string Body)>();
+    using var http = new HttpClient(new StubHandler(request =>
+    {
+        var body = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+        requests.Add((request.RequestUri!.AbsolutePath, body));
+        if (request.RequestUri.AbsolutePath == "/api/tickets/validate")
+            return JsonResponse(HttpStatusCode.OK,
+                "{\"voteToken\":\"TOKEN-1\",\"expiresInSeconds\":600,\"concertId\":7,\"konserAdi\":\"API konseri\",\"artist\":\"API grup\",\"maxSetlistSarkiSayisi\":12," +
+                "\"songs\":[{\"id\":2,\"ad\":\"B şarkı\",\"tur\":\"Rock\",\"sureSaniye\":125,\"coverMi\":true},{\"id\":1,\"ad\":\"A şarkı\",\"tur\":\"Pop\",\"sureSaniye\":60,\"coverMi\":false}]}");
+        return new HttpResponseMessage(HttpStatusCode.Unauthorized);
+    }));
+    var channel = new ApiOyKanali(http, new Uri("http://127.0.0.1:5147/"));
+    var session = await channel.BiletDogrulaAsync(7, "abc-123456");
+    Assert(requests[0].Path == "/api/tickets/validate" && requests[0].Body.Contains("\"concertId\":7", StringComparison.Ordinal) &&
+           requests[0].Body.Contains("\"serial\":\"ABC-123456\"", StringComparison.Ordinal),
+        "Doğrulama isteği normalleştirilmiş seri numarasını ve seçili konseri göndermeliydi.");
+    Assert(session.KanalAdi == "API" && session.Anahtar == "TOKEN-1" && session.KonserAdi == "API konseri" && session.SanatciAdi == "API grup" &&
+           session.SecimLimiti == 8 && session.Sarkilar[0].Ad == "A şarkı" && session.Sarkilar[1].CoverMi && session.Sarkilar[1].SureFormatli == "2:05",
+        "API yanıtı oy oturumuna eksiksiz aktarılmalıydı.");
+    await AssertThrowsAsync<OyOturumuDolduException>(() => channel.OyGonderAsync(session, [1, 1, 2]));
+    Assert(requests[1].Path == "/api/votes" && requests[1].Body.Contains("\"voteToken\":\"TOKEN-1\"", StringComparison.Ordinal) &&
+           requests[1].Body.Contains("\"songIds\":[1,2]", StringComparison.Ordinal) && !requests[1].Body.Contains("ABC-123456", StringComparison.Ordinal),
+        "Oy isteği seri numarası yerine tek kullanımlık belirteci ve tekilleştirilmiş şarkıları göndermeliydi.");
+}
+
+static async Task VoteChannelFallsBackOnlyWhenApiUnreachable()
+{
+    await using var fixture = await Fixture.CreateAsync();
+    var local = new YerelOyKanali(fixture.Options);
+    using var offline = new HttpClient(new StubHandler(_ => throw new HttpRequestException("bağlantı reddedildi")));
+    var fallback = new YedekliOyKanali(new ApiOyKanali(offline, new Uri("http://127.0.0.1:5147/")), local);
+    var session = await fallback.BiletDogrulaAsync(fixture.ConcertId, "TEST-0001");
+    Assert(session.YedekKanalKullanildi && session.KanalAdi == local.KanalAdi, "API kapalıyken yerel veritabanı oturumu açılmalıydı.");
+    await fallback.OyGonderAsync(session, [fixture.SongTwoId]);
+    await using (var db = fixture.NewContext())
+        Assert(await db.Oylar.CountAsync(x => x.BiletId == fixture.TicketId) == 1, "Yedek kanal oyu yerel veritabanına yazmalıydı.");
+
+    await using var second = await Fixture.CreateAsync();
+    using var rejecting = new HttpClient(new StubHandler(_ =>
+        JsonResponse(HttpStatusCode.NotFound, "{\"message\":\"Bilet bulunamadı veya kullanılamıyor.\"}")));
+    var strict = new YedekliOyKanali(new ApiOyKanali(rejecting, new Uri("http://127.0.0.1:5147/")), new YerelOyKanali(second.Options));
+    var error = await CaptureExceptionAsync(() => strict.BiletDogrulaAsync(second.ConcertId, "TEST-0001"));
+    Assert(error is BiletDogrulanamadiException && error.Message == "Bilet bulunamadı veya kullanılamıyor.",
+        "API bileti reddettiğinde yerel veritabanına geçilmemeli, API mesajı gösterilmeliydi.");
+}
+
+static Task BackendTicketValidationChecksConcertAndWindow()
+{
+    var source = File.ReadAllText(Path.Combine(FindProjectRoot(), "Backend", "Program.cs"));
+    var start = source.IndexOf("app.MapPost(\"/api/tickets/validate\"", StringComparison.Ordinal);
+    var end = start >= 0 ? source.IndexOf("RequireRateLimiting(\"ticket\")", start, StringComparison.Ordinal) : -1;
+    var endpoint = start >= 0 && end > start ? source[start..end] : "";
+    Assert(endpoint.Contains("ticket.KonserId != requestedConcertId", StringComparison.Ordinal) &&
+           endpoint.Contains("OylamaZamanPenceresi.MesajGetir(ticket.Konser, DateTime.UtcNow) is not null", StringComparison.Ordinal) &&
+           endpoint.Contains("concertId = concert.Id", StringComparison.Ordinal) &&
+           endpoint.Contains("coverMi = song is CoverSarki", StringComparison.Ordinal),
+        "Bilet doğrulama ucu seçili konseri ve oylama saatini kontrol etmeli, konser kimliğini ve kayıt türünü döndürmeliydi.");
+    Assert(source.Contains("internal sealed record TicketRequest(string Serial, int? ConcertId = null);", StringComparison.Ordinal),
+        "Konser kimliği eski istemcilerle uyumlu olmak için isteğe bağlı kalmalıydı.");
     return Task.CompletedTask;
 }
 
@@ -899,7 +991,7 @@ static Task AudienceVoteScreenHasClearHierarchy()
     Assert(designer.Contains("SayfaDuzeni.BaslikBandi(", StringComparison.Ordinal) &&
            designer.Contains("out konserBaslik", StringComparison.Ordinal) &&
            designer.Contains("konserDetay = detail!", StringComparison.Ordinal) &&
-           form.Contains("konserBaslik.Text = _konser.KonserAdi", StringComparison.Ordinal) &&
+           form.Contains("konserBaslik.Text = _oturum.KonserAdi", StringComparison.Ordinal) &&
            form.Contains("konserDetay.Text =", StringComparison.Ordinal),
         "Konser adı, sanatçı/mekan ve seçim limiti ayrı başlık katmanlarında görünmeliydi.");
     return Task.CompletedTask;
@@ -2547,6 +2639,7 @@ sealed class Fixture : IAsyncDisposable
     private Fixture(string directory, DbContextOptions<KonserDbContext> options) => (_directory, _options) = (directory, options);
 
     public KonserDbContext NewContext() => new(_options);
+    public DbContextOptions<KonserDbContext> Options => _options;
 
     public static async Task<Fixture> CreateAsync(DateTime? concertDate = null)
     {
