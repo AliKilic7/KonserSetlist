@@ -30,6 +30,8 @@ var checks = new (string Name, Func<Task> Run)[]
     ("boş setlist kesinleştirme işlemi oylamayı açık bırakır", EmptySetlistFinalizationRollsBack),
     ("konser setlist limiti 1 ile 50 arasında tutulur", ConcertSetlistLimitIsBounded),
     ("sanatçı kendi hesabına yeni konser planlayabilir", ArtistCanCreateConcert),
+    ("sanatçı paneli servisi GenericRepository ile yalnızca kendi konser ve şarkılarını yönetir", ArtistPanelServiceUsesRepositoryAndOwnership),
+    ("repertuvara orijinal ve cover şarkı eklenir, eksik cover bilgisi reddedilir", RepertoireAddsOriginalAndCoverSongs),
     ("sanatçı mevcut konserin oylama saatlerini düzenleyip kaldırabilir", ArtistCanUpdateVotingWindow),
     ("konser planlama geçersiz alanları ve başka sanatçıyı reddeder", ConcertCreationValidatesInputs),
     ("seyirci seçimi yalnızca 1 ile konser limiti arasındaysa gönderilebilir", VotingSelectionIsBounded),
@@ -485,6 +487,63 @@ static Task ConcertSetlistLimitIsBounded()
     AssertThrows<ArgumentOutOfRangeException>(() => concert.MaxSetlistSarkiSayisi = 0);
     AssertThrows<ArgumentOutOfRangeException>(() => concert.MaxSetlistSarkiSayisi = 51);
     return Task.CompletedTask;
+}
+
+static async Task ArtistPanelServiceUsesRepositoryAndOwnership()
+{
+    await using var fixture = await Fixture.CreateAsync();
+    await using (var db = fixture.NewContext())
+    {
+        var service = new SanatciPaneliServisi(db);
+        Assert(service.SanatciAdiGetir(fixture.ArtistId) == "Test grup", "Sanatçı adı servis üzerinden okunmalıydı.");
+        Assert(service.KonserleriGetir(fixture.ArtistId).Select(x => x.Id).SequenceEqual([fixture.ConcertId]),
+            "Yalnızca oturum açan sanatçının konserleri listelenmeliydi.");
+        Assert(service.KonserBul(fixture.ForeignArtistId, fixture.ConcertId) is null, "Başka sanatçının konseri bulunmamalıydı.");
+        Assert(service.RepertuvarGetir(fixture.ArtistId).All(x => x.SanatciId == fixture.ArtistId) &&
+               service.RepertuvarGetir(fixture.ArtistId).All(x => x.Id != fixture.ForeignSongId),
+            "Repertuvar başka grubun şarkısını içermemeliydi.");
+        Assert(service.SarkiBul(fixture.ArtistId, fixture.ForeignSongId) is null, "Başka grubun şarkısı düzenleme için bulunmamalıydı.");
+
+        service.SetlistLimitiniKaydet(fixture.ArtistId, fixture.ConcertId, 7);
+        service.EsitOyTercihiniKaydet(fixture.ArtistId, fixture.ConcertId, true);
+        service.OylamaAcikliginiAyarla(fixture.ArtistId, fixture.ConcertId, false);
+        Assert(!service.SetlistKesinlestiMi(fixture.ConcertId) && service.KesinSetlistGetir(fixture.ConcertId).Count == 0,
+            "Kesinleşmemiş konserde sahne listesi boş olmalıydı.");
+        Assert(service.BiletIslemGecmisiGetir(fixture.ArtistId, fixture.ConcertId).Count == 0, "Yeni konserde bilet işlem geçmişi boş olmalıydı.");
+        AssertThrows<InvalidOperationException>(() => service.SetlistLimitiniKaydet(fixture.ForeignArtistId, fixture.ConcertId, 5));
+        AssertThrows<ArgumentOutOfRangeException>(() => service.SetlistLimitiniKaydet(fixture.ArtistId, fixture.ConcertId, 51));
+        await AssertThrowsAsync<InvalidOperationException>(() => service.KonserGetirAsync(fixture.ForeignArtistId, fixture.ConcertId));
+    }
+
+    await using var verify = fixture.NewContext();
+    var saved = await verify.Konserler.SingleAsync(x => x.Id == fixture.ConcertId);
+    Assert(saved.MaxSetlistSarkiSayisi == 7 && saved.EsitOylarinTamaminiDahilEt && !saved.OylamaAcikMi,
+        "Limit, eşit oy tercihi ve oylama durumu veritabanına kaydedilmeliydi.");
+    IRepository<Konser> repository = new GenericRepository<Konser>(verify);
+    Assert(repository.GetById(fixture.ConcertId)?.KonserAdi == saved.KonserAdi, "GenericRepository kimlikle kayıt bulmalıydı.");
+}
+
+static async Task RepertoireAddsOriginalAndCoverSongs()
+{
+    await using var fixture = await Fixture.CreateAsync();
+    await using (var db = fixture.NewContext())
+    {
+        var service = new RepertuvarYonetimServisi(db);
+        var original = service.SarkiEkle(fixture.ArtistId, "  Yeni şarkı ", 245);
+        var cover = service.SarkiEkle(fixture.ArtistId, "Cover şarkı", 200, "Eski grup", "Akustik düzenleme");
+        Assert(original is OrijinalSarki && cover is CoverSarki, "Cover bilgisi verilince CoverSarki, verilmeyince OrijinalSarki oluşmalıydı.");
+        Assert(original.Ad == "Yeni şarkı" && original.Tur == "Rock", "Şarkı adı kırpılmalı ve sanatçının türünü almalıydı.");
+        AssertThrows<InvalidOperationException>(() => service.SarkiEkle(fixture.ArtistId, "Eksik cover", 180, "Eski grup", " "));
+        AssertThrows<InvalidOperationException>(() => service.SarkiEkle(fixture.ArtistId, " ", 180));
+        AssertThrows<InvalidOperationException>(() => service.SarkiEkle(fixture.ArtistId, "Süresiz", 0));
+        AssertThrows<InvalidOperationException>(() => service.SarkiEkle(999_999, "Sahipsiz", 180));
+    }
+
+    await using var verify = fixture.NewContext();
+    var songs = await verify.Sarkilar.AsNoTracking().Where(x => x.SanatciId == fixture.ArtistId).ToListAsync();
+    Assert(songs.OfType<CoverSarki>().Any(x => x.Ad == "Cover şarkı" && x.OrijinalSanatci == "Eski grup"),
+        "Cover şarkı türüyle birlikte kaydedilmeliydi.");
+    Assert(songs.Count(x => x.Ad is "Eksik cover" or "Süresiz") == 0, "Hatalı kayıtlar veritabanına yazılmamalıydı.");
 }
 
 static async Task ArtistCanCreateConcert()
