@@ -135,7 +135,7 @@ internal static class Program
 
         Page("02-seyirci-giris", () => new FrmSeyirciGiris(options));
         Page("03-seyirci-giris-konser-secili", () => new FrmSeyirciGiris(options, sample.ConcertId));
-        Page("04-seyirci-oylama", () => new FrmSeyirciOylama(options, sample.TicketId, sample.TicketSerial));
+        Page("04-seyirci-oylama", () => new FrmSeyirciOylama(options, new KonserSetlist.Business.YerelOyKanali(options), OrnekOyOturumu(options, sample.TicketId, sample.TicketSerial)));
         Page("05-sanatci-giris", () => new FrmSanatciGiris(options));
         var artistTabs = new List<string>();
         Page("06-sanatci-paneli", () => new FrmSanatciPaneli(options, sample.ArtistId), page =>
@@ -176,6 +176,19 @@ internal static class Program
         Dialog(shell, "31-yedek-sifresi", () => new YedekSifreDialog());
         shell.Close();
         Wait(200);
+    }
+
+    /// <summary>Builds the vote page's session straight from the sample ticket, without the voting-window check.</summary>
+    private static KonserSetlist.Interfaces.OyOturumu OrnekOyOturumu(DbContextOptions<KonserDbContext> options, int ticketId, string serial)
+    {
+        using var db = new KonserDbContext(options);
+        var ticket = db.Biletler.Include(item => item.Konser!).ThenInclude(concert => concert.Sanatci).Single(item => item.Id == ticketId);
+        var concert = ticket.Konser!;
+        var songs = db.Sarkilar.AsNoTracking().Where(song => song.SanatciId == concert.SanatciId).ToList()
+            .Select(song => new KonserSetlist.Interfaces.OyOturumuSarkisi(song.Id, song.Ad, song.Tur, song.SureSaniye, song is KonserSetlist.Entities.CoverSarki))
+            .ToList();
+        return new KonserSetlist.Interfaces.OyOturumu("Yerel veritabanı", ticket.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), serial,
+            concert.Id, concert.KonserAdi, concert.Sanatci?.Ad ?? "", concert.Mekan, concert.MaxSetlistSarkiSayisi, songs);
     }
 
     private static void Dialog(XtraForm owner, string name, Func<XtraForm> create)
