@@ -58,6 +58,10 @@ Veri klasörünü yalnız geçerli PowerShell oturumu için değiştirmek isters
 $env:KONSER_SETLIST_DATA_DIR = "$env:LOCALAPPDATA\KonserSetlist-Demo"
 ```
 
+## DevExpress lisansı olanlar için tek tıkla açma
+
+Bilgisayarında DevExpress lisansı olan biri (ör. ders hocası) depoyu indirip (**Code → Download ZIP** ya da `git clone`) klasördeki `Baslat.cmd` dosyasına çift tıklayabilir. Betik .NET 10 SDK'yı kontrol eder (yoksa winget ile kurmayı önerir), DevExpress lisans anahtarının yerini kontrol eder, uygulamayı derler ve açar. DevExpress paketleri NuGet'ten iner ve kişinin kendi lisansıyla derlenir; depo DevExpress dosyası içermez.
+
 ## Kolay kurulum (zip)
 
 Yazılım bilmeyen kullanıcılar için: [Releases](https://github.com/AliKilic7/KonserSetlist/releases) sayfasından en yeni `CalBakalim-<sürüm>-win-x64.zip` dosyasını indirin, sağ tıklayıp **Tümünü ayıkla** deyin ve çıkan klasördeki `CalBakalim.exe` dosyasına çift tıklayın. Paket .NET çalışma zamanını içinde taşır; Windows 10/11 (64 bit) dışında hiçbir kurulum gerekmez. Zip içindeki `KURULUM-OKU.txt` ilk açılış ve deneme biletleri hakkında kısa bilgi verir.

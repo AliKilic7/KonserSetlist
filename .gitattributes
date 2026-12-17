@@ -9,3 +9,6 @@
 *.jpeg binary
 *.png binary
 *.pdf binary
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text
