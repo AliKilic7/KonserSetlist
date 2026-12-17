@@ -606,10 +606,6 @@ app.MapPost("/api/tickets/validate", async (TicketRequest request, CancellationT
         || (request.ConcertId is int requestedConcertId && ticket.KonserId != requestedConcertId)
         || OylamaZamanPenceresi.MesajGetir(ticket.Konser, DateTime.UtcNow) is not null)
         return Results.NotFound(new { message = "Bilet bulunamadı veya kullanılamıyor." });
-    // QR adresindeki konser numarası yalnız eşleşme kontrolüdür; oy yetkisi her zaman bilet seri numarasından gelir.
-    // Başka konserin bileti de aynı genel mesajı alır, böylece seri numarasının var olup olmadığı sızmaz.
-    if (request.ConcertId is { } expectedConcertId && ticket.KonserId != expectedConcertId)
-        return Results.NotFound(new { message = "Bilet bulunamadı veya kullanılamıyor." });
     foreach (var expired in ticketVoteSessions.Where(pair => pair.Value.ExpiresAtUtc <= DateTime.UtcNow).Select(pair => pair.Key))
         ticketVoteSessions.TryRemove(expired, out _);
     var voteToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));

@@ -1035,7 +1035,7 @@ static Task LanVotingExposesOnlyAudienceEndpoints()
            !allowList.Contains("/api/admin", StringComparison.Ordinal) && !allowList.Contains("/api/artist", StringComparison.Ordinal) &&
            !allowList.Contains("/api/community", StringComparison.Ordinal) && !allowList.Contains("/api/tickets/videos", StringComparison.Ordinal),
         "Yerel ağa yalnız seyirci oylama uçları açılmalıydı; admin, sanatçı, topluluk ve video uçları kapalı kalmalıydı.");
-    Assert(backend.Contains("request.ConcertId is { } expectedConcertId && ticket.KonserId != expectedConcertId", StringComparison.Ordinal),
+    Assert(backend.Contains("request.ConcertId is int requestedConcertId && ticket.KonserId != requestedConcertId", StringComparison.Ordinal),
         "QR'daki konser ile bilet konseri uyuşmazsa doğrulama reddedilmeliydi.");
     Assert(desktop.Contains("start.Environment[\"KONSERSETLIST_SEYIRCI_AGI\"] = \"1\"", StringComparison.Ordinal) &&
            desktop.Contains("else start.ArgumentList.Add(ApiAddress);", StringComparison.Ordinal),
