@@ -932,12 +932,14 @@ static Task ArtistPanelShowsTicketAudit()
     var designer = File.ReadAllText(Path.Combine(root, "UI", "FrmSanatciPaneli.Designer.cs"));
     var form = File.ReadAllText(Path.Combine(root, "UI", "FrmSanatciPaneli.cs"));
     var entity = File.ReadAllText(Path.Combine(root, "Entities", "BiletIslemKaydi.cs"));
+    var service = File.ReadAllText(Path.Combine(root, "Business", "SanatciPaneliServisi.cs"));
     Assert(designer.Contains("Bilet işlem geçmişi", StringComparison.Ordinal) &&
            designer.Contains("biletIslemGrid = new GridControl", StringComparison.Ordinal),
         "Sanatçı paneli ayrı ve DevExpress tabanlı işlem geçmişi göstermeliydi.");
-    Assert(form.Contains("BiletIslemKayitlari.AsNoTracking()", StringComparison.Ordinal) &&
-           form.Contains("Take(100)", StringComparison.Ordinal) &&
-           form.Contains("record.SanatciId == _sanatciId && record.KonserId == concertId", StringComparison.Ordinal),
+    Assert(form.Contains("BiletIslemGecmisiGetir(_sanatciId, concertId)", StringComparison.Ordinal) &&
+           service.Contains("BiletIslemGecmisiSiniri = 100", StringComparison.Ordinal) &&
+           service.Contains("Take(BiletIslemGecmisiSiniri)", StringComparison.Ordinal) &&
+           service.Contains("record.SanatciId == sanatciId && record.KonserId == konserId", StringComparison.Ordinal),
         "Geçmiş yalnızca oturum açmış sanatçı ve seçili konser için son 100 kaydı göstermeliydi.");
     Assert(!entity.Contains("SeriNo", StringComparison.Ordinal) &&
            entity.Contains("EslesenBiletSayisi", StringComparison.Ordinal) &&
