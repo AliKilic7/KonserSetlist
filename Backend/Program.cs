@@ -34,6 +34,9 @@ if (string.IsNullOrWhiteSpace(adminEmail))
 var adminSessions = new ConcurrentDictionary<string, AdminSession>(StringComparer.Ordinal);
 var artistSessions = new ConcurrentDictionary<string, ArtistSession>(StringComparer.Ordinal);
 var ticketVoteSessions = new ConcurrentDictionary<string, TicketVoteSession>(StringComparer.Ordinal);
+// Masaüstü uygulaması API'yi yerel ağda telefon oylaması için açtığında bu bayrağı verir.
+// Bu modda bilgisayar dışından gelen istekler yalnız seyirci oylama sayfasına ve oy uçlarına ulaşabilir.
+var seyirciAgModu = string.Equals(Environment.GetEnvironmentVariable("KONSERSETLIST_SEYIRCI_AGI"), "1", StringComparison.Ordinal);
 if (!builder.Environment.IsDevelopment() && !string.IsNullOrEmpty(adminPassword) && adminPassword.Length < 16)
     throw new InvalidOperationException("Production ortamında yönetici parolası en az 16 karakter olmalı.");
 
@@ -103,6 +106,20 @@ builder.Services.AddRateLimiter(options =>
 
 var app = builder.Build();
 app.UseForwardedHeaders();
+if (seyirciAgModu)
+{
+    app.Use(async (context, next) =>
+    {
+        var remote = context.Connection.RemoteIpAddress;
+        if (remote is { IsIPv4MappedToIPv6: true }) remote = remote.MapToIPv4();
+        if (remote is not null && !IPAddress.IsLoopback(remote) && !SeyirciAgYoluIzinli(context.Request))
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+        await next();
+    });
+}
 app.Use(async (context, next) =>
 {
     var sizeFeature = context.Features.Get<IHttpMaxRequestBodySizeFeature>();
@@ -120,6 +137,19 @@ if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 app.UseRateLimiter();
+app.UseDefaultFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = context =>
+    {
+        var headers = context.Context.Response.Headers;
+        headers.CacheControl = "no-store";
+        headers.XContentTypeOptions = "nosniff";
+        headers["Referrer-Policy"] = "no-referrer";
+        headers["X-Frame-Options"] = "DENY";
+        headers.ContentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+    }
+});
 
 using (var db = new KonserDbContext(dbOptions))
 {
@@ -730,6 +760,16 @@ app.MapPost("/api/votes", async (VoteRequest request, CancellationToken cancella
 }).RequireRateLimiting("ticket");
 
 app.Run();
+
+static bool SeyirciAgYoluIzinli(HttpRequest request)
+{
+    var path = request.Path;
+    if (HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method))
+        return path.Equals("/oy", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/oy", StringComparison.OrdinalIgnoreCase)
+            || path.Equals("/health", StringComparison.OrdinalIgnoreCase);
+    return HttpMethods.IsPost(request.Method) &&
+           (path.Equals("/api/tickets/validate", StringComparison.OrdinalIgnoreCase) || path.Equals("/api/votes", StringComparison.OrdinalIgnoreCase));
+}
 
 static bool VideoBiletGecerli(Bilet? ticket, string suppliedSerial) =>
     ticket?.Konser is not null &&
