@@ -182,7 +182,14 @@ internal sealed class YerelApiYonetici : IDisposable
                 start.ArgumentList.Add("--no-launch-profile");
             }
             start.ArgumentList.Add("--urls");
-            start.ArgumentList.Add(ApiAddress);
+            if (OylamaQrBaglantisi.YerelAgOylamasiAcik)
+            {
+                // Telefonlar aynı Wi-Fi ağından oy sayfasına ulaşabilsin. API bu modda dış
+                // isteklere yalnız seyirci oylama sayfasını ve oy uçlarını açar.
+                start.ArgumentList.Add($"http://0.0.0.0:{OylamaQrBaglantisi.ApiPort}");
+                start.Environment["KONSERSETLIST_SEYIRCI_AGI"] = "1";
+            }
+            else start.ArgumentList.Add(ApiAddress);
             var process = Process.Start(start);
             if (process is null) return null;
             var ready = SpinWait.SpinUntil(() => process.HasExited || Erisilebilir(uri), TimeSpan.FromSeconds(30));

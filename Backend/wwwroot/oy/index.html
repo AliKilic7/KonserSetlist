@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>Çal Bakalım · Oy ver</title>
+  <link rel="stylesheet" href="oy.css">
+  <script src="oy.js" defer></script>
+</head>
+<body>
+  <header class="ust">
+    <span class="marka">ÇAL BAKALIM</span>
+    <span class="ust-not">Seyirci oylaması</span>
+  </header>
+
+  <main>
+    <section id="adim-bilet" class="kart">
+      <h1>Setliste sen karar ver</h1>
+      <p class="ikincil">Biletindeki seri numarasını yaz. Seri numarası yalnız oy hakkını doğrulamak için kullanılır ve bu cihazda saklanmaz.</p>
+      <form id="bilet-form" novalidate>
+        <label for="seri">Bilet seri numarası</label>
+        <input id="seri" name="seri" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" minlength="6" maxlength="40" required placeholder="ÖRN. KS-AB12CD34">
+        <button id="bilet-gonder" type="submit" class="birincil">Bileti doğrula</button>
+      </form>
+      <p id="bilet-hata" class="hata" role="alert" hidden></p>
+    </section>
+
+    <section id="adim-oy" class="kart" hidden>
+      <p class="etiket" id="konser-sanatci"></p>
+      <h1 id="konser-adi"></h1>
+      <p class="ikincil" id="konser-detay"></p>
+      <div class="sayac-satiri">
+        <span id="secim-sayaci" class="rozet">0 / 0 seçildi</span>
+        <span id="sure-sayaci" class="ikincil kucuk"></span>
+      </div>
+      <input id="ara" type="search" placeholder="Şarkı ara" aria-label="Şarkı ara" autocomplete="off">
+      <ul id="sarki-listesi" class="liste"></ul>
+      <p id="oy-hata" class="hata" role="alert" hidden></p>
+    </section>
+
+    <section id="adim-tamam" class="kart" hidden>
+      <p class="etiket">OYUN KAYDEDİLDİ</p>
+      <h1>Teşekkürler!</h1>
+      <p class="ikincil" id="tamam-detay">Seçimlerin setliste eklendi. Bu bilet ile tekrar oy kullanılamaz.</p>
+      <ol id="tamam-listesi" class="ozet"></ol>
+    </section>
+  </main>
+
+  <footer id="alt-cubuk" class="alt" hidden>
+    <button id="oy-gonder" type="button" class="birincil" disabled>Oyları gönder</button>
+  </footer>
+</body>
+</html>

@@ -74,6 +74,7 @@ public partial class FrmSanatciPaneli : XtraForm
         esitOylarinTamaminiDahilEt.CheckedChanged += (_, _) => EsitOyTercihiDegisti();
         oylamaAcik.CheckedChanged += (_, _) => OylamaAcikligiDegisti();
         setlistKesinlestir.Click += async (_, _) => await SetlistKesinlestirAsync();
+        oylamaQrGoster.Click += (_, _) => OylamaQrGoster();
         sarkiCalindiIsaretle.Click += async (_, _) => await SarkiCalindiDurumunuDegistirAsync();
         view.FocusedRowChanged += (_, _) => SeciliSarkiCalindiDugmesiniGuncelle();
         view.CellValueChanged += (_, e) =>
@@ -350,6 +351,28 @@ public partial class FrmSanatciPaneli : XtraForm
         }
     }
 
+    private void OylamaQrGoster()
+    {
+        if (_loadedConcertId is not int concertId) return;
+        try
+        {
+            using var db = new KonserDbContext(_options);
+            var concert = db.Konserler.AsNoTracking().SingleOrDefault(x => x.Id == concertId && x.SanatciId == _sanatciId)
+                ?? throw new InvalidOperationException("Konser bulunamadı.");
+            var (kokAdres, sorun) = OylamaQrBaglantisi.KokAdresiBul();
+            if (kokAdres is null)
+            {
+                XtraMessageBox.Show(sorun ?? "Telefonla oylama adresi oluşturulamadı.", "Telefonla oylama");
+                return;
+            }
+            var oylamaUyarisi = OylamaZamanPenceresi.MesajGetir(concert, DateTime.UtcNow);
+            using var dialog = new OylamaQrDialog(OylamaQrBaglantisi.AdresOlustur(kokAdres, concert.Id), concert.KonserAdi, oylamaUyarisi);
+            var owner = Application.OpenForms.OfType<FrmGiris>().FirstOrDefault();
+            if (owner is null) dialog.ShowDialog(); else dialog.ShowDialog(owner);
+        }
+        catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Telefonla oylama"); }
+    }
+
     private async Task SetlistKesinlestirAsync()
     {
         if (_loadedConcertId is null || _setlistFinalized) return;
@@ -453,6 +476,8 @@ public partial class FrmSanatciPaneli : XtraForm
             oylamaBitisDuzenle.EditValue = UtcToLocalDateEditValue(concert?.OylamaBitisUtc);
             setlistKesinlestir.Visible = concert is not null && !_setlistFinalized;
             setlistKesinlestir.Enabled = concert is not null && !_setlistFinalized;
+            oylamaQrGoster.Visible = concert is not null && !_setlistFinalized;
+            oylamaQrGoster.Enabled = concert is not null && !_setlistFinalized;
             sarkiCalindiIsaretle.Visible = _setlistFinalized;
             sarkiCalindiIsaretle.Enabled = false;
             _settingControls = false;

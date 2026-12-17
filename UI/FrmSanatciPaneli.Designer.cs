@@ -32,7 +32,7 @@ partial class FrmSanatciPaneli
     private SpinEdit yeniKonserLimiti = null!;
     private SimpleButton konserOlustur = null!, oylamaSaatleriKaydet = null!, oylamaSaatleriVazgec = null!;
     private SimpleButton biletGecmisYenile = null!;
-    private SimpleButton setlistKesinlestir = null!, sarkiCalindiIsaretle = null!;
+    private SimpleButton setlistKesinlestir = null!, sarkiCalindiIsaretle = null!, oylamaQrGoster = null!;
     private SimpleButton yenile = null!, limitKaydet = null!, limitVazgec = null!, ekle = null!, duzenle = null!, sil = null!, optimize = null!, cover = null!, pdf = null!, excel = null!, sifreDegistir = null!, biletCsvAktar = null!, biletCsvSablon = null!, biletIptalCsv = null!;
 
     private void InitializeComponent()
@@ -84,7 +84,11 @@ partial class FrmSanatciPaneli
         excel = MakeButton("Excel", 104);
         UiTheme.SetSvgIcon(excel, "svgimages/export/exporttoxlsx.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
         excel.ToolTip = "Setlisti Excel olarak dışa aktar";
-        var setlistToolbar = SayfaDuzeni.AracCubugu([konserSec, limitLabel, limit, limitKaydet, limitVazgec], [yenile, pdf, excel]);
+        oylamaQrGoster = MakeButton("Telefonla oylama QR", 192);
+        UiTheme.SetSvgIcon(oylamaQrGoster, "svgimages/content/barcode.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        oylamaQrGoster.Enabled = false;
+        oylamaQrGoster.ToolTip = "Seyircinin telefondan okutacağı QR kodunu gösterir. QR bilet bilgisi taşımaz; seyirci seri numarasını telefonda girer.";
+        var setlistToolbar = SayfaDuzeni.AracCubugu([konserSec, limitLabel, limit, limitKaydet, limitVazgec], [oylamaQrGoster, yenile, pdf, excel]);
 
         var oyKullanimKarti = CreateMetricCard("OY KULLANAN BİLET", out oyKullanimDegeri);
         var toplamOyKarti = CreateMetricCard("TOPLAM OY", out toplamOyDegeri);

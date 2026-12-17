@@ -5,6 +5,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Masaüstü uygulaması API'yi bin klasöründen başlattığında telefon oylama sayfası da yanında olmalı. -->
+    <Content Update="wwwroot\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Core\KonserSetlist.Core.csproj" />
   </ItemGroup>
 </Project>
