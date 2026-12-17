@@ -345,7 +345,7 @@ internal sealed class FrmTopluluk : XtraForm
         try
         {
             await CommunityApiClient.GroupRequestAsync(_session, dialog.GroupName, dialog.Genre, dialog.Message);
-            KonserMesajKutusu.Show("Grup başvurun admin incelemesine iletildi.", "Başvuru alındı");
+            KonserMesajKutusu.Show("Sanatçı / grup başvurunuz yönetici incelemesine iletildi.", "Başvuru alındı");
         }
         catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Başvuru gönderilemedi"); }
     }
@@ -456,27 +456,29 @@ internal sealed class GrupBasvuruDialog : XtraForm
 
     public GrupBasvuruDialog()
     {
-        Text = "Grup başvurusu";
+        Text = "Sanatçı / grup başvurusu";
         ClientSize = new Size(600, 512);
         MinimumSize = new Size(560, 472);
         StartPosition = FormStartPosition.CenterParent;
-        var title = new LabelControl { Text = "Grup başvurusu", Location = new Point(24, 20), Size = new Size(536, 36), AutoSizeMode = LabelAutoSizeMode.None };
+        var title = new LabelControl { Text = "Sanatçı / grup başvurusu", Location = new Point(24, 20), Size = new Size(536, 36), AutoSizeMode = LabelAutoSizeMode.None };
         title.Appearance.Font = new Font("Segoe UI", 18, FontStyle.Bold);
         title.Appearance.ForeColor = Color.FromArgb(20, 20, 20);
         title.Appearance.Options.UseFont = true;
         title.Appearance.Options.UseForeColor = true;
         var explanation = new LabelControl
         {
-            Text = "Grupları sadece adminler açar. Grubunu eklemek için başvur; onaylanınca bu hesap grubunun hesabı olur ve panelden şarkılarını, konserlerini ve bilet seri numaralarını yönetirsin.",
+            Text = "Sanatçı veya grubunu eklemek için başvur. Onaylanınca bu e-posta hesabı sanatçı paneline bağlanır; şarkılarını, konserlerini ve bilet işlemlerini yönetebilirsin.",
             Location = new Point(24, 64), Size = new Size(536, 64), AutoSizeMode = LabelAutoSizeMode.None
         };
+        explanation.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
+        explanation.Appearance.Options.UseTextOptions = true;
         explanation.Appearance.Font = new Font("Segoe UI", 9F);
         explanation.Appearance.ForeColor = Color.FromArgb(104, 104, 104);
         explanation.Appearance.Options.UseFont = true;
         explanation.Appearance.Options.UseForeColor = true;
-        _name.Location = new Point(24, 144); _name.Size = new Size(536, 40); _name.Properties.NullValuePrompt = "Grup adı"; _name.Properties.NullValuePromptShowForEmptyValue = true; _name.Properties.MaxLength = 120;
+        _name.Location = new Point(24, 144); _name.Size = new Size(536, 40); _name.Properties.NullValuePrompt = "Sanatçı veya grup adı"; _name.Properties.NullValuePromptShowForEmptyValue = true; _name.Properties.MaxLength = 120;
         _genre.Location = new Point(24, 200); _genre.Size = new Size(536, 40); _genre.Properties.NullValuePrompt = "Tür (Rock, Pop…)"; _genre.Properties.NullValuePromptShowForEmptyValue = true; _genre.Properties.MaxLength = 80;
-        _message.Location = new Point(24, 256); _message.Size = new Size(536, 168); _message.Properties.NullValuePrompt = "Admine mesajın: grubunu tanıt, sosyal medya hesaplarını ekle…"; _message.Properties.NullValuePromptShowForEmptyValue = true; _message.Properties.MaxLength = 1000;
+        _message.Location = new Point(24, 256); _message.Size = new Size(536, 168); _message.Properties.NullValuePrompt = "Yöneticiye not: sanatçı veya grubunu tanıt…"; _message.Properties.NullValuePromptShowForEmptyValue = true; _message.Properties.MaxLength = 1000;
         var send = new SimpleButton { Text = "Başvuruyu gönder", DialogResult = DialogResult.OK, Location = new Point(360, 448), Size = new Size(200, 40) };
         send.Appearance.BackColor = Color.FromArgb(215, 38, 30); send.Appearance.ForeColor = Color.White; send.Appearance.Options.UseBackColor = true; send.Appearance.Options.UseForeColor = true;
         Controls.AddRange([title, explanation, _name, _genre, _message, send]);

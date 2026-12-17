@@ -734,7 +734,7 @@ static Task AdminCanReviewCommunityQueues()
     var adminUi = File.ReadAllText(Path.Combine(root, "UI", "FrmAdminAiInceleme.cs"));
     var client = File.ReadAllText(Path.Combine(root, "UI", "BackendApiClient.cs"));
     var backend = File.ReadAllText(Path.Combine(root, "Backend", "CommunityApi.cs"));
-    Assert(adminUi.Contains("Video şikayetleri", StringComparison.Ordinal) && adminUi.Contains("Grup başvuruları", StringComparison.Ordinal) &&
+    Assert(adminUi.Contains("Video şikayetleri", StringComparison.Ordinal) && adminUi.Contains("Sanatçı / grup başvuruları", StringComparison.Ordinal) &&
            client.Contains("api/admin/community/reports", StringComparison.Ordinal) && client.Contains("api/admin/community/group-requests", StringComparison.Ordinal) &&
            backend.Contains("group-requests/{id:int}/decision", StringComparison.Ordinal),
         "Admin insan kararıyla topluluk şikayet ve başvurularını inceleyebilmeli.");
@@ -1170,12 +1170,18 @@ static Task AdminCanAddAdminsAndReviewAiFlags()
 {
     var uiDirectory = Path.Combine(FindProjectRoot(), "UI");
     var panel = File.ReadAllText(Path.Combine(uiDirectory, "FrmAdminPaneli.cs"));
+    var accountUi = File.ReadAllText(Path.Combine(uiDirectory, "FrmAdminHesapYonetimi.cs"));
     var review = File.ReadAllText(Path.Combine(uiDirectory, "FrmAdminAiInceleme.cs"));
     var client = File.ReadAllText(Path.Combine(uiDirectory, "BackendApiClient.cs"));
     var api = File.ReadAllText(Path.Combine(FindProjectRoot(), "Backend", "Program.cs"));
-    Assert(panel.Contains("AdminHesabiEkleAsync", StringComparison.Ordinal) && panel.Contains("FrmAdminAiInceleme", StringComparison.Ordinal), "Admin oluşturma ve AI inceleme sayfası panelden açılmalıydı.");
+    Assert(panel.Contains("Hesaplar ve başvurular", StringComparison.Ordinal) && panel.Contains("FrmAdminHesapYonetimi", StringComparison.Ordinal) && panel.Contains("FrmAdminAiInceleme", StringComparison.Ordinal), "Hesap yönetimi ve AI inceleme sayfası admin panelinden açılmalıydı.");
+    Assert(accountUi.Contains("AdminHesabiOlusturAsync", StringComparison.Ordinal) && accountUi.Contains("AdminlariGetirAsync", StringComparison.Ordinal) &&
+           accountUi.Contains("ToplulukUyeleriniGetirAsync", StringComparison.Ordinal) && accountUi.Contains("ToplulukUyesiniSanatciyaAtaAsync", StringComparison.Ordinal) &&
+           accountUi.Contains("GrupBasvurusuKarariVerAsync", StringComparison.Ordinal), "Adminler, kayıtlı e-postalar, sanatçı ataması ve başvurular genel hesap yönetiminden yönetilebilmeli.");
     Assert(review.Contains("DecideVideoAsync", StringComparison.Ordinal) && review.Contains("insan admin", StringComparison.Ordinal) && review.Contains("AnalyzeVotesAsync", StringComparison.Ordinal), "AI bulguları insan inceleme/kararı ve oy örüntüsü sayfasında bulunmalıydı.");
-    Assert(client.Contains("AdminHesabiOlusturAsync", StringComparison.Ordinal) && api.Contains("admin.MapPost(\"/admins\"", StringComparison.Ordinal) && api.Contains("admin.MapPost(\"/videos/{id:int}/decision\"", StringComparison.Ordinal), "Admin ekleme ve insan video kararı backend tarafından doğrulanmalıydı.");
+    Assert(client.Contains("AdminHesabiOlusturAsync", StringComparison.Ordinal) && api.Contains("admin.MapPost(\"/admins\"", StringComparison.Ordinal) && api.Contains("admin.MapPost(\"/videos/{id:int}/decision\"", StringComparison.Ordinal) &&
+           api.Contains("admin.MapGet(\"/community/members\"", StringComparison.Ordinal) && api.Contains("admin.MapPut(\"/community/members/{id:int}/artist\"", StringComparison.Ordinal) &&
+           api.Contains("member.EpostaNorm != artist.EpostaNorm", StringComparison.Ordinal), "Admin yönetimi ve e-posta eşleşmeli sanatçı ataması backend tarafından doğrulanmalıydı.");
     return Task.CompletedTask;
 }
 

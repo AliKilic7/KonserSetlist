@@ -251,6 +251,9 @@ public partial class FrmGiris : XtraForm
                 adminPanel.BackRequested = AdminOturumunuKapat;
                 adminPanel.NavigateToPage = NavigateToPage;
                 break;
+            case FrmAdminHesapYonetimi adminAccounts:
+                adminAccounts.BackRequested = GoBack;
+                break;
             case FrmAdminAiInceleme adminAiReview:
                 adminAiReview.BackRequested = GoBack;
                 break;

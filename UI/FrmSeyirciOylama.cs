@@ -29,6 +29,7 @@ public partial class FrmSeyirciOylama : XtraForm
         _biletId = biletId;
         _biletSeriNo = biletSeriNo;
         InitializeComponent();
+        _ = new TemaGridKaydirma(grid.Parent ?? this, grid, view);
         UiTheme.Apply(this);
 
         Load += (_, _) => Yukle();

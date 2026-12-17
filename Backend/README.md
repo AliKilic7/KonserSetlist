@@ -28,7 +28,9 @@ Grup hesabı açılırken API sunucusu geçici ilk giriş parolasını SMTP ile 
 - `GET /api/admin/dashboard`, `GET /api/admin/groups`
 - `POST /api/admin/groups`, `POST /api/admin/concerts`
 - `POST /api/admin/ai/summary`
+- `POST /api/admin/ai/chat`
 - `GET /api/admin/admins`, `POST /api/admin/admins`
+- `GET /api/admin/community/members`, `PUT /api/admin/community/members/{id}/artist`
 - `POST /api/admin/ai/vote-review`
 - `GET /api/admin/videos/pending`, `GET /api/admin/videos/{id}/content`, `POST /api/admin/videos/{id}/decision`
 - `GET /api/artists`, `POST /api/artists/login`
@@ -43,6 +45,8 @@ Grup hesabı açılırken API sunucusu geçici ilk giriş parolasını SMTP ile 
 - Admin: `GET /api/admin/reports`, `GET /api/admin/group-requests`, `POST /api/admin/reports/{id}/decision`, `POST /api/admin/group-requests/{id}/decision`
 
 Admin ve sanatçı uçları 30 dakikalık bearer oturumu gerektirir. Oturumlar `POST /api/admin/logout` ve `POST /api/artist/logout` ile iptal edilebilir. Admin geçici grup parolasını yalnız oluşturma yanıtında görür; sanatçı ilk girişte parolasını değiştirmeden diğer panel uçlarını kullanamaz. Bilet doğrulama, 10 dakika geçerli rastgele bir oy belirteci üretir; `/api/votes` seri numarası yerine bu belirteci alır ve ilk denemede tüketir. Oy yazımı mevcut transaction, bilet kilidi ve konser/şarkı kontrollerini kullanır. Oy belirteçleri API belleğinde saklanır; API yeniden başlatılırsa seyirci bileti yeniden doğrular. Masaüstü oy ekranı bu API uçlarını henüz kullanmıyor ve yerel SQLite ile çalışıyor; internete açılmadan önce kalan veri erişimleri sunucuya taşınmalıdır.
+
+Kullanıcı yönetiminde adminler kayıtlı topluluk e-posta adreslerini görebilir. Bir kullanıcı mevcut sanatçı hesabına yalnızca e-posta adresleri eşleşiyorsa atanabilir; bu işlem sanatçı paneli parolasını kullanıcının mevcut parolasıyla eşitler. Sanatçı / grup başvurusu onayı ayrı bir sanatçı kaydı oluşturup başvuran topluluk hesabını bu kayda bağlar.
 
 ## AI önerileri ve moderasyon
 

@@ -42,7 +42,32 @@ internal sealed class FrmUyeProfili : XtraForm
             Invalidate(true);
             Update();
         };
-        card.Controls.AddRange([heading, email, theme]);
+        var application = new SimpleButton
+        {
+            Text = "Sanatçı / grup hesabı için başvur",
+            Location = new Point(32, 224),
+            Size = new Size(360, 48)
+        };
+        application.Click += async (_, _) =>
+        {
+            using var dialog = new GrupBasvuruDialog();
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            application.Enabled = false;
+            try
+            {
+                await CommunityApiClient.GroupRequestAsync(session, dialog.GroupName, dialog.Genre, dialog.Message);
+                KonserMesajKutusu.Show("Sanatçı / grup başvurunuz yönetici incelemesine gönderildi.", "Başvuru alındı");
+            }
+            catch (Exception ex)
+            {
+                KonserMesajKutusu.Show(ex.Message, "Başvuru gönderilemedi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                if (!IsDisposed) application.Enabled = true;
+            }
+        };
+        card.Controls.AddRange([heading, email, theme, application]);
         body.Controls.Add(card);
         Controls.Add(body);
         Controls.Add(header);

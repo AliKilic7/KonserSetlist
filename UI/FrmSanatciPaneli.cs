@@ -25,6 +25,9 @@ public partial class FrmSanatciPaneli : XtraForm
         _sanatciId = sanatciId;
         _artistApiSession = artistApiSession;
         InitializeComponent();
+        _ = new TemaGridKaydirma(grid.Parent ?? this, grid, view);
+        _ = new TemaGridKaydirma(repertuvarGrid.Parent ?? this, repertuvarGrid, repertuvarView);
+        _ = new TemaGridKaydirma(biletIslemGrid.Parent ?? this, biletIslemGrid, biletIslemView);
         UiTheme.Apply(this);
 
         _refreshTimer.Tick += (_, _) =>

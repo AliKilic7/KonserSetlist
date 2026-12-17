@@ -48,6 +48,7 @@ internal sealed class SarkiOneriDialog : XtraForm
         Controls.Add(grid);
         Controls.Add(footer);
         Controls.Add(heading);
+        _ = new TemaGridKaydirma(this, grid, _view);
         UiTheme.Apply(this);
         AcceptButton = choose;
         CancelButton = close;

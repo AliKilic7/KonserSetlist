@@ -9,6 +9,7 @@ namespace KonserSetlist.UI;
 internal sealed class FrmAdminAiInceleme : XtraForm
 {
     private readonly AdminOturumu _session;
+    private readonly List<TemaGridKaydirma> _gridScrollbars = [];
     private readonly GridControl _videos;
     private readonly GridView _videoView;
     private readonly GridControl _votes;
@@ -33,8 +34,15 @@ internal sealed class FrmAdminAiInceleme : XtraForm
         Text = "Çal Bakalım · AI ve içerik incelemesi";
         ClientSize = new Size(1120, 720);
         MinimumSize = new Size(920, 600);
-        var header = new PanelControl { Dock = DockStyle.Top, Height = 72, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
-        var title = new LabelControl { Text = "AI ön inceleme · insan admin kararı", Location = new Point(16, 18), Size = new Size(600, 36), Appearance = { Font = new Font("Segoe UI", 18F, FontStyle.Bold), ForeColor = Color.White } };
+        var header = new PanelControl
+        {
+            Dock = DockStyle.Top,
+            Height = 72,
+            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+            Appearance = { BackColor = UiTheme.Surface }
+        };
+        header.Appearance.Options.UseBackColor = true;
+        var title = new LabelControl { Text = "AI ön inceleme · insan admin kararı", Location = new Point(16, 18), Size = new Size(600, 36), Appearance = { Font = new Font("Segoe UI", 18F, FontStyle.Bold), ForeColor = UiTheme.IsDarkMode ? Color.White : Color.FromArgb(20, 20, 20) } };
         title.Appearance.Options.UseFont = true;
         title.Appearance.Options.UseForeColor = true;
         var back = new SimpleButton { Text = "Geri", Dock = DockStyle.Right, Width = 96 };
@@ -45,7 +53,7 @@ internal sealed class FrmAdminAiInceleme : XtraForm
         var tabs = new XtraTabControl { Dock = DockStyle.Fill };
         var videoTab = new XtraTabPage { Text = "Videolar" };
         var reportTab = new XtraTabPage { Text = "Video şikayetleri" };
-        var requestTab = new XtraTabPage { Text = "Grup başvuruları" };
+        var requestTab = new XtraTabPage { Text = "Sanatçı / grup başvuruları" };
         var voteTab = new XtraTabPage { Text = "Şüpheli oy örüntüleri" };
         _videos = new GridControl { Dock = DockStyle.Fill };
         _videoView = new GridView(_videos) { OptionsView = { ShowGroupPanel = false, ShowIndicator = false, ShowVerticalLines = DevExpress.Utils.DefaultBoolean.False }, OptionsBehavior = { Editable = false, ReadOnly = true }, RowHeight = 36 };
@@ -62,9 +70,9 @@ internal sealed class FrmAdminAiInceleme : XtraForm
         _approve.Click += async (_, _) => await DecideVideoAsync("Onaylandi");
         _reject.Click += async (_, _) => await DecideVideoAsync("Reddedildi");
         videoActions.Controls.AddRange([_refresh, _open, _approve, _reject]);
-        _reject.Location = new Point(352, 4);
-        _approve.Location = new Point(240, 4);
-        _open.Location = new Point(112, 4);
+        _reject.Location = new Point(384, 4);
+        _approve.Location = new Point(272, 4);
+        _open.Location = new Point(144, 4);
         _refresh.Location = new Point(0, 4);
         videoTab.Controls.Add(_videos);
         videoTab.Controls.Add(_note);
@@ -120,9 +128,14 @@ internal sealed class FrmAdminAiInceleme : XtraForm
         voteTab.Controls.Add(_voteSummary);
         voteTab.Controls.Add(voteActions);
         tabs.TabPages.AddRange([videoTab, reportTab, requestTab, voteTab]);
+        _gridScrollbars.Add(new TemaGridKaydirma(videoTab, _videos, _videoView));
+        _gridScrollbars.Add(new TemaGridKaydirma(reportTab, _reports, _reportView));
+        _gridScrollbars.Add(new TemaGridKaydirma(requestTab, _groupRequests, _groupRequestView));
+        if (_votes.MainView is GridView configuredVoteView) _gridScrollbars.Add(new TemaGridKaydirma(voteTab, _votes, configuredVoteView));
         Controls.Add(tabs);
         Controls.Add(header);
         UiTheme.Apply(this);
+        FormClosed += (_, _) => _gridScrollbars.ForEach(scrollbar => scrollbar.Dispose());
         Load += async (_, _) => await LoadVideosAsync();
         Load += async (_, _) => await LoadReportsAsync();
         Load += async (_, _) => await LoadGroupRequestsAsync();
@@ -150,6 +163,14 @@ internal sealed class FrmAdminAiInceleme : XtraForm
             if (_videoView.Columns[nameof(VideoIncelemeSatiri.Id)] is { } id) id.Visible = false;
             if (_videoView.Columns[nameof(VideoIncelemeSatiri.IcerikTuru)] is { } mime) mime.Visible = false;
             if (_videoView.Columns[nameof(VideoIncelemeSatiri.KonserId)] is { } concertId) concertId.Visible = false;
+            Caption(_videoView, nameof(VideoIncelemeSatiri.Concert), "Konser");
+            Caption(_videoView, nameof(VideoIncelemeSatiri.Artist), "Sanatçı / grup");
+            Caption(_videoView, nameof(VideoIncelemeSatiri.Baslik), "Başlık");
+            Caption(_videoView, nameof(VideoIncelemeSatiri.BoyutBayt), "Dosya boyutu (bayt)");
+            Caption(_videoView, nameof(VideoIncelemeSatiri.YuklenmeUtc), "Yüklenme tarihi");
+            Caption(_videoView, nameof(VideoIncelemeSatiri.AiRisk), "Yapay zekâ risk işareti");
+            Caption(_videoView, nameof(VideoIncelemeSatiri.AiGerekce), "Ön inceleme notu");
+            _videoView.BestFitColumns();
         }
         catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Video inceleme listesi alınamadı", MessageBoxButtons.OK, MessageBoxIcon.Error); }
     }
@@ -161,6 +182,11 @@ internal sealed class FrmAdminAiInceleme : XtraForm
             _reports.DataSource = await BackendApiClient.BekleyenSikayetleriGetirAsync(_session);
             _reportView.BestFitColumns();
             if (_reportView.Columns[nameof(VideoSikayetSatiri.Id)] is { } id) id.Visible = false;
+            Caption(_reportView, nameof(VideoSikayetSatiri.Title), "Video başlığı");
+            Caption(_reportView, nameof(VideoSikayetSatiri.Reason), "Bildirim nedeni");
+            Caption(_reportView, nameof(VideoSikayetSatiri.Reporter), "Bildiren e-posta");
+            Caption(_reportView, nameof(VideoSikayetSatiri.CreatedAtUtc), "Bildirim tarihi");
+            _reportView.BestFitColumns();
         }
         catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Video şikayetleri alınamadı", MessageBoxButtons.OK, MessageBoxIcon.Error); }
     }
@@ -185,19 +211,26 @@ internal sealed class FrmAdminAiInceleme : XtraForm
             _groupRequests.DataSource = await BackendApiClient.GrupBasvurulariniGetirAsync(_session);
             _groupRequestView.BestFitColumns();
             if (_groupRequestView.Columns[nameof(GrupBasvuruSatiri.Id)] is { } id) id.Visible = false;
+            Caption(_groupRequestView, nameof(GrupBasvuruSatiri.GrupAdi), "Sanatçı / grup");
+            Caption(_groupRequestView, nameof(GrupBasvuruSatiri.Tur), "Tür");
+            Caption(_groupRequestView, nameof(GrupBasvuruSatiri.Mesaj), "Başvuru notu");
+            Caption(_groupRequestView, nameof(GrupBasvuruSatiri.Durum), "Durum");
+            Caption(_groupRequestView, nameof(GrupBasvuruSatiri.OlusturulduUtc), "Başvuru tarihi");
+            Caption(_groupRequestView, nameof(GrupBasvuruSatiri.Eposta), "Başvuran e-posta");
+            _groupRequestView.BestFitColumns();
         }
-        catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Grup başvuruları alınamadı", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Sanatçı / grup başvuruları alınamadı", MessageBoxButtons.OK, MessageBoxIcon.Error); }
     }
 
     private async Task DecideGroupRequestAsync(bool approve)
     {
-        if (_groupRequestView.GetFocusedRow() is not GrupBasvuruSatiri request) { KonserMesajKutusu.Show("Önce grup başvurusu seç.", "Başvuru seçilmedi"); return; }
+        if (_groupRequestView.GetFocusedRow() is not GrupBasvuruSatiri request) { KonserMesajKutusu.Show("Önce sanatçı / grup başvurusu seç.", "Başvuru seçilmedi"); return; }
         if (!string.Equals(request.Durum, "Bekliyor", StringComparison.OrdinalIgnoreCase)) { KonserMesajKutusu.Show("Bu başvuru daha önce karara bağlanmış.", "Başvuru kapalı"); return; }
         var decision = approve ? "onaylamak" : "reddetmek";
         var consequence = approve
-            ? "Başvuranın hesabı, aynı e-posta ve parolayla Sanatçı hesabına çevrilip gruba bağlanacak."
+            ? "Başvuranın hesabı, aynı e-posta ve parolayla sanatçı hesabına çevrilip başvurudaki sanatçı / gruba bağlanacak."
             : "Başvuru reddedilecek; kullanıcı hesabı değişmeden kalacak.";
-        if (KonserMesajKutusu.Show($"Başvuruyu {decision} istediğini onaylıyor musun?\n\n{consequence}", "Grup başvurusu", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        if (KonserMesajKutusu.Show($"Başvuruyu {decision} istediğini onaylıyor musun?\n\n{consequence}", "Sanatçı / grup başvurusu", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
         try
         {
             await BackendApiClient.GrupBasvurusuKarariVerAsync(_session, request.Id, approve);
@@ -238,10 +271,25 @@ internal sealed class FrmAdminAiInceleme : XtraForm
         {
             var result = await BackendApiClient.OyRiskAnaliziAlAsync(_session);
             _votes.DataSource = result.Metrics;
-            if (_votes.MainView is GridView view) view.BestFitColumns();
+            if (_votes.MainView is GridView view)
+            {
+                view.BestFitColumns();
+                Caption(view, nameof(AdminOyRiskOlcusu.Concert), "Konser");
+                Caption(view, nameof(AdminOyRiskOlcusu.VoteCount), "Oy sayısı");
+                Caption(view, nameof(AdminOyRiskOlcusu.VoterCount), "Oy kullanan kişi sayısı");
+                Caption(view, nameof(AdminOyRiskOlcusu.BusiestMinuteVoteCount), "En yoğun dakikadaki oy");
+                Caption(view, nameof(AdminOyRiskOlcusu.LargestRepeatedSelectionGroup), "En büyük tekrar grubu");
+                Caption(view, nameof(AdminOyRiskOlcusu.RepeatedSelectionGroups), "Tekrarlanan seçim grubu");
+                view.BestFitColumns();
+            }
             _voteSummary.Text = result.Summary + Environment.NewLine + Environment.NewLine + "Bu yalnızca anonim örüntü uyarısıdır; karar ve işlem admin tarafından verilir. Bilet/oy kayıtları otomatik değiştirilmez.";
         }
         catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Oy örüntüsü analizi alınamadı", MessageBoxButtons.OK, MessageBoxIcon.Error); }
         finally { if (!IsDisposed) _analyze.Enabled = true; }
+    }
+
+    private static void Caption(GridView view, string field, string caption)
+    {
+        if (view.Columns[field] is { } column) column.Caption = caption;
     }
 }

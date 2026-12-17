@@ -141,6 +141,30 @@ internal static class BackendApiClient
         await EnsureSuccess(response, cancellationToken);
     }
 
+    public static async Task<IReadOnlyList<AdminHesabiSatiri>> AdminlariGetirAsync(AdminOturumu session, CancellationToken cancellationToken = default)
+    {
+        using var request = Authenticated(HttpMethod.Get, "api/admin/admins", session);
+        using var response = await Http.SendAsync(request, cancellationToken);
+        await EnsureSuccess(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<List<AdminHesabiSatiri>>(cancellationToken: cancellationToken) ?? [];
+    }
+
+    public static async Task<IReadOnlyList<ToplulukUyesiSatiri>> ToplulukUyeleriniGetirAsync(AdminOturumu session, CancellationToken cancellationToken = default)
+    {
+        using var request = Authenticated(HttpMethod.Get, "api/admin/community/members", session);
+        using var response = await Http.SendAsync(request, cancellationToken);
+        await EnsureSuccess(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<List<ToplulukUyesiSatiri>>(cancellationToken: cancellationToken) ?? [];
+    }
+
+    public static async Task ToplulukUyesiniSanatciyaAtaAsync(AdminOturumu session, int uyeId, int sanatciId, CancellationToken cancellationToken = default)
+    {
+        using var request = Authenticated(HttpMethod.Put, $"api/admin/community/members/{uyeId}/artist", session);
+        request.Content = JsonContent.Create(new { artistId = sanatciId });
+        using var response = await Http.SendAsync(request, cancellationToken);
+        await EnsureSuccess(response, cancellationToken);
+    }
+
     public static async Task<IReadOnlyList<GrupBasvuruSatiri>> GrupBasvurulariniGetirAsync(AdminOturumu session, CancellationToken cancellationToken = default)
     {
         using var request = Authenticated(HttpMethod.Get, "api/admin/community/group-requests", session);
@@ -285,10 +309,12 @@ internal static class BackendApiClient
     private sealed record ArtistCoverSuggestionsResponse(string Suggestions);
 }
 
-internal sealed record GrupOzetSatiri(int Id, string Ad, string Tur, int KonserSayisi, int SarkiSayisi, int BiletSayisi, int OySayisi);
+internal sealed record GrupOzetSatiri(int Id, string Ad, string Tur, string Eposta, int KonserSayisi, int SarkiSayisi, int BiletSayisi, int OySayisi);
 internal sealed record YeniGrupYanit(int Id, string Ad, string? Email, bool InvitationEmailSent, string? TemporaryPassword, bool MustChangePasswordAtFirstLogin);
 public sealed record ArtistApiSession(string AccessToken, DateTime ExpiresAtUtc, int ArtistId, string Name, bool MustChangePasswordAtFirstLogin);
 internal sealed record AdminHesabiYanit(int Id, string Eposta, DateTime OlusturulduUtc);
+internal sealed record AdminHesabiSatiri(int Id, string Eposta, DateTime OlusturulduUtc, bool EtkinMi);
+internal sealed record ToplulukUyesiSatiri(int Id, string Eposta, DateTime OlusturulduUtc, string Rol, int? SanatciId, string? SanatciAdi, bool EtkinMi);
 internal sealed record AdminOyRiskYanit(string Summary, IReadOnlyList<AdminOyRiskOlcusu> Metrics);
 internal sealed record AdminOyRiskOlcusu(string Concert, int VoteCount, int VoterCount, int BusiestMinuteVoteCount, int LargestRepeatedSelectionGroup, int RepeatedSelectionGroups);
 internal sealed record VideoIncelemeSatiri(int Id, int KonserId, string? Concert, string? Artist, string Baslik, string IcerikTuru, long BoyutBayt, DateTime YuklenmeUtc, string AiRisk, string AiGerekce);

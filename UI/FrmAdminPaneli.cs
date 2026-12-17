@@ -13,12 +13,13 @@ public sealed class FrmAdminPaneli : XtraForm
     private readonly DbContextOptions<KonserDbContext> _options;
     private readonly GridControl _grid;
     private readonly GridView _view;
+    private readonly TemaGridKaydirma _gridScroll;
     private readonly MemoEdit _aiOutput;
     private readonly SimpleButton _addGroup;
     private readonly SimpleButton _refresh;
     private readonly SimpleButton _ai;
     private readonly SimpleButton _backup;
-    private readonly SimpleButton _addAdmin;
+    private readonly SimpleButton _accounts;
     private readonly SimpleButton _review;
     private readonly SimpleButton _logout;
     private readonly MemoEdit _chatHistory = new();
@@ -82,30 +83,30 @@ public sealed class FrmAdminPaneli : XtraForm
         _backup.Appearance.Options.UseFont = true;
         _backup.Appearance.Options.UseBackColor = true;
         _backup.Appearance.Options.UseForeColor = true;
-        _addAdmin = CreateButton("Admin ekle", 704, 112, "svgimages/actions/add.svg", Color.FromArgb(42, 38, 64));
+        _accounts = CreateButton("Hesaplar ve başvurular", 704, 184, "svgimages/actions/add.svg", Color.FromArgb(42, 38, 64));
         _logout = CreateButton("Çıkış", 552, 88, "svgimages/outlook%20inspired/close.svg", Color.FromArgb(42, 38, 64));
         _addGroup.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         _refresh.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         _ai.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         _backup.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        _addAdmin.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        _accounts.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         _logout.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         void PositionButtons()
         {
-            var compact = header.ClientSize.Width < 1120;
+            var compact = header.ClientSize.Width < 1500;
             var top = compact ? 72 : 32;
-            var headerHeight = compact ? 120 : 104;
+            var headerHeight = compact ? 128 : 104;
             if (header.Height != headerHeight) header.Height = headerHeight;
             title.Location = new Point(24, compact ? 8 : 16);
             subtitle.Location = new Point(24, compact ? 48 : 58);
             _logout.Location = new Point(header.ClientSize.Width - _logout.Width - 24, top);
-            _addAdmin.Location = new Point(_logout.Left - _addAdmin.Width - 8, top);
-            _backup.Location = new Point(_addAdmin.Left - _backup.Width - 8, top);
+            _accounts.Location = new Point(_logout.Left - _accounts.Width - 8, top);
+            _backup.Location = new Point(_accounts.Left - _backup.Width - 8, top);
             _ai.Location = new Point(_backup.Left - _ai.Width - 8, top);
             _refresh.Location = new Point(_ai.Left - _refresh.Width - 8, top);
             _addGroup.Location = new Point(_refresh.Left - _addGroup.Width - 8, top);
         }
-        header.Controls.AddRange([title, subtitle, _addGroup, _refresh, _ai, _backup, _addAdmin, _logout]);
+        header.Controls.AddRange([title, subtitle, _addGroup, _refresh, _ai, _backup, _accounts, _logout]);
         header.Resize += (_, _) => PositionButtons();
         PositionButtons();
 
@@ -120,13 +121,15 @@ public sealed class FrmAdminPaneli : XtraForm
         var assistantHint = new LabelControl { Text = "Setlist önerisi, şarkı sırası ve içerik kontrolü için sor.", Location = new Point(16, 40), Size = new Size(720, 24) };
         var quickPrompts = new[]
         {
-            "Duman konseri için 12 şarkılık setlist öner", "Oylama sonuçlarına göre bis şarkısı öner",
-            "Konser açıklaması yaz: maNga Zorlu PSM", "İncelenmesi gereken veya AI tarafından riskli işaretlenen videolar hangileri?"
+            "Duman konseri için 12 şarkılık setlist öner", "Oylamaya göre bis şarkısı öner",
+            "maNga Zorlu PSM için konser açıklaması yaz", "Riskli veya inceleme bekleyen videoları listele"
         };
         for (var i = 0; i < quickPrompts.Length; i++)
         {
             var prompt = quickPrompts[i];
             var button = new SimpleButton { Text = prompt, Location = new Point(16 + (i % 2) * 460, 72 + (i / 2) * 40), Size = new Size(448, 36) };
+            button.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
+            button.Appearance.Options.UseTextOptions = true;
             button.Click += async (_, _) => await AdminSohbetGonderAsync(prompt);
             assistant.Controls.Add(button);
         }
@@ -176,15 +179,17 @@ public sealed class FrmAdminPaneli : XtraForm
         body.Controls.Add(_aiOutput);
         body.Controls.Add(assistant);
         body.Controls.Add(reviewBar);
+        _gridScroll = new TemaGridKaydirma(body, _grid, _view);
         Controls.Add(body);
         Controls.Add(header);
+        FormClosed += (_, _) => _gridScroll.Dispose();
         UiTheme.Apply(this);
 
         _addGroup.Click += async (_, _) => await CreateGroupAsync();
         _refresh.Click += async (_, _) => await RefreshDataAsync();
         _ai.Click += async (_, _) => await AskAiAsync();
         _backup.Click += async (_, _) => await VeritabaniYedeginiDisariAktarAsync();
-        _addAdmin.Click += async (_, _) => await AdminHesabiEkleAsync();
+        _accounts.Click += (_, _) => NavigateToPage?.Invoke(new FrmAdminHesapYonetimi(_session));
         _logout.Click += async (_, _) => await LogoutAsync();
         Load += async (_, _) => await RefreshDataAsync();
     }
@@ -214,11 +219,24 @@ public sealed class FrmAdminPaneli : XtraForm
             _grid.DataSource = await BackendApiClient.GruplariGetirAsync(_session);
             _view.BestFitColumns();
             if (_view.Columns[nameof(GrupOzetSatiri.Id)] is { } idColumn) idColumn.Visible = false;
+            if (_view.Columns[nameof(GrupOzetSatiri.Eposta)] is { } emailColumn) emailColumn.Visible = false;
+            SetColumnCaption(nameof(GrupOzetSatiri.Ad), "Sanatçı / grup");
+            SetColumnCaption(nameof(GrupOzetSatiri.Tur), "Tür");
+            SetColumnCaption(nameof(GrupOzetSatiri.KonserSayisi), "Konser sayısı");
+            SetColumnCaption(nameof(GrupOzetSatiri.SarkiSayisi), "Şarkı sayısı");
+            SetColumnCaption(nameof(GrupOzetSatiri.BiletSayisi), "Bilet sayısı");
+            SetColumnCaption(nameof(GrupOzetSatiri.OySayisi), "Oy sayısı");
+            _view.BestFitColumns();
         }
         catch (Exception ex)
         {
             KonserMesajKutusu.Show(ex.Message, "Yönetim verileri yüklenemedi", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
+    }
+
+    private void SetColumnCaption(string fieldName, string caption)
+    {
+        if (_view.Columns[fieldName] is { } column) column.Caption = caption;
     }
 
     private async Task CreateGroupAsync()
@@ -340,22 +358,6 @@ public sealed class FrmAdminPaneli : XtraForm
             KonserMesajKutusu.Show(ex.Message, "Yedek dışa aktarılamadı", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         finally { if (!IsDisposed) _backup.Enabled = true; }
-    }
-
-    private async Task AdminHesabiEkleAsync()
-    {
-        try
-        {
-            OturumuDogrula();
-            using var dialog = new AdminHesabiDialog();
-            if (dialog.ShowDialog(this) != DialogResult.OK) return;
-            var account = await BackendApiClient.AdminHesabiOlusturAsync(_session, dialog.Eposta, dialog.Sifre);
-            KonserMesajKutusu.Show($"Admin hesabı oluşturuldu: {account.Eposta}", "Admin eklendi");
-        }
-        catch (Exception ex)
-        {
-            KonserMesajKutusu.Show(ex.Message, "Admin hesabı oluşturulamadı", MessageBoxButtons.OK, MessageBoxIcon.Error);
-        }
     }
 
     private async Task LogoutAsync()
