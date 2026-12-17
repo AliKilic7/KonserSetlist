@@ -18,7 +18,7 @@ internal sealed class FrmUyeProfili : XtraForm
         // Back navigation comes from the app's top bar; the header band is the
         // same one used by every content page.
         var header = SayfaDuzeni.BaslikBandi("Hesabım", "Üye profili", session.Email);
-        var body = new KonserArkaPlanPanel { Dock = DockStyle.Fill };
+        var body = new KonserArkaPlanPanel();
 
         var card = new GlassCardPanel { Size = new Size(480, 200) };
         var light = new SimpleButton { Text = "Açık tema" };
@@ -95,7 +95,9 @@ internal sealed class FrmUyeProfili : XtraForm
         }
         body.Resize += (_, _) => LayoutCards();
         card.SizeChanged += (_, _) => LayoutCards();
-        Controls.Add(body);
+        // Scrolls on short windows so the application button stays reachable
+        // (32 top + theme card + 24 gap + application card + 32 bottom).
+        Controls.Add(SayfaDuzeni.KaydirilabilirGovde(body, 480));
         Controls.Add(header);
         MarkSelection();
         UiTheme.Apply(this);

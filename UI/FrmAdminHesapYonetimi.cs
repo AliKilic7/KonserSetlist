@@ -44,7 +44,8 @@ internal sealed class FrmAdminHesapYonetimi : XtraForm
         adminTab.Controls.Add(GridCard(_admins));
         adminTab.Controls.Add(SayfaDuzeni.AracCubugu([refreshAdmins], [addAdmin]));
 
-        (_members, _memberView) = CreateGrid();
+        // Only the user list gets a search (filter) row; it can grow long.
+        (_members, _memberView) = CreateGrid(filterRow: true);
         _artistChoice = new LookUpEdit { Width = 320 };
         _artistChoice.Properties.NullText = "Aynı e-postaya bağlı sanatçıyı seçin";
         _artistChoice.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
@@ -85,12 +86,12 @@ internal sealed class FrmAdminHesapYonetimi : XtraForm
         };
     }
 
-    private static (GridControl Grid, GridView View) CreateGrid()
+    private static (GridControl Grid, GridView View) CreateGrid(bool filterRow = false)
     {
         var grid = new GridControl { Dock = DockStyle.Fill };
         var view = new GridView(grid)
         {
-            OptionsView = { ShowGroupPanel = false, ShowIndicator = false, ShowVerticalLines = DevExpress.Utils.DefaultBoolean.False, ShowAutoFilterRow = true },
+            OptionsView = { ShowGroupPanel = false, ShowIndicator = false, ShowVerticalLines = DevExpress.Utils.DefaultBoolean.False, ShowAutoFilterRow = filterRow },
             OptionsBehavior = { Editable = false, ReadOnly = true }
         };
         grid.MainView = view;
