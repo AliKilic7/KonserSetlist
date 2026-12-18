@@ -1,0 +1,37 @@
+<Project>
+  <!--
+    Uygulama sürümü (Çal Bakalım). Tek kaynak burasıdır; masaüstü, API ve testler aynı sürümü taşır.
+
+    - main'e her birleştirmede .github/workflows/paket.yml değişikliğin büyüklüğüne göre yeni sürümü
+      (major / minor / patch) hesaplar ve "vX.Y.Z" git etiketini atar.
+    - Derlemede (Baslat.cmd, Visual Studio, dotnet build) bu commit'e kadarki en yüksek "vX.Y.Z" etiketi okunur ve
+      exe'nin sürümü o olur. git yoksa ya da hiç etiket yoksa aşağıdaki SurumTaban kullanılır.
+    - Zip paketi (tools/paketle.ps1) sürümü -p:Version=... ile açıkça verir; o zaman etiket okunmaz.
+  -->
+  <PropertyGroup>
+    <SurumTaban>1.2.1</SurumTaban>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Version Condition="'$(Version)' == ''">$(SurumTaban)</Version>
+  </PropertyGroup>
+
+  <Target Name="SurumuGitEtiketindenAl"
+          BeforeTargets="GetAssemblyVersion;GenerateAssemblyInfo;GenerateNuspec"
+          Condition="'$(Version)' == '$(SurumTaban)'">
+    <Exec Command="git tag --merged HEAD --sort=-v:refname --list &quot;v*.*.*&quot;"
+          WorkingDirectory="$(MSBuildThisFileDirectory)"
+          ConsoleToMSBuild="true" IgnoreExitCode="true" StandardOutputImportance="low" StandardErrorImportance="low"
+          EchoOff="true" ContinueOnError="true">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_SurumEtiketleri" />
+      <Output TaskParameter="ExitCode" PropertyName="_SurumGitCikis" />
+    </Exec>
+    <PropertyGroup Condition="'$(_SurumGitCikis)' == '0'">
+      <_SurumEtiketi>$([System.Text.RegularExpressions.Regex]::Match('$(_SurumEtiketleri)', '^v\d+\.\d+\.\d+(?=;|$)').Value)</_SurumEtiketi>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(_SurumEtiketi)' != ''">
+      <Version>$(_SurumEtiketi.Substring(1))</Version>
+      <AssemblyVersion>$(Version).0</AssemblyVersion>
+      <FileVersion>$(Version).0</FileVersion>
+      <InformationalVersion>$(Version)</InformationalVersion>
+    </PropertyGroup>
+  </Target>
+</Project>
