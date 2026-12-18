@@ -61,7 +61,7 @@ $env:KONSER_SETLIST_DATA_DIR = "$env:LOCALAPPDATA\KonserSetlist-Demo"
 
 ## DevExpress lisansı olanlar için tek tıkla açma
 
-Bilgisayarında DevExpress lisansı olan biri (ör. ders hocası) depoyu indirip (**Code → Download ZIP** ya da `git clone`) klasördeki `Baslat.cmd` dosyasına çift tıklayabilir. Betik .NET 10 SDK'yı kontrol eder (yoksa winget ile kurmayı önerir), DevExpress lisans anahtarının yerini kontrol eder, uygulamayı derler ve açar. DevExpress paketleri NuGet'ten iner ve kişinin kendi lisansıyla derlenir; depo DevExpress dosyası içermez.
+Bilgisayarında DevExpress lisansı olan biri (ör. ders hocası) yalnızca `Baslat.cmd` dosyasını indirip çift tıklayabilir; depoyu (**Code → Download ZIP** ya da `git clone`) indirdiyse klasördeki `Baslat.cmd` de aynı işi yapar. Betik tek başına çalıştırıldığında güncel kaynak kodu GitHub'dan `%LOCALAPPDATA%\CalBakalim\kaynak` klasörüne indirir. .NET 10 veya üstü bir SDK arar (yoksa kendiliğinden kurar), DevExpress lisans anahtarının yerini kontrol eder, uygulamayı derler ve açar. DevExpress paketleri NuGet'ten iner ve kişinin kendi lisansıyla derlenir; depo DevExpress dosyası içermez.
 
 ## Kolay kurulum (zip)
 
