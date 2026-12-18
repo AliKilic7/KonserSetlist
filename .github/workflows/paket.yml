@@ -17,6 +17,7 @@ on:
     paths:
       - 'CalBakalim.csproj'
       - 'Program.cs'
+      - 'Directory.Build.props'
       - 'Backend/KonserSetlist.Api.csproj'
       - 'Properties/PublishProfiles/**'
       - 'tools/paketle.ps1'
@@ -101,7 +102,12 @@ jobs:
             else { $artis = 'patch'; $neden = 'düzeltme / küçük değişiklik' }
           }
 
-          if (-not $sonEtiket) { $yeni = '1.0.0'; $artis = 'ilk sürüm'; $neden = 'önceki sürüm etiketi yok' }
+          if (-not $sonEtiket) {
+            # İlk etiket: Directory.Build.props'taki taban sürüm (main'e o güne kadar girenleri sayar).
+            $yeni = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.SurumTaban | Where-Object { $_ } | Select-Object -First 1
+            if (-not $yeni) { $yeni = '1.0.0' }
+            $artis = 'ilk etiket'; $neden = 'önceki sürüm etiketi yok; Directory.Build.props taban sürümü'
+          }
           else {
             switch ($artis) {
               'major' { $yeni = "$($parca[0] + 1).0.0" }
@@ -123,6 +129,21 @@ jobs:
           $zip = Join-Path $PWD "release/CalBakalim-$surum-win-x64.zip"
           if (-not (Test-Path $zip)) { throw "Zip oluşmadı: $zip" }
           "zip=$zip" >> $env:GITHUB_OUTPUT
+
+      # Sürüm etiketi zip yayımlanmasa da atılır: etikette DevExpress dosyası yoktur ve
+      # Baslat.cmd / Visual Studio ile yapılan derlemeler sürümü bu etiketten okur (Directory.Build.props).
+      - name: Sürüm etiketini at
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          SURUM: ${{ steps.surum.outputs.surum }}
+        run: |
+          $etiket = "v$env:SURUM"
+          if (git tag --list $etiket) { Write-Output "$etiket zaten var."; exit 0 }
+          git tag $etiket '${{ github.sha }}'
+          git push origin $etiket
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Output "::notice title=Yeni sürüm::$etiket"
 
       - name: GitHub Releases'e yayımla
         if: github.event_name != 'pull_request'
