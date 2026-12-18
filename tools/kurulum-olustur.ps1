@@ -1,0 +1,56 @@
+﻿<#
+.SYNOPSIS
+    Çal Bakalım için Windows kurulum dosyasını (setup .exe) üretir.
+
+.DESCRIPTION
+    1. tools\paketle.ps1 ile uygulamayı ve yerel API'yi kendi .NET çalışma zamanıyla
+       (self-contained, win-x64) publish\CalBakalim-zip klasörüne yayımlar; gizli
+       bilgi taşıyabilecek dosyaları ayıklar.
+    2. tools\kurulum\CalBakalim.iss betiğini Inno Setup 6 (ISCC.exe) ile derler.
+    Çıktı: release\CalBakalim-<sürüm>-Kurulum.exe
+
+    Inno Setup kurulu değilse: winget install --id JRSoftware.InnoSetup -e
+
+    DİKKAT: Kurulum dosyası DevExpress DLL'lerini içerir. DevExpress deneme (trial)
+    lisansı bu dosyaların dağıtılmasına izin vermez; dosyayı herkese açık bir yere
+    (GitHub Releases vb.) koymayın.
+
+.EXAMPLE
+    pwsh tools/kurulum-olustur.ps1 -Surum 1.0.0
+#>
+[CmdletBinding()]
+param(
+    [string]$Surum = '1.0.0',
+    [string]$CiktiKlasoru = 'release'
+)
+
+$ErrorActionPreference = 'Stop'
+if ($Surum -notmatch '^\d+\.\d+\.\d+$') { throw "Sürüm X.Y.Z biçiminde olmalı (ör. 1.0.0): '$Surum'" }
+
+$kok = Split-Path -Parent $PSScriptRoot
+
+$iscc = @(
+    (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source,
+    "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe",
+    "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+    "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+if (-not $iscc) { throw 'Inno Setup 6 bulunamadı. Kurmak için: winget install --id JRSoftware.InnoSetup -e' }
+
+# Zip yerine yalnız yayımlama klasörü gerekiyor; paketle.ps1 zip'i de üretir, zararı yok.
+& (Join-Path $PSScriptRoot 'paketle.ps1') -Surum $Surum -CiktiKlasoru $CiktiKlasoru | Out-Host
+if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw 'paketle.ps1 başarısız oldu.' }
+
+$kaynak = Join-Path $kok 'publish\CalBakalim-zip'
+$cikti = Join-Path $kok $CiktiKlasoru
+$betik = Join-Path $PSScriptRoot 'kurulum\CalBakalim.iss'
+
+Write-Host "==> Kurulum dosyası derleniyor ($iscc)"
+& $iscc "/DSurum=$Surum" "/DKaynak=$kaynak" "/DCikti=$cikti" $betik | Out-Host
+if ($LASTEXITCODE -ne 0) { throw "ISCC $LASTEXITCODE koduyla çıktı." }
+
+$setup = Join-Path $cikti "CalBakalim-$Surum-Kurulum.exe"
+if (-not (Test-Path $setup)) { throw "Beklenen kurulum dosyası oluşmadı: $setup" }
+$boyutMb = [math]::Round((Get-Item $setup).Length / 1MB, 1)
+Write-Host "==> Hazır: $setup ($boyutMb MB)"
+Write-Output $setup

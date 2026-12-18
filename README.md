@@ -63,6 +63,18 @@ $env:KONSER_SETLIST_DATA_DIR = "$env:LOCALAPPDATA\KonserSetlist-Demo"
 
 Bilgisayarında DevExpress lisansı olan biri (ör. ders hocası) depoyu indirip (**Code → Download ZIP** ya da `git clone`) klasördeki `Baslat.cmd` dosyasına çift tıklayabilir. Betik .NET 10 SDK'yı kontrol eder (yoksa winget ile kurmayı önerir), DevExpress lisans anahtarının yerini kontrol eder, uygulamayı derler ve açar. DevExpress paketleri NuGet'ten iner ve kişinin kendi lisansıyla derlenir; depo DevExpress dosyası içermez.
 
+## Kurulum dosyası (setup.exe)
+
+`CalBakalim-<sürüm>-Kurulum.exe` Türkçe bir kurulum sihirbazıdır: yönetici izni istemez, uygulamayı kullanıcının kendi klasörüne (`%LOCALAPPDATA%\Programs\Cal Bakalim`) kurar, Başlat menüsüne ve isteğe bağlı olarak masaüstüne kısayol ekler, Windows "Uygulamalar" listesinden kaldırılabilir. Veriler `%LOCALAPPDATA%\KonserSetlist` içinde kalır, kaldırmada silinmez.
+
+Üretmek için (Windows, .NET 10 SDK ve [Inno Setup 6](https://jrsoftware.org/isinfo.php) gerekir; `winget install --id JRSoftware.InnoSetup -e`):
+
+```powershell
+pwsh tools/kurulum-olustur.ps1 -Surum 1.0.0
+```
+
+Çıktı `release\CalBakalim-1.0.0-Kurulum.exe` olur. Betik önce `tools/paketle.ps1` ile uygulamayı ve yerel API'yi yayımlar, ardından `tools/kurulum/CalBakalim.iss` betiğini derler. Kurulum dosyası DevExpress DLL'lerini içerdiği için herkese açık bir yere (GitHub Releases vb.) konmaz; DevExpress deneme lisansı bu dosyaların dağıtımına izin vermez.
+
 ## Kolay kurulum (zip)
 
 Yazılım bilmeyen kullanıcılar için: [Releases](https://github.com/AliKilic7/KonserSetlist/releases) sayfasından en yeni `CalBakalim-<sürüm>-win-x64.zip` dosyasını indirin, sağ tıklayıp **Tümünü ayıkla** deyin ve çıkan klasördeki `CalBakalim.exe` dosyasına çift tıklayın. Paket .NET çalışma zamanını içinde taşır; Windows 10/11 (64 bit) dışında hiçbir kurulum gerekmez. Zip içindeki `KURULUM-OKU.txt` ilk açılış ve deneme biletleri hakkında kısa bilgi verir.
