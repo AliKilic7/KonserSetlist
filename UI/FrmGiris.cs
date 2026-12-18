@@ -315,6 +315,52 @@ public partial class FrmGiris : XtraForm
         UiTheme.Apply(themeBtn);
         themeBtn.ToolTip = dark ? "Açık temaya geç" : "Koyu temaya geç";
         themeBtn.AccessibleDescription = themeBtn.ToolTip;
+        LogoyuTemayaUyarla(dark);
+    }
+
+    private Image? _logoLight;
+    private Image? _logoDark;
+
+    /// <summary>
+    /// The wordmark is white lettering on a red plate. In dark mode the lettering
+    /// turns black so the red plate reads as the brand mark on the anthracite bar.
+    /// </summary>
+    private void LogoyuTemayaUyarla(bool dark)
+    {
+        _logoLight ??= brandLogo.Image;
+        if (_logoLight is null) return;
+        _logoDark ??= SiyahYaziliLogo(_logoLight);
+        brandLogo.Image = dark ? _logoDark : _logoLight;
+    }
+
+    private static Bitmap SiyahYaziliLogo(Image source)
+    {
+        var bitmap = new Bitmap(source);
+        var data = bitmap.LockBits(new Rectangle(0, 0, bitmap.Width, bitmap.Height),
+            System.Drawing.Imaging.ImageLockMode.ReadWrite, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        try
+        {
+            var bytes = new byte[data.Stride * data.Height];
+            System.Runtime.InteropServices.Marshal.Copy(data.Scan0, bytes, 0, bytes.Length);
+            for (var i = 0; i < bytes.Length; i += 4)
+            {
+                // BGRA. The red plate has low green; white lettering (and its
+                // anti-aliased edge) has high green. Fade lettering toward black.
+                var green = bytes[i + 1];
+                var t = Math.Clamp((green - 40) / 200f, 0f, 1f);
+                if (t <= 0f) continue;
+                var keep = 1 - t;
+                bytes[i] = (byte)(30 * keep);
+                bytes[i + 1] = (byte)(26 * keep);
+                bytes[i + 2] = (byte)(210 * keep);
+            }
+            System.Runtime.InteropServices.Marshal.Copy(bytes, 0, data.Scan0, bytes.Length);
+        }
+        finally
+        {
+            bitmap.UnlockBits(data);
+        }
+        return bitmap;
     }
 
     private void PositionHeaderActions()
