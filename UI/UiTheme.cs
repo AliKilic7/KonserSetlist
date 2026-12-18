@@ -134,15 +134,28 @@ internal static class UiTheme
         panel.LookAndFeel.UseDefaultLookAndFeel = false;
         panel.LookAndFeel.Style = LookAndFeelStyle.Flat;
         var color = panel.Appearance.Options.UseBackColor ? panel.Appearance.BackColor : panel.BackColor;
-        if (color.A == 0)
+        // Transparent rows inside a card (dialog button bars, card toolbars) take
+        // the card surface; elsewhere they take the page canvas. A transparent
+        // panel reads back the inherited canvas colour, which showed as a darker
+        // band beside the buttons in dark mode.
+        var insideCard = IsInsideCard(panel);
+        if (color.A == 0 || insideCard && ColorsAreClose(color, Background))
         {
-            panel.BackColor = Background;
-            panel.Appearance.BackColor = Background;
+            var fill = insideCard ? Surface : Background;
+            panel.BackColor = fill;
+            panel.Appearance.BackColor = fill;
             panel.Appearance.Options.UseBackColor = true;
             return;
         }
         panel.Appearance.BackColor = NormalizeSurface(color);
         panel.Appearance.Options.UseBackColor = true;
+    }
+
+    private static bool IsInsideCard(Control control)
+    {
+        for (var parent = control.Parent; parent is not null and not Form; parent = parent.Parent)
+            if (parent is GlassCardPanel) return true;
+        return false;
     }
 
     private static void NormalizeLegacyPalette(Control control)

@@ -132,7 +132,8 @@ partial class FrmSanatciPaneli
             var switchesX = stacked ? 0 : switchesLeft;
             oylamaAcik.SetBounds(switchesX, switchesTop, S(160), S(28));
             esitOylarinTamaminiDahilEt.SetBounds(stacked ? switchesX + S(168) : switchesX, stacked ? switchesTop : switchesTop + S(36), S(280), S(28));
-            var actionsBelow = stacked && width < S(840);
+            // Switch row (160 + 8 + 280) and the decision buttons must not overlap.
+            var actionsBelow = stacked && width < S(448) + S(24) + actionsWidth;
             var actionsTop = actionsBelow ? switchesTop + S(28) + S(12) : stacked ? tileHeight + S(16) : S(16);
             setlistKesinlestir.SetBounds(width - S(200), actionsTop, S(200), S(40));
             sarkiCalindiIsaretle.SetBounds(width - S(176), actionsTop, S(176), S(40));
@@ -159,6 +160,8 @@ partial class FrmSanatciPaneli
         oylamaSaatleriVazgec.Enabled = false;
         oylamaDurumLabel = SayfaDuzeni.Etiket("Oylama durumu", SayfaDuzeni.NotYazisi, Color.FromArgb(104, 104, 104), 20);
         oylamaDurumLabel.Width = 280;
+        // Right-hand toolbar label: flush with the buttons' right edge.
+        oylamaDurumLabel.Appearance.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Far;
         var scheduleLabel = SayfaDuzeni.Etiket("Oylama saatleri", SayfaDuzeni.AlanEtiketiYazisi, Color.FromArgb(20, 20, 20), 20);
         scheduleLabel.Width = 120;
         var scheduleRow = SayfaDuzeni.AracCubugu([scheduleLabel, oylamaBaslangicDuzenle, oylamaBitisDuzenle, oylamaSaatleriKaydet, oylamaSaatleriVazgec], [oylamaDurumLabel]);
@@ -308,7 +311,7 @@ partial class FrmSanatciPaneli
         UiTheme.Apply(this);
     }
 
-    /// <summary>Places a fixed-width form card at the top-left of a scrollable tab page.</summary>
+    /// <summary>Centres a fixed-width form card horizontally at the top of a scrollable tab page.</summary>
     private static XtraScrollableControl OrtaliKartAlani(GlassCardPanel card, int maxWidth)
     {
         var host = new XtraScrollableControl { Dock = DockStyle.Fill, AlwaysScrollActiveControlIntoView = false };
@@ -319,7 +322,8 @@ partial class FrmSanatciPaneli
         {
             var scrollbar = host.VerticalScroll.Visible ? SystemInformation.VerticalScrollBarWidth : 0;
             card.Width = Math.Min(SayfaDuzeni.Olcekle(host, maxWidth), Math.Max(SayfaDuzeni.Olcekle(host, 320), host.ClientSize.Width - scrollbar));
-            card.Location = new Point(host.AutoScrollPosition.X, host.AutoScrollPosition.Y);
+            var free = host.ClientSize.Width - scrollbar - card.Width;
+            card.Location = new Point(host.AutoScrollPosition.X + Math.Max(0, free / 2), host.AutoScrollPosition.Y);
         }
         host.Resize += (_, _) => Layout();
         host.DpiChangedAfterParent += (_, _) => Layout();

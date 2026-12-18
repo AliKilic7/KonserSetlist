@@ -86,8 +86,10 @@ internal sealed class FrmUyeProfili : XtraForm
         body.Controls.Add(applicationCard);
         void LayoutCards()
         {
-            var left = SayfaDuzeni.Olcekle(body, SayfaDuzeni.SayfaKenari);
-            var width = Math.Min(SayfaDuzeni.Olcekle(body, 560), body.ClientSize.Width - 2 * left);
+            var margin = SayfaDuzeni.Olcekle(body, SayfaDuzeni.SayfaKenari);
+            var width = Math.Min(SayfaDuzeni.Olcekle(body, 560), body.ClientSize.Width - 2 * margin);
+            // The card column sits in the middle of the page, like the sign-in screens.
+            var left = Math.Max(margin, (body.ClientSize.Width - width) / 2);
             card.Width = width;
             card.Location = new Point(left, SayfaDuzeni.Olcekle(body, SayfaDuzeni.Bosluk4));
             applicationCard.Width = width;
