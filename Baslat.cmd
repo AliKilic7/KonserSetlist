@@ -28,8 +28,10 @@ function SdkVarMi {
     }
     return $false
 }
-function Indir([string]$adres, [string]$hedef) {
-    # Invoke-WebRequest indirirken ekranda hiçbir şey göstermiyor; bu yüzden ilerlemeyi kendimiz yazıyoruz.
+function Indir([string]$adres, [string]$hedef, [long]$tahmin) {
+    # Invoke-WebRequest indirirken ekranda hiçbir şey göstermiyor; bu yüzden dolan bir çubuk çiziyoruz.
+    # GitHub arşivin toplam boyutunu bildirmediği için çubuk $tahmin'e (son indirmenin boyutu) göre dolar;
+    # indirme bitmeden %99'u geçmez, bitince %100 olur. İnen bayt sayısını döndürür.
     # Bağlantı 30 saniye boyunca hiç veri getirmezse hata verir; çağıran taraf eski kopyayla devam eder.
     $istek = [Net.HttpWebRequest]::Create($adres)
     $istek.Timeout = 30000
@@ -37,7 +39,7 @@ function Indir([string]$adres, [string]$hedef) {
     $istek.UserAgent = 'CalBakalim-Baslat'
     $yanit = $istek.GetResponse()
     try {
-        $toplam = $yanit.ContentLength
+        $toplam = if ($yanit.ContentLength -gt 0) { $yanit.ContentLength } else { $tahmin }
         $giris = $yanit.GetResponseStream()
         $cikis = [IO.File]::Create($hedef)
         try {
@@ -45,27 +47,22 @@ function Indir([string]$adres, [string]$hedef) {
             $inen = 0L
             $saat = [Diagnostics.Stopwatch]::StartNew()
             $sonYazim = -1000
-            $donen = '|', '/', '-', '\'
-            $adim = 0
+            $genislik = 30
             $yaz = {
-                $mb = '{0:N1} MB' -f ($inen / 1MB)
-                $sure = [int]$saat.Elapsed.TotalSeconds
-                if ($toplam -gt 0) {
-                    $yuzde = [int](100 * $inen / $toplam)
-                    $dolu = [int]($yuzde / 5)
-                    $satir = "  [{0}{1}] %{2}  {3}  {4} sn" -f ('#' * $dolu), ('.' * (20 - $dolu)), $yuzde, $mb, $sure
-                } else {
-                    $satir = "  {0} {1} indirildi  {2} sn" -f $donen[$adim % 4], $mb, $sure
-                }
-                [Console]::Write("`r" + $satir.PadRight(60))
+                param([bool]$bitti)
+                $yuzde = if ($bitti) { 100 } else { [Math]::Min(99, [int](100 * $inen / $toplam)) }
+                $dolu = [int]($genislik * $yuzde / 100)
+                $satir = "  {0}{1} %{2,-3}  {3:N1} MB  {4} sn" -f ([string][char]0x2588 * $dolu), ([string][char]0x2591 * ($genislik - $dolu)), $yuzde, ($inen / 1MB), [int]$saat.Elapsed.TotalSeconds
+                [Console]::Write("`r" + $satir.PadRight(70))
             }
             while (($okunan = $giris.Read($tampon, 0, $tampon.Length)) -gt 0) {
                 $cikis.Write($tampon, 0, $okunan)
                 $inen += $okunan
-                if ($saat.ElapsedMilliseconds - $sonYazim -ge 200) { $adim++; & $yaz; $sonYazim = $saat.ElapsedMilliseconds }
+                if ($saat.ElapsedMilliseconds - $sonYazim -ge 200) { & $yaz $false; $sonYazim = $saat.ElapsedMilliseconds }
             }
-            & $yaz
+            & $yaz $true
             [Console]::WriteLine()
+            return $inen
         } finally {
             $cikis.Dispose()
             $giris.Dispose()
@@ -99,7 +96,11 @@ if (Test-Path -LiteralPath (Join-Path $betikKlasoru 'CalBakalim.csproj')) {
         New-Item -ItemType Directory -Force -Path $kok | Out-Null
         $zip = Join-Path $kok 'kaynak.zip'
         $acilan = Join-Path $kok 'kaynak-yeni'
-        Indir 'https://github.com/AliKilic7/KonserSetlist/archive/refs/heads/main.zip' $zip
+        $boyutDosyasi = Join-Path $kok 'son-indirme-boyutu.txt'
+        $tahmin = 6MB
+        try { $kayitli = [long](Get-Content -LiteralPath $boyutDosyasi -ErrorAction Stop | Select-Object -First 1); if ($kayitli -gt 0) { $tahmin = $kayitli } } catch { }
+        $inen = Indir 'https://github.com/AliKilic7/KonserSetlist/archive/refs/heads/main.zip' $zip $tahmin
+        Set-Content -LiteralPath $boyutDosyasi -Value $inen -ErrorAction SilentlyContinue
         Write-Host '  [i] Dosyalar açılıyor...'
         if (Test-Path -LiteralPath $acilan) { Remove-Item -LiteralPath $acilan -Recurse -Force -ErrorAction Stop }
         Expand-Archive -LiteralPath $zip -DestinationPath $acilan -Force -ErrorAction Stop
