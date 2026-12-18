@@ -265,9 +265,14 @@ partial class FrmSanatciPaneli
         yeniKonserTarihi.Properties.EditFormat.FormatString = "dd.MM.yyyy";
         yeniOylamaBaslangic = CreateVotingDateEdit("Başlangıç (yerel saat)");
         yeniOylamaBitis = CreateVotingDateEdit("Bitiş (yerel saat)");
-        yeniKonserLimiti = new SpinEdit { EditValue = 15 };
+        yeniKonserLimiti = new SpinEdit();
         yeniKonserLimiti.Properties.MinValue = 1;
         yeniKonserLimiti.Properties.MaxValue = 50;
+        // Set after the range: the int EditValue given before it showed as 1.
+        yeniKonserLimiti.Value = 15;
+        // Numbers start at the left edge like the other fields in this card.
+        yeniKonserLimiti.Properties.Appearance.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Near;
+        yeniKonserLimiti.Properties.Appearance.Options.UseTextOptions = true;
         konserOlustur = MakeButton("Konseri oluştur", 200, primary: true);
         var concertCard = new GlassCardPanel { Location = Point.Empty, Size = new Size(560, 640) };
         new DikeyYigin(concertCard)
