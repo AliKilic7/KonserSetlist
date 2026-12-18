@@ -28,6 +28,52 @@ function SdkVarMi {
     }
     return $false
 }
+function Indir([string]$adres, [string]$hedef) {
+    # Invoke-WebRequest indirirken ekranda hiçbir şey göstermiyor; bu yüzden ilerlemeyi kendimiz yazıyoruz.
+    # Bağlantı 30 saniye boyunca hiç veri getirmezse hata verir; çağıran taraf eski kopyayla devam eder.
+    $istek = [Net.HttpWebRequest]::Create($adres)
+    $istek.Timeout = 30000
+    $istek.ReadWriteTimeout = 30000
+    $istek.UserAgent = 'CalBakalim-Baslat'
+    $yanit = $istek.GetResponse()
+    try {
+        $toplam = $yanit.ContentLength
+        $giris = $yanit.GetResponseStream()
+        $cikis = [IO.File]::Create($hedef)
+        try {
+            $tampon = New-Object byte[] 65536
+            $inen = 0L
+            $saat = [Diagnostics.Stopwatch]::StartNew()
+            $sonYazim = -1000
+            $donen = '|', '/', '-', '\'
+            $adim = 0
+            $yaz = {
+                $mb = '{0:N1} MB' -f ($inen / 1MB)
+                $sure = [int]$saat.Elapsed.TotalSeconds
+                if ($toplam -gt 0) {
+                    $yuzde = [int](100 * $inen / $toplam)
+                    $dolu = [int]($yuzde / 5)
+                    $satir = "  [{0}{1}] %{2}  {3}  {4} sn" -f ('#' * $dolu), ('.' * (20 - $dolu)), $yuzde, $mb, $sure
+                } else {
+                    $satir = "  {0} {1} indirildi  {2} sn" -f $donen[$adim % 4], $mb, $sure
+                }
+                [Console]::Write("`r" + $satir.PadRight(60))
+            }
+            while (($okunan = $giris.Read($tampon, 0, $tampon.Length)) -gt 0) {
+                $cikis.Write($tampon, 0, $okunan)
+                $inen += $okunan
+                if ($saat.ElapsedMilliseconds - $sonYazim -ge 200) { $adim++; & $yaz; $sonYazim = $saat.ElapsedMilliseconds }
+            }
+            & $yaz
+            [Console]::WriteLine()
+        } finally {
+            $cikis.Dispose()
+            $giris.Dispose()
+        }
+    } finally {
+        $yanit.Close()
+    }
+}
 function YolYenile {
     $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
 }
@@ -53,7 +99,8 @@ if (Test-Path -LiteralPath (Join-Path $betikKlasoru 'CalBakalim.csproj')) {
         New-Item -ItemType Directory -Force -Path $kok | Out-Null
         $zip = Join-Path $kok 'kaynak.zip'
         $acilan = Join-Path $kok 'kaynak-yeni'
-        Invoke-WebRequest -Uri 'https://github.com/AliKilic7/KonserSetlist/archive/refs/heads/main.zip' -OutFile $zip -UseBasicParsing -ErrorAction Stop
+        Indir 'https://github.com/AliKilic7/KonserSetlist/archive/refs/heads/main.zip' $zip
+        Write-Host '  [i] Dosyalar açılıyor...'
         if (Test-Path -LiteralPath $acilan) { Remove-Item -LiteralPath $acilan -Recurse -Force -ErrorAction Stop }
         Expand-Archive -LiteralPath $zip -DestinationPath $acilan -Force -ErrorAction Stop
         $ic = Get-ChildItem -LiteralPath $acilan -Directory | Select-Object -First 1
@@ -64,6 +111,7 @@ if (Test-Path -LiteralPath (Join-Path $betikKlasoru 'CalBakalim.csproj')) {
         Get-ChildItem -LiteralPath $ic.FullName -Force | Move-Item -Destination $kaynak -Force -ErrorAction Stop
         Remove-Item -LiteralPath $acilan, $zip -Recurse -Force -ErrorAction SilentlyContinue
     } catch {
+        [Console]::WriteLine()
         if (-not (Test-Path -LiteralPath (Join-Path $kaynak 'CalBakalim.csproj'))) {
             Hata "Kaynak kod indirilemedi ($($_.Exception.Message)). İnternet bağlantısını kontrol edip Baslat.cmd'yi yeniden açın."
         }
