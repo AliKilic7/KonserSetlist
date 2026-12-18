@@ -117,6 +117,8 @@ Masaüstü uygulamasına ek olarak aynı API, tarayıcıda çalışan bir web s�
 - **Sanatçı paneli:** e-postayla giriş, ilk girişte şifre değişimi, konser özetleri, canlı oy sıralaması (masaüstüyle aynı eşitlik bozma ve setlist kuralları) ve AI sahne sırası / cover önerileri.
 - **Admin paneli:** özet sayıları, grup ve konser oluşturma, video onayı, kullanıcı bildirimleri, sanatçı başvuruları, kullanıcı → sanatçı ataması, admin hesapları ve AI incelemeleri.
 - **Masaüstü uygulamasını indir:** web sayfasından Windows sürümünün indirme sayfasına gidilir.
+- **Her cihaza uyumlu:** iPhone, Android telefon, iPad / tablet ve bilgisayarda (320 px'ten 1920 px'e, dikey ve yatay) yatay kaydırma olmadan çalışır. Telefonda alt menü, kaydırılabilir sekmeler ve kart görünümüne dönen tablolar kullanılır; çentik ve alt çubuk boşlukları korunur.
+- **Ana ekrana ekle:** iPhone'da Safari → Paylaş → "Ana Ekrana Ekle", Android'de Chrome → ⋮ → "Ana ekrana ekle" / "Uygulamayı yükle" ile Çal Bakalım simgesiyle tam ekran açılır (`app/manifest.webmanifest`).
 
 Setlist kesinleştirme, PDF / Excel dışa aktarma, repertuvar düzenleme ve bilet üretimi şimdilik yalnız masaüstü uygulamasındadır. Web ve masaüstü aynı API ve veritabanını kullandığı için aynı bilgisayarda aynı verileri görür. Web sayfaları satır içi betik/stil kullanmaz ve katı CSP ile sunulur; oturum belirteçleri yalnız ilgili tarayıcı sekmesinde tutulur, bilet seri numaraları saklanmaz. Yerel ağ seyirci modunda (`KONSERSETLIST_SEYIRCI_AGI=1`) dışarıdan yalnız `/oy/` sayfası açılır; web sürümünü internete açmak için HTTPS, reverse proxy ve aşağıdaki "Güvenlik ve canlıya geçiş" adımları gerekir.
 

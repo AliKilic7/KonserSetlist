@@ -26,6 +26,16 @@ function ekle(el, cocuklar) {
   }
 }
 
+/** Telefon görünümünde tablo hücreleri kart satırına dönüşür; her hücreye sütun başlığını etiket olarak yazar. */
+export function tablolariEtiketle(kok) {
+  for (const tablo of kok.querySelectorAll("table")) {
+    const basliklar = Array.from(tablo.querySelectorAll("thead th")).map((th) => th.textContent.trim());
+    for (const satir of tablo.querySelectorAll("tbody tr")) {
+      Array.from(satir.children).forEach((td, i) => { if (!td.hasAttribute("data-etiket")) td.setAttribute("data-etiket", basliklar[i] || ""); });
+    }
+  }
+}
+
 export function sayfayaYaz(...icerik) {
   const sayfa = document.getElementById("sayfa");
   sayfa.replaceChildren(...icerik.flat().filter(Boolean));

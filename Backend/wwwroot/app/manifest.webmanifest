@@ -1,0 +1,23 @@
+{
+  "name": "Çal Bakalım",
+  "short_name": "Çal Bakalım",
+  "description": "Konserin setlistine seyirci karar verir: oy ver, konser videolarını paylaş, sanatçı ve admin panellerini kullan.",
+  "lang": "tr",
+  "id": "/",
+  "start_url": "/#/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F8F3E9",
+  "theme_color": "#D7261E",
+  "categories": ["music", "entertainment"],
+  "icons": [
+    { "src": "/app/simge/simge-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/app/simge/simge-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/app/simge/simge-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Oy ver", "url": "/#/", "icons": [{ "src": "/app/simge/simge-192.png", "sizes": "192x192" }] },
+    { "name": "Topluluk", "url": "/#/topluluk", "icons": [{ "src": "/app/simge/simge-192.png", "sizes": "192x192" }] }
+  ]
+}

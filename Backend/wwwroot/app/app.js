@@ -1,5 +1,5 @@
 // Çal Bakalım web uygulaması: masaüstü uygulamasının yanında, aynı API'yi kullanan tarayıcı sürümü.
-import { h, api, sayfayaYaz, bolum, tarihParcala, tarihYaz, geriSayim } from "./ortak.js";
+import { h, api, sayfayaYaz, tablolariEtiketle, bolum, tarihParcala, tarihYaz, geriSayim } from "./ortak.js";
 import { toplulukSayfasi, uyeGirisSayfasi } from "./topluluk.js";
 import { sanatciSayfasi } from "./sanatci.js";
 import { adminSayfasi } from "./admin.js";
@@ -61,7 +61,7 @@ async function anaSayfa() {
     .sort((a, b) => new Date(a.konserTarihi) - new Date(b.konserTarihi));
   const gecmis = konserler.filter((k) => new Date(k.konserTarihi) < bugun);
 
-  const ILK_GOSTERIM = 9;
+  const ILK_GOSTERIM = 12; // 1, 2, 3 ve 4 sütunlu ızgarada boş hücre bırakmaz
   konserListesi.replaceChildren(...(yaklasan.length ? yaklasan.slice(0, ILK_GOSTERIM).map(konserKarti) : [h("p", { class: "bos" }, "Şu anda yaklaşan konser yok.")]));
   if (yaklasan.length > ILK_GOSTERIM) {
     const tumu = h("button", { type: "button", class: "ikincil-dugme" }, `Tüm konserleri göster (${yaklasan.length})`);
@@ -153,6 +153,10 @@ function yonlendir() {
     sayfayaYaz(h("div", { class: "kart dar" }, h("h1", {}, "Bir sorun oluştu"), h("p", { class: "hata" }, hata.message || "Sayfa yüklenemedi.")));
   });
 }
+
+// Tablolar sekmeler ve yenilemelerle sonradan eklendiği için sayfa değiştikçe etiketlenir.
+const sayfaKoku = document.getElementById("sayfa");
+new MutationObserver(() => tablolariEtiketle(sayfaKoku)).observe(sayfaKoku, { childList: true, subtree: true });
 
 window.addEventListener("hashchange", yonlendir);
 yonlendir();

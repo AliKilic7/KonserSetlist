@@ -1079,6 +1079,11 @@ static Task WebAppIsCspSafeAndScoped()
     var html = File.ReadAllText(Path.Combine(web, "index.html"));
     Assert(!html.Contains("<script>", StringComparison.Ordinal) && !html.Contains("style=", StringComparison.Ordinal),
         "Web sürümü katı CSP altında çalışmalı: satır içi betik/stil kullanmamalıydı.");
+    var manifest = File.ReadAllText(Path.Combine(web, "app", "manifest.webmanifest"));
+    Assert(html.Contains("rel=\"manifest\"", StringComparison.Ordinal) && html.Contains("apple-touch-icon", StringComparison.Ordinal) &&
+           html.Contains("viewport-fit=cover", StringComparison.Ordinal) && manifest.Contains("\"display\": \"standalone\"", StringComparison.Ordinal) &&
+           File.Exists(Path.Combine(web, "app", "simge", "simge-512.png")) && File.Exists(Path.Combine(web, "app", "simge", "apple-touch-icon.png")),
+        "Web sürümü iPhone ve Android'de ana ekrana eklenebilmeli: manifest, simgeler ve çentik uyumlu görünüm alanı olmalıydı.");
     foreach (var file in Directory.GetFiles(Path.Combine(web, "app"), "*.js"))
     {
         var script = File.ReadAllText(file);
