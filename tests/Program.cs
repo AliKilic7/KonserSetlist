@@ -127,6 +127,7 @@ var checks = new (string Name, Func<Task> Run)[]
     ("telefon oylama QR adresi yalnız sayfa ve konser numarası taşır, geçersiz adresleri reddeder", VoteQrAddressCarriesOnlyConcert),
     ("yerel ağ oylaması dış isteklere yalnız seyirci sayfasını ve oy uçlarını açar", LanVotingExposesOnlyAudienceEndpoints),
     ("telefon oylama sayfası seri numarasını saklamaz ve mevcut tek kullanımlık oy belirtecini kullanır", MobileVotePageUsesOneTimeToken),
+    ("web sürümü CSP ile uyumludur, sunucu metnini HTML olarak yazmaz ve sanatçıya yalnız kendi konserinin sıralamasını verir", WebAppIsCspSafeAndScoped),
     ("moderasyon ajanı kuyrukları araçlarla okur, uydurma kimliği reddeder ve yalnız öneri biriktirir", ModerationAgentOnlyProposes),
     ("setlist ajanı limit aşan ve sanatçının çıkardığı şarkıyı reddeder, geçerli taslağı döndürür", SetlistAgentValidatesDraft),
     ("ajan adım sınırında durur ve model hatasını rapor eder", AgentStopsAtStepLimitAndReportsErrors),
@@ -1068,6 +1069,37 @@ static Task LanVotingExposesOnlyAudienceEndpoints()
     Assert(desktop.Contains("start.Environment[\"KONSERSETLIST_SEYIRCI_AGI\"] = \"1\"", StringComparison.Ordinal) &&
            desktop.Contains("else start.ArgumentList.Add(ApiAddress);", StringComparison.Ordinal),
         "Masaüstü API'yi yerel ağ moduna yalnız süzgeç bayrağıyla açmalı ve kapatılabilmeliydi.");
+    return Task.CompletedTask;
+}
+
+static Task WebAppIsCspSafeAndScoped()
+{
+    var root = FindProjectRoot();
+    var web = Path.Combine(root, "Backend", "wwwroot");
+    var html = File.ReadAllText(Path.Combine(web, "index.html"));
+    Assert(!html.Contains("<script>", StringComparison.Ordinal) && !html.Contains("style=", StringComparison.Ordinal),
+        "Web sürümü katı CSP altında çalışmalı: satır içi betik/stil kullanmamalıydı.");
+    var manifest = File.ReadAllText(Path.Combine(web, "app", "manifest.webmanifest"));
+    Assert(html.Contains("rel=\"manifest\"", StringComparison.Ordinal) && html.Contains("apple-touch-icon", StringComparison.Ordinal) &&
+           html.Contains("viewport-fit=cover", StringComparison.Ordinal) && manifest.Contains("\"display\": \"standalone\"", StringComparison.Ordinal) &&
+           File.Exists(Path.Combine(web, "app", "simge", "simge-512.png")) && File.Exists(Path.Combine(web, "app", "simge", "apple-touch-icon.png")),
+        "Web sürümü iPhone ve Android'de ana ekrana eklenebilmeli: manifest, simgeler ve çentik uyumlu görünüm alanı olmalıydı.");
+    foreach (var file in Directory.GetFiles(Path.Combine(web, "app"), "*.js"))
+    {
+        var script = File.ReadAllText(file);
+        Assert(!script.Contains("innerHTML", StringComparison.Ordinal) && !script.Contains("insertAdjacentHTML", StringComparison.Ordinal) &&
+               !script.Contains("document.write", StringComparison.Ordinal) && !script.Contains("eval(", StringComparison.Ordinal),
+            $"{Path.GetFileName(file)} sunucudan gelen metni HTML olarak yazmamalıydı.");
+        Assert(!script.Contains("serial", StringComparison.OrdinalIgnoreCase) || !script.Contains("Storage", StringComparison.Ordinal),
+            $"{Path.GetFileName(file)} bilet seri numarasını tarayıcıda saklamamalıydı.");
+    }
+    var backend = File.ReadAllText(Path.Combine(root, "Backend", "Program.cs"));
+    Assert(backend.Contains("artistApi.MapGet(\"/concerts/{id:int}/ranking\"", StringComparison.Ordinal) &&
+           backend.Contains("x.Id == id && x.SanatciId == artistId", StringComparison.Ordinal) &&
+           backend.Contains("new SetlistYoneticisi(db)", StringComparison.Ordinal),
+        "Web sanatçı paneli sıralamayı yalnız oturumdaki sanatçının konseri için ve masaüstüyle aynı setlist kurallarıyla vermeliydi.");
+    Assert(backend.Contains("media-src 'self' blob:", StringComparison.Ordinal) && backend.Contains("script-src 'self'", StringComparison.Ordinal),
+        "Statik dosyalar katı CSP ile sunulmalı; yalnız admin video önizlemesi için blob medya kaynağına izin verilmeliydi.");
     return Task.CompletedTask;
 }
 

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Çal Bakalım: konserin setlistine seyirci karar verir. Web'den kullan ya da masaüstü uygulamasını indir.">
+  <meta name="theme-color" content="#D7261E">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Çal Bakalım">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="/app/manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="32x32" href="/app/simge/favicon-32.png">
+  <link rel="apple-touch-icon" href="/app/simge/apple-touch-icon.png">
+  <title>Çal Bakalım</title>
+  <link rel="stylesheet" href="/app/app.css">
+  <script type="module" src="/app/app.js"></script>
+</head>
+<body>
+  <header class="ust-cubuk">
+    <a class="marka" href="#/">ÇAL BAKALIM</a>
+    <nav class="ust-menu" aria-label="Ana menü">
+      <a href="#/" data-rota="ana">Konserler</a>
+      <a href="#/topluluk" data-rota="topluluk">Topluluk</a>
+      <a href="#/sanatci" data-rota="sanatci">Sanatçı paneli</a>
+      <a href="#/admin" data-rota="admin">Admin</a>
+    </nav>
+    <div class="ust-sag">
+      <button id="tema-dugmesi" type="button" class="ikon-dugme" aria-label="Açık / koyu tema">◐</button>
+      <a href="#/indir" class="dugme ikincil-dugme kucuk-dugme">Masaüstü uygulaması</a>
+    </div>
+  </header>
+
+  <main id="sayfa" tabindex="-1">
+    <p class="yukleniyor">Yükleniyor…</p>
+  </main>
+
+  <nav class="alt-menu" aria-label="Alt menü">
+    <a href="#/" data-rota="ana"><span class="alt-ikon">♫</span>Konserler</a>
+    <a href="#/topluluk" data-rota="topluluk"><span class="alt-ikon">▶</span>Topluluk</a>
+    <a href="#/sanatci" data-rota="sanatci"><span class="alt-ikon">★</span>Sanatçı</a>
+    <a href="#/admin" data-rota="admin"><span class="alt-ikon">⚙</span>Admin</a>
+  </nav>
+
+  <div id="bildirim" class="bildirim" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
