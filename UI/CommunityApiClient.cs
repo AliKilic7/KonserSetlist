@@ -184,7 +184,7 @@ internal static class CommunityApiClient
             throw new InvalidOperationException("KONSERSETLIST_API_BASE_URL geçerli bir http/https adresi olmalı.");
         if (uri.Scheme != Uri.UriSchemeHttps && !uri.IsLoopback)
             throw new InvalidOperationException("Uzak backend adresi HTTPS kullanmalı.");
-        return new Uri(uri.AbsoluteUri.EndsWith('/') ? uri.AbsoluteUri : uri.AbsoluteUri + "/", UriKind.Absolute);
+        return YerelApiGuveni.Denetle(new Uri(uri.AbsoluteUri.EndsWith('/') ? uri.AbsoluteUri : uri.AbsoluteUri + "/", UriKind.Absolute));
     }
 
     private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken cancellationToken)

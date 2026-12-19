@@ -156,10 +156,19 @@ internal sealed class YerelApiYonetici : IDisposable
 
     public static YerelApiYonetici? BaslatGerekirse()
     {
-        var configured = Environment.GetEnvironmentVariable("KONSERSETLIST_API_BASE_URL") ?? ApiAddress;
+        var acikAyar = Environment.GetEnvironmentVariable("KONSERSETLIST_API_BASE_URL");
+        var configured = acikAyar ?? ApiAddress;
         if (!Uri.TryCreate(configured, UriKind.Absolute, out var uri) || uri.Port != 5147 || !uri.IsLoopback)
             return null;
-        if (Erisilebilir(uri)) return new YerelApiYonetici(null);
+        EskiApiSureciniKapat();
+        if (Erisilebilir(uri))
+        {
+            // Adres elle ayarlandıysa (geliştirici API'yi ayrı çalıştırıyor) eskisi gibi kullanılır.
+            // Ayar yokken portta bilinmeyen bir sunucu varsa ona parola veya bilet bilgisi gönderilmez.
+            if (acikAyar is not null) return new YerelApiYonetici(null);
+            GuvenilmeyenSunucu("5147 portunda uygulamanın başlatmadığı bir sunucu yanıt veriyor.");
+            return null;
+        }
 
         var packagedDll = Path.Combine(AppContext.BaseDirectory, "Backend", "KonserSetlist.Api.dll");
         // Zip paketinde API kendi .NET çalışma zamanıyla gelir (self-contained); bilgisayarda
@@ -179,12 +188,18 @@ internal sealed class YerelApiYonetici : IDisposable
             // Uygulama her açılışta API'yi yalnız bu bilgisayara açar. Telefon oylaması gerekirse
             // sanatçının onayıyla ayrı bir seyirci sunucusu açılır (SeyirciAgSunucusu).
             start.ArgumentList.Add(ApiAddress);
+            // Oturumluk kimlik anahtarı yalnız bu sürecin ortamına verilir; diske ve günlüğe yazılmaz.
+            var kimlikAnahtari = YerelApiKimligi.AnahtarUret();
+            start.Environment[YerelApiKimligi.AnahtarOrtamDegiskeni] = kimlikAnahtari;
+            start.Environment[YerelApiKimligi.EbeveynSurecOrtamDegiskeni] = Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture);
             var process = Process.Start(start);
             if (process is null) return null;
             var ready = SpinWait.SpinUntil(() => process.HasExited || Erisilebilir(uri), TimeSpan.FromSeconds(30));
-            if (ready && !process.HasExited) return new YerelApiYonetici(process);
-            Trace.TraceWarning("Yerel API 30 saniye içinde hazır olmadı.");
-            process.Kill(entireProcessTree: true);
+            if (ready && !process.HasExited && KimligiDogrula(uri, kimlikAnahtari)) return new YerelApiYonetici(process);
+            if (ready && !process.HasExited) GuvenilmeyenSunucu("5147 portundaki sunucu kimlik doğrulamasını geçemedi.");
+            else if (process.HasExited && Erisilebilir(uri)) GuvenilmeyenSunucu("API başlatılamadı; 5147 portunu başka bir program tutuyor.");
+            else Trace.TraceWarning("Yerel API 30 saniye içinde hazır olmadı.");
+            if (!process.HasExited) process.Kill(entireProcessTree: true);
             process.Dispose();
         }
         catch (Exception ex) { Trace.TraceError($"Yerel API başlatılamadı: {ex.Message}"); }
@@ -221,6 +236,59 @@ internal sealed class YerelApiYonetici : IDisposable
             start.ArgumentList.Add("--no-launch-profile");
         }
         return start;
+    }
+
+    private static bool KimligiDogrula(Uri uri, string kimlikAnahtari)
+    {
+        var meydan = YerelApiKimligi.MeydanOkumaUret();
+        try
+        {
+            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
+            using var response = client.GetAsync(new Uri(uri, $"{YerelApiKimligi.KimlikYolu}?meydan={meydan}")).GetAwaiter().GetResult();
+            if (!response.IsSuccessStatusCode) return false;
+            using var belge = System.Text.Json.JsonDocument.Parse(response.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+            return belge.RootElement.TryGetProperty("kanit", out var kanit) && kanit.ValueKind == System.Text.Json.JsonValueKind.String &&
+                   YerelApiKimligi.KanitGecerli(kimlikAnahtari, meydan, kanit.GetString());
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            return false;
+        }
+    }
+
+    private static void GuvenilmeyenSunucu(string neden)
+    {
+        Trace.TraceWarning($"Yerel API doğrulanamadı: {neden}");
+        YerelApiGuveni.Engelle();
+        XtraMessageBox.Show(YerelApiGuveni.EngelMesaji, "Yerel sunucu doğrulanamadı",
+            System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Warning);
+    }
+
+    /// <summary>
+    /// Önceki sürümlerden ya da çöken bir oturumdan kalmış, bu kurulumun kendi API exe'sini kapatır.
+    /// Yalnız tam olarak aynı dosya yolundaki süreç kapatılır; başka programlara dokunulmaz.
+    /// Tek örnek kilidi sayesinde o anda bu API'yi kullanan başka bir masaüstü penceresi yoktur.
+    /// </summary>
+    private static void EskiApiSureciniKapat()
+    {
+        var exe = PaketliApiExeYolu();
+        if (exe is null) return;
+        foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe)))
+        {
+            using (process)
+            {
+                try
+                {
+                    if (!string.Equals(process.MainModule?.FileName, exe, StringComparison.OrdinalIgnoreCase)) continue;
+                    process.Kill(entireProcessTree: true);
+                    process.WaitForExit(5000);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+                {
+                    Trace.TraceWarning($"Eski API süreci kapatılamadı: {ex.Message}");
+                }
+            }
+        }
     }
 
     internal static bool Erisilebilir(Uri uri)

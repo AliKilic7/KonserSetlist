@@ -126,6 +126,7 @@ var checks = new (string Name, Func<Task> Run)[]
     ("438 şarkının her birinde süre ve kaynak bağlantısı vardır", SongDurationCatalogIsComplete),
     ("telefon oylama QR adresi yalnız sayfa ve konser numarası taşır, geçersiz adresleri reddeder", VoteQrAddressCarriesOnlyConcert),
     ("yerel ağ oylaması dış isteklere yalnız seyirci sayfasını ve oy uçlarını açar", LanVotingExposesOnlyAudienceEndpoints),
+    ("masaüstü 5147 portundaki sunucunun kendi API'si olduğunu oturumluk anahtarla doğrular", LocalApiIdentityIsVerified),
     ("telefon oylama sayfası seri numarasını saklamaz ve mevcut tek kullanımlık oy belirtecini kullanır", MobileVotePageUsesOneTimeToken),
     ("moderasyon ajanı kuyrukları araçlarla okur, uydurma kimliği reddeder ve yalnız öneri biriktirir", ModerationAgentOnlyProposes),
     ("setlist ajanı limit aşan ve sanatçının çıkardığı şarkıyı reddeder, geçerli taslağı döndürür", SetlistAgentValidatesDraft),
@@ -1045,6 +1046,41 @@ static Task VoteQrAddressCarriesOnlyConcert()
            !KonserSetlist.UI.OylamaQrBaglantisi.OzelAgAdresiMi(IPAddress.Parse("8.8.8.8")) &&
            !KonserSetlist.UI.OylamaQrBaglantisi.OzelAgAdresiMi(IPAddress.Loopback),
         "Yalnız özel yerel ağ IPv4 adresleri QR için seçilmeliydi.");
+    return Task.CompletedTask;
+}
+
+static Task LocalApiIdentityIsVerified()
+{
+    var anahtar = YerelApiKimligi.AnahtarUret();
+    var baskaAnahtar = YerelApiKimligi.AnahtarUret();
+    var meydan = YerelApiKimligi.MeydanOkumaUret();
+    Assert(anahtar.Length == 64 && anahtar != baskaAnahtar, "Her oturum için 256 bitlik farklı anahtar üretilmeliydi.");
+    var kanit = YerelApiKimligi.KanitHesapla(anahtar, meydan);
+    Assert(YerelApiKimligi.KanitGecerli(anahtar, meydan, kanit) && YerelApiKimligi.KanitGecerli(anahtar, meydan, kanit.ToLowerInvariant()),
+        "Doğru anahtarla üretilen kanıt kabul edilmeliydi.");
+    Assert(!YerelApiKimligi.KanitGecerli(baskaAnahtar, meydan, kanit) && !YerelApiKimligi.KanitGecerli(anahtar, YerelApiKimligi.MeydanOkumaUret(), kanit) &&
+           !YerelApiKimligi.KanitGecerli(anahtar, meydan, null) && !YerelApiKimligi.KanitGecerli(anahtar, meydan, ""),
+        "Anahtarı bilmeyen sunucunun kanıtı ya da eski bir kanıt reddedilmeliydi.");
+    Assert(YerelApiKimligi.MeydanOkumaGecerli(meydan) && !YerelApiKimligi.MeydanOkumaGecerli("kisa") &&
+           !YerelApiKimligi.MeydanOkumaGecerli("ZZZZZZZZZZZZZZZZZZZZ") && !YerelApiKimligi.MeydanOkumaGecerli(new string('A', 129)),
+        "Meydan okuma yalnız makul uzunlukta onaltılık metin olmalıydı.");
+
+    var root = FindProjectRoot();
+    var desktop = File.ReadAllText(Path.Combine(root, "Program.cs"));
+    var backend = File.ReadAllText(Path.Combine(root, "Backend", "Program.cs"));
+    Assert(desktop.Contains("KimligiDogrula(uri, kimlikAnahtari)", StringComparison.Ordinal) &&
+           desktop.Contains("start.Environment[YerelApiKimligi.AnahtarOrtamDegiskeni] = kimlikAnahtari;", StringComparison.Ordinal) &&
+           desktop.Contains("if (acikAyar is not null) return new YerelApiYonetici(null);", StringComparison.Ordinal) &&
+           desktop.Contains("YerelApiGuveni.Engelle();", StringComparison.Ordinal),
+        "Masaüstü, portta bulduğu sunucuyu anahtarla doğrulamadan kullanmamalıydı.");
+    Assert(!desktop.Contains("if (Erisilebilir(uri)) return new YerelApiYonetici(null);", StringComparison.Ordinal),
+        "Portta yanıt veren her sunucuya doğrudan güvenilmemeliydi.");
+    foreach (var istemci in new[] { "BackendApiClient.cs", "CommunityApiClient.cs" })
+        Assert(File.ReadAllText(Path.Combine(root, "UI", istemci)).Contains("return YerelApiGuveni.Denetle(", StringComparison.Ordinal),
+            $"{istemci} doğrulanmamış yerel sunucuya istek göndermemeliydi.");
+    Assert(backend.Contains("app.MapGet(YerelApiKimligi.KimlikYolu", StringComparison.Ordinal) &&
+           backend.Contains("!IPAddress.IsLoopback(remote.IsIPv4MappedToIPv6 ? remote.MapToIPv4() : remote)", StringComparison.Ordinal),
+        "Kimlik ucu yalnız bu bilgisayardan gelen isteklere yanıt vermeliydi.");
     return Task.CompletedTask;
 }
 

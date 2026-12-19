@@ -173,6 +173,38 @@ using (var db = new KonserDbContext(dbOptions))
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
+// Masaüstü uygulaması bu API'yi kendisinin başlattığını doğrular (port gaspına karşı). Anahtar yalnız
+// masaüstünün verdiği ortam değişkenindedir; uç yalnız bu bilgisayardan gelen isteklere yanıt verir.
+var yerelKimlikAnahtari = Environment.GetEnvironmentVariable(YerelApiKimligi.AnahtarOrtamDegiskeni);
+if (!string.IsNullOrEmpty(yerelKimlikAnahtari))
+{
+    app.MapGet(YerelApiKimligi.KimlikYolu, (HttpContext context, string? meydan) =>
+    {
+        var remote = context.Connection.RemoteIpAddress;
+        if (remote is null || !IPAddress.IsLoopback(remote.IsIPv4MappedToIPv6 ? remote.MapToIPv4() : remote))
+            return Results.NotFound();
+        return YerelApiKimligi.MeydanOkumaGecerli(meydan)
+            ? Results.Ok(new { kanit = YerelApiKimligi.KanitHesapla(yerelKimlikAnahtari, meydan!) })
+            : Results.BadRequest();
+    });
+}
+// Masaüstü uygulaması kapanır ya da çökerse API de kapanır; portta sahipsiz süreç kalmaz.
+if (int.TryParse(Environment.GetEnvironmentVariable(YerelApiKimligi.EbeveynSurecOrtamDegiskeni), out var ebeveynSurecId))
+{
+    _ = Task.Run(async () =>
+    {
+        try
+        {
+            using var ebeveyn = System.Diagnostics.Process.GetProcessById(ebeveynSurecId);
+            await ebeveyn.WaitForExitAsync();
+        }
+        catch (ArgumentException) { }
+        catch (InvalidOperationException) { }
+        catch (System.ComponentModel.Win32Exception) { return; }
+        app.Lifetime.StopApplication();
+    });
+}
+
 app.MapPost("/api/admin/login", async (AdminLoginRequest request, CancellationToken cancellationToken) =>
 {
     if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password)) return Results.Unauthorized();
