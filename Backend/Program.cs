@@ -683,6 +683,8 @@ admin.MapPost("/groups", async (CreateGroupRequest request, CancellationToken ca
 {
     if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Trim().Length > 120)
         return Results.BadRequest(new { message = "Grup adı 1–120 karakter arasında olmalı." });
+    if ((request.Genre?.Trim().Length ?? 0) > KonserYonetimServisi.EnFazlaTurUzunlugu)
+        return Results.BadRequest(new { message = $"Müzik türü en fazla {KonserYonetimServisi.EnFazlaTurUzunlugu} karakter olabilir." });
     var email = request.Email?.Trim() ?? "";
     if (email.Length > 254 || !MailAddress.TryCreate(email, out var parsedEmail) || !string.Equals(parsedEmail.Address, email, StringComparison.OrdinalIgnoreCase))
         return Results.BadRequest(new { message = "Grup hesabı için geçerli bir e-posta adresi zorunlu." });
@@ -720,17 +722,15 @@ admin.MapPost("/groups", async (CreateGroupRequest request, CancellationToken ca
 
 admin.MapPost("/concerts", (CreateConcertRequest request) =>
 {
-    if (string.IsNullOrWhiteSpace(request.Name) || string.IsNullOrWhiteSpace(request.Venue))
-        return Results.BadRequest(new { message = "Konser adı ve mekan zorunludur." });
-    if (request.MaxSongs is < 1 or > 50)
-        return Results.BadRequest(new { message = "Setlist limiti 1–50 arasında olmalı." });
+    if (KonserYonetimServisi.KonserBilgisiHatasi(request.Name, request.Venue, request.Date, request.MaxSongs, DateTime.Today) is { } hata)
+        return Results.BadRequest(new { message = hata });
     using var db = new KonserDbContext(dbOptions);
     if (!db.Sanatcilar.Any(x => x.Id == request.ArtistId)) return Results.NotFound(new { message = "Grup bulunamadı." });
     var concert = new Konser
     {
         KonserAdi = request.Name.Trim(),
         Mekan = request.Venue.Trim(),
-        KonserTarihi = request.Date,
+        KonserTarihi = request.Date.Date,
         MaxSetlistSarkiSayisi = request.MaxSongs,
         SanatciId = request.ArtistId
     };

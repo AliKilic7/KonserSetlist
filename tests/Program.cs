@@ -130,6 +130,7 @@ var checks = new (string Name, Func<Task> Run)[]
     ("güvenlik günlüğü olayları maskeli yazar, 24 saat özetini verir ve 30 günden eskileri siler", SecurityLogMasksAndRotates),
     ("parolalar 600.000 turla özetlenir, eski özet başarılı girişte yükseltilir", PasswordHashesUseCurrentWorkFactor),
     ("API her yanıtta güvenlik başlıklarını ekler ve sunucu adını gizler", ApiResponsesCarrySecurityHeaders),
+    ("yeni konser adı, mekânı, tarihi ve grup türü sınırlarla doğrulanır", ConcertInputIsValidated),
     ("telefon oylama sayfası seri numarasını saklamaz ve mevcut tek kullanımlık oy belirtecini kullanır", MobileVotePageUsesOneTimeToken),
     ("moderasyon ajanı kuyrukları araçlarla okur, uydurma kimliği reddeder ve yalnız öneri biriktirir", ModerationAgentOnlyProposes),
     ("setlist ajanı limit aşan ve sanatçının çıkardığı şarkıyı reddeder, geçerli taslağı döndürür", SetlistAgentValidatesDraft),
@@ -1050,6 +1051,31 @@ static Task VoteQrAddressCarriesOnlyConcert()
            !KonserSetlist.UI.OylamaQrBaglantisi.OzelAgAdresiMi(IPAddress.Loopback),
         "Yalnız özel yerel ağ IPv4 adresleri QR için seçilmeliydi.");
     return Task.CompletedTask;
+}
+
+static async Task ConcertInputIsValidated()
+{
+    var bugun = new DateTime(2026, 12, 19);
+    Assert(KonserYonetimServisi.KonserBilgisiHatasi("Yaz Konseri", "Harbiye", bugun, 15, bugun) is null &&
+           KonserYonetimServisi.KonserBilgisiHatasi("Yaz Konseri", "Harbiye", bugun.AddYears(5), 15, bugun) is null,
+        "Bugün ve 5 yıl sonrasına kadar olan geçerli konser kabul edilmeliydi.");
+    Assert(KonserYonetimServisi.KonserBilgisiHatasi(new string('a', 121), "Harbiye", bugun, 15, bugun) is not null &&
+           KonserYonetimServisi.KonserBilgisiHatasi("Yaz", new string('m', 121), bugun, 15, bugun) is not null &&
+           KonserYonetimServisi.KonserBilgisiHatasi(" ", "Harbiye", bugun, 15, bugun) is not null &&
+           KonserYonetimServisi.KonserBilgisiHatasi("Yaz", "Harbiye", bugun.AddDays(-1), 15, bugun) is not null &&
+           KonserYonetimServisi.KonserBilgisiHatasi("Yaz", "Harbiye", bugun.AddYears(5).AddDays(1), 15, bugun) is not null &&
+           KonserYonetimServisi.KonserBilgisiHatasi("Yaz", "Harbiye", bugun, 51, bugun) is not null,
+        "Çok uzun ad/mekân, boş ad, geçmiş veya çok ileri tarih ve geçersiz limit reddedilmeliydi.");
+    await using var fixture = await Fixture.CreateAsync();
+    await using var db = fixture.NewContext();
+    var servis = new KonserYonetimServisi(db);
+    var hata = await CaptureExceptionAsync(() =>
+        servis.KonserOlusturAsync(fixture.ArtistId, new string('a', 200), "Harbiye", DateTime.Today.AddDays(3)));
+    Assert(hata is InvalidOperationException && hata.Message.Contains("120", StringComparison.Ordinal), "Masaüstü servisi de uzun konser adını reddetmeliydi.");
+    var backend = File.ReadAllText(Path.Combine(FindProjectRoot(), "Backend", "Program.cs"));
+    Assert(backend.Contains("KonserYonetimServisi.KonserBilgisiHatasi(request.Name, request.Venue, request.Date, request.MaxSongs, DateTime.Today)", StringComparison.Ordinal) &&
+           backend.Contains("KonserYonetimServisi.EnFazlaTurUzunlugu", StringComparison.Ordinal),
+        "API yönetici konser ve grup uçları aynı kuralları kullanmalıydı.");
 }
 
 static Task ApiResponsesCarrySecurityHeaders()
