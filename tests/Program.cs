@@ -128,6 +128,7 @@ var checks = new (string Name, Func<Task> Run)[]
     ("yerel ağ oylaması dış isteklere yalnız seyirci sayfasını ve oy uçlarını açar", LanVotingExposesOnlyAudienceEndpoints),
     ("masaüstü 5147 portundaki sunucunun kendi API'si olduğunu oturumluk anahtarla doğrular", LocalApiIdentityIsVerified),
     ("güvenlik günlüğü olayları maskeli yazar, 24 saat özetini verir ve 30 günden eskileri siler", SecurityLogMasksAndRotates),
+    ("parolalar 600.000 turla özetlenir, eski özet başarılı girişte yükseltilir", PasswordHashesUseCurrentWorkFactor),
     ("telefon oylama sayfası seri numarasını saklamaz ve mevcut tek kullanımlık oy belirtecini kullanır", MobileVotePageUsesOneTimeToken),
     ("moderasyon ajanı kuyrukları araçlarla okur, uydurma kimliği reddeder ve yalnız öneri biriktirir", ModerationAgentOnlyProposes),
     ("setlist ajanı limit aşan ve sanatçının çıkardığı şarkıyı reddeder, geçerli taslağı döndürür", SetlistAgentValidatesDraft),
@@ -1048,6 +1049,41 @@ static Task VoteQrAddressCarriesOnlyConcert()
            !KonserSetlist.UI.OylamaQrBaglantisi.OzelAgAdresiMi(IPAddress.Loopback),
         "Yalnız özel yerel ağ IPv4 adresleri QR için seçilmeliydi.");
     return Task.CompletedTask;
+}
+
+static async Task PasswordHashesUseCurrentWorkFactor()
+{
+    var yeni = SifreOzeti.Uret("Test-Parola-123");
+    Assert(yeni.StartsWith("pbkdf2-sha256$600000$", StringComparison.Ordinal) && SifreOzeti.Dogrula("Test-Parola-123", yeni) &&
+           !SifreOzeti.YenidenOzetlenmeli(yeni) && AdminHesabiGuvenligi.SifreHashle("Test-Parola-123").StartsWith("pbkdf2-sha256$600000$", StringComparison.Ordinal),
+        "Yeni parola özetleri 600.000 turla üretilmeliydi.");
+    var salt = RandomNumberGenerator.GetBytes(16);
+    var eskiHash = Rfc2898DeriveBytes.Pbkdf2(System.Text.Encoding.UTF8.GetBytes("Eski-Parola-123"), salt, 120_000, HashAlgorithmName.SHA256, 32);
+    var eski = $"pbkdf2-sha256$120000${Convert.ToBase64String(salt)}${Convert.ToBase64String(eskiHash)}";
+    Assert(SifreOzeti.Dogrula("Eski-Parola-123", eski) && SifreOzeti.YenidenOzetlenmeli(eski) && !SifreOzeti.Dogrula("yanlis", eski),
+        "Eski özet doğrulanmalı ve yükseltme gerektiği bilinmeliydi.");
+    Assert(!SifreOzeti.Dogrula("x", "pbkdf2-sha256$50000$AAAA$AAAA") && !SifreOzeti.Dogrula("x", "pbkdf2-sha256$99999999$AAAA$AAAA"),
+        "Makul aralık dışındaki tur sayıları reddedilmeliydi.");
+
+    await using var fixture = await Fixture.CreateAsync();
+    await using (var db = fixture.NewContext())
+        await db.Sanatcilar.Where(x => x.Id == fixture.ArtistId).ExecuteUpdateAsync(u => u.SetProperty(x => x.SifreHash, eski));
+    await using (var db = fixture.NewContext())
+    {
+        var sonuc = await new SanatciGirisServisi(db).GirisDogrulaAsync(fixture.ArtistId, "Eski-Parola-123");
+        Assert(sonuc.Basarili, "Eski özetli hesap doğru parolayla girebilmeliydi.");
+    }
+    await using (var db = fixture.NewContext())
+    {
+        var kayitli = await db.Sanatcilar.AsNoTracking().Where(x => x.Id == fixture.ArtistId).Select(x => x.SifreHash).SingleAsync();
+        Assert(kayitli.StartsWith("pbkdf2-sha256$600000$", StringComparison.Ordinal) && SifreOzeti.Dogrula("Eski-Parola-123", kayitli),
+            "Başarılı girişten sonra özet 600.000 tura yükseltilmeliydi.");
+    }
+    var backend = File.ReadAllText(Path.Combine(FindProjectRoot(), "Backend", "Program.cs"));
+    var community = File.ReadAllText(Path.Combine(FindProjectRoot(), "Backend", "CommunityApi.cs"));
+    Assert(backend.Contains("AdminHesabiGuvenligi.YenidenOzetlenmeli(account.SifreHash)", StringComparison.Ordinal) &&
+           community.Contains("AdminHesabiGuvenligi.YenidenOzetlenmeli(member.SifreHash)", StringComparison.Ordinal),
+        "Yönetici ve üye girişleri de eski özeti yükseltmeliydi.");
 }
 
 static Task SecurityLogMasksAndRotates()

@@ -48,6 +48,12 @@ internal static class CommunityApi
                 () => AdminHesabiGuvenligi.SifreyiDogrula(request.Password ?? "", member.SifreHash), cancellationToken: ct);
             if (loginResult == HesapGirisDurumu.Kilitli) context.Items["guvenlik-kilitli"] = true;
             if (loginResult != HesapGirisDurumu.Basarili) return Results.Unauthorized();
+            if (AdminHesabiGuvenligi.YenidenOzetlenmeli(member.SifreHash))
+            {
+                var yeniOzet = AdminHesabiGuvenligi.SifreHashle(request.Password ?? "");
+                await db.ToplulukHesaplari.Where(x => x.Id == member.Id && x.SifreHash == member.SifreHash)
+                    .ExecuteUpdateAsync(update => update.SetProperty(x => x.SifreHash, yeniOzet), ct);
+            }
             return Results.Ok(CreateSession(member));
         }).RequireRateLimiting("login");
 

@@ -250,6 +250,13 @@ app.MapPost("/api/admin/login", async (AdminLoginRequest request, HttpContext co
     // Locked and wrong-password answers look the same, so lock state does not confirm an account.
     if (loginResult == HesapGirisDurumu.Kilitli) context.Items["guvenlik-kilitli"] = true;
     if (loginResult != HesapGirisDurumu.Basarili) return Results.Unauthorized();
+    if (AdminHesabiGuvenligi.YenidenOzetlenmeli(account.SifreHash))
+    {
+        // Eski tur sayısıyla saklanan özet, doğru parola elimizdeyken 600.000 tura yükseltilir.
+        var yeniOzet = AdminHesabiGuvenligi.SifreHashle(request.Password);
+        await db.AdminHesaplari.Where(x => x.Id == account.Id && x.SifreHash == account.SifreHash)
+            .ExecuteUpdateAsync(update => update.SetProperty(x => x.SifreHash, yeniOzet), cancellationToken);
+    }
 
     foreach (var expired in adminSessions.Where(pair => pair.Value.ExpiresAtUtc <= DateTime.UtcNow).Select(pair => pair.Key))
         adminSessions.TryRemove(expired, out _);
