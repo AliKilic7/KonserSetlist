@@ -53,7 +53,7 @@ Admin, üye ve grup girişlerinde art arda 5 hatalı parola hesabı 15 dakika ki
 
 ### Yerel ağ seyirci modu
 
-`KONSERSETLIST_SEYIRCI_AGI=1` ile başlatılan API (masaüstü uygulaması yerel API'yi `http://0.0.0.0:5147` üzerinde böyle başlatır) loopback dışından gelen istekleri süzer: yalnız `/oy/` sayfası, `/health`, `POST /api/tickets/validate` ve `POST /api/votes` yanıt verir; diğer tüm uçlar 404 döner. Bu mod yerel ağda sunum/etkinlik içindir; internete açık kurulumda HTTPS, reverse proxy ve yukarıdaki koruma sınırları yine gerekir.
+`KONSERSETLIST_SEYIRCI_AGI=1` ile başlatılan API (masaüstü uygulaması, sanatçı telefonla oylamayı onayladığında ikinci bir API sürecini bilgisayarın yerel ağ adresinde `5148` portunda böyle başlatır; ana API her zaman yalnız `127.0.0.1:5147` dinler) loopback dışından gelen istekleri süzer: yalnız `/oy/` sayfası, `/health`, `POST /api/tickets/validate` ve `POST /api/votes` yanıt verir; diğer tüm uçlar 404 döner. Bu mod yerel ağda sunum/etkinlik içindir; internete açık kurulumda HTTPS, reverse proxy ve yukarıdaki koruma sınırları yine gerekir.
 
 Kullanıcı yönetiminde adminler kayıtlı topluluk e-posta adreslerini görebilir. Bir kullanıcı mevcut sanatçı hesabına yalnızca e-posta adresleri eşleşiyorsa atanabilir; bu işlem sanatçı paneli parolasını kullanıcının mevcut parolasıyla eşitler. Sanatçı / grup başvurusu onayı ayrı bir sanatçı kaydı oluşturup başvuran topluluk hesabını bu kayda bağlar.
 

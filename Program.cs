@@ -93,7 +93,11 @@ internal static class Program
         if (args.Contains(RefreshTicketPdfArgument, StringComparer.OrdinalIgnoreCase)) return;
         using var backend = YerelApiYonetici.BaslatGerekirse();
         try { Application.Run(new FrmGiris(options)); }
-        finally { backend?.Dispose(); }
+        finally
+        {
+            SeyirciAgSunucusu.Kapat();
+            backend?.Dispose();
+        }
     }
 
     private static bool VarOlanPencereyeDon()
@@ -170,31 +174,11 @@ internal sealed class YerelApiYonetici : IDisposable
 
         try
         {
-            var start = new ProcessStartInfo(packagedExe ?? "dotnet")
-            {
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                WorkingDirectory = packagedExe is not null || File.Exists(packagedDll) ? Path.GetDirectoryName(packagedDll)! : Path.GetDirectoryName(project)!
-            };
-            // Paketli exe argümansız başlar; diğer yollar dotnet'e dll ya da proje verir.
-            if (packagedExe is not null) { /* exe kendini başlatır */ }
-            else if (File.Exists(packagedDll)) start.ArgumentList.Add(packagedDll);
-            else
-            {
-                start.ArgumentList.Add("run");
-                start.ArgumentList.Add("--project");
-                start.ArgumentList.Add(project!);
-                start.ArgumentList.Add("--no-launch-profile");
-            }
+            var start = SurecBilgisiOlustur(packagedExe, packagedDll, project);
             start.ArgumentList.Add("--urls");
-            if (OylamaQrBaglantisi.YerelAgOylamasiAcik)
-            {
-                // Telefonlar aynı Wi-Fi ağından oy sayfasına ulaşabilsin. API bu modda dış
-                // isteklere yalnız seyirci oylama sayfasını ve oy uçlarını açar.
-                start.ArgumentList.Add($"http://0.0.0.0:{OylamaQrBaglantisi.ApiPort}");
-                start.Environment["KONSERSETLIST_SEYIRCI_AGI"] = "1";
-            }
-            else start.ArgumentList.Add(ApiAddress);
+            // Uygulama her açılışta API'yi yalnız bu bilgisayara açar. Telefon oylaması gerekirse
+            // sanatçının onayıyla ayrı bir seyirci sunucusu açılır (SeyirciAgSunucusu).
+            start.ArgumentList.Add(ApiAddress);
             var process = Process.Start(start);
             if (process is null) return null;
             var ready = SpinWait.SpinUntil(() => process.HasExited || Erisilebilir(uri), TimeSpan.FromSeconds(30));
@@ -207,7 +191,39 @@ internal sealed class YerelApiYonetici : IDisposable
         return null;
     }
 
-    private static bool Erisilebilir(Uri uri)
+    /// <summary>API sürecini paketli exe, derlenmiş dll veya kaynak proje üzerinden başlatacak bilgiyi hazırlar (adres hariç).</summary>
+    internal static ProcessStartInfo? SurecBilgisiOlustur()
+    {
+        var packagedDll = Path.Combine(AppContext.BaseDirectory, "Backend", "KonserSetlist.Api.dll");
+        var packagedExe = PaketliApiExeYolu();
+        var project = ProjeYolunuBul();
+        return packagedExe is null && !File.Exists(packagedDll) && project is null
+            ? null
+            : SurecBilgisiOlustur(packagedExe, packagedDll, project);
+    }
+
+    private static ProcessStartInfo SurecBilgisiOlustur(string? packagedExe, string packagedDll, string? project)
+    {
+        var start = new ProcessStartInfo(packagedExe ?? "dotnet")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WorkingDirectory = packagedExe is not null || File.Exists(packagedDll) ? Path.GetDirectoryName(packagedDll)! : Path.GetDirectoryName(project)!
+        };
+        // Paketli exe argümansız başlar; diğer yollar dotnet'e dll ya da proje verir.
+        if (packagedExe is not null) { /* exe kendini başlatır */ }
+        else if (File.Exists(packagedDll)) start.ArgumentList.Add(packagedDll);
+        else
+        {
+            start.ArgumentList.Add("run");
+            start.ArgumentList.Add("--project");
+            start.ArgumentList.Add(project!);
+            start.ArgumentList.Add("--no-launch-profile");
+        }
+        return start;
+    }
+
+    internal static bool Erisilebilir(Uri uri)
     {
         try
         {
@@ -251,5 +267,83 @@ internal sealed class YerelApiYonetici : IDisposable
         catch (InvalidOperationException) { }
         catch (System.ComponentModel.Win32Exception ex) { Trace.TraceWarning($"Başlatılan API süreci kapatılamadı: {ex.Message}"); }
         finally { _process.Dispose(); }
+    }
+}
+
+/// <summary>
+/// Telefonla oylama için, yalnız sanatçı onay verdiğinde ve yalnız bu oturum boyunca açılan ikinci API süreci.
+/// Tüm ağ kartlarına değil, yalnız bilgisayarın yerel ağ adresine ve ayrı porta bağlanır; KONSERSETLIST_SEYIRCI_AGI=1 ile
+/// başladığı için dışarıdan yalnız oy sayfası, /health ve iki oy ucu yanıt verir. Uygulama kapanınca kapanır.
+/// </summary>
+internal static class SeyirciAgSunucusu
+{
+    private static readonly object Kilit = new();
+    private static Process? _process;
+    private static Uri? _adres;
+
+    public static bool AcikMi(Uri kokAdres)
+    {
+        lock (Kilit)
+            return _process is { HasExited: false } && _adres is not null && Uri.Compare(_adres, kokAdres, UriComponents.SchemeAndServer, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) == 0;
+    }
+
+    /// <summary>Sunucuyu verilen yerel ağ adresinde açar. Başarılıysa null, değilse kullanıcıya gösterilecek açıklama döner.</summary>
+    public static string? Ac(Uri kokAdres)
+    {
+        ArgumentNullException.ThrowIfNull(kokAdres);
+        if (!System.Net.IPAddress.TryParse(kokAdres.Host, out var ip) || !OylamaQrBaglantisi.OzelAgAdresiMi(ip))
+            return "Telefonla oylama yalnız ev, mekân veya telefon hotspot'u gibi özel bir yerel ağda açılabilir.";
+        lock (Kilit)
+        {
+            if (AcikMi(kokAdres)) return null;
+            Kapat();
+            try
+            {
+                var start = YerelApiYonetici.SurecBilgisiOlustur();
+                if (start is null) return "Oylama sunucusu dosyaları bulunamadı.";
+                start.ArgumentList.Add("--urls");
+                start.ArgumentList.Add($"http://{ip}:{OylamaQrBaglantisi.SeyirciAgPortu}");
+                start.Environment["KONSERSETLIST_SEYIRCI_AGI"] = "1";
+                var process = Process.Start(start);
+                if (process is null) return "Oylama sunucusu başlatılamadı.";
+                var saglik = new Uri(kokAdres, "/health");
+                var hazir = SpinWait.SpinUntil(() => process.HasExited || YerelApiYonetici.Erisilebilir(saglik), TimeSpan.FromSeconds(30));
+                if (hazir && !process.HasExited)
+                {
+                    _process = process;
+                    _adres = kokAdres;
+                    return null;
+                }
+                if (!process.HasExited) process.Kill(entireProcessTree: true);
+                process.Dispose();
+                return $"Oylama sunucusu {OylamaQrBaglantisi.SeyirciAgPortu} portunda açılamadı. Bu portu kullanan başka bir program olabilir.";
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError($"Seyirci ağı sunucusu başlatılamadı: {ex.Message}");
+                return "Oylama sunucusu başlatılamadı.";
+            }
+        }
+    }
+
+    public static void Kapat()
+    {
+        lock (Kilit)
+        {
+            if (_process is null) return;
+            try
+            {
+                if (!_process.HasExited) _process.Kill(entireProcessTree: true);
+                _process.WaitForExit(5000);
+            }
+            catch (InvalidOperationException) { }
+            catch (System.ComponentModel.Win32Exception ex) { Trace.TraceWarning($"Seyirci ağı sunucusu kapatılamadı: {ex.Message}"); }
+            finally
+            {
+                _process.Dispose();
+                _process = null;
+                _adres = null;
+            }
+        }
     }
 }

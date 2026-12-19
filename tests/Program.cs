@@ -1066,8 +1066,21 @@ static Task LanVotingExposesOnlyAudienceEndpoints()
     Assert(backend.Contains("request.ConcertId is int requestedConcertId && ticket.KonserId != requestedConcertId", StringComparison.Ordinal),
         "QR'daki konser ile bilet konseri uyuşmazsa doğrulama reddedilmeliydi.");
     Assert(desktop.Contains("start.Environment[\"KONSERSETLIST_SEYIRCI_AGI\"] = \"1\"", StringComparison.Ordinal) &&
-           desktop.Contains("else start.ArgumentList.Add(ApiAddress);", StringComparison.Ordinal),
-        "Masaüstü API'yi yerel ağ moduna yalnız süzgeç bayrağıyla açmalı ve kapatılabilmeliydi.");
+           desktop.Contains("start.ArgumentList.Add($\"http://{ip}:{OylamaQrBaglantisi.SeyirciAgPortu}\");", StringComparison.Ordinal),
+        "Seyirci ağı sunucusu yalnız süzgeç bayrağıyla ve yerel ağ adresine bağlanarak açılmalıydı.");
+    var mainApiStart = desktop.IndexOf("public static YerelApiYonetici? BaslatGerekirse()", StringComparison.Ordinal);
+    var mainApiEnd = desktop.IndexOf("internal static ProcessStartInfo? SurecBilgisiOlustur()", mainApiStart, StringComparison.Ordinal);
+    var mainApi = mainApiStart >= 0 && mainApiEnd > mainApiStart ? desktop[mainApiStart..mainApiEnd] : "";
+    Assert(mainApi.Contains("start.ArgumentList.Add(ApiAddress);", StringComparison.Ordinal) &&
+           !mainApi.Contains("0.0.0.0", StringComparison.Ordinal) && !mainApi.Contains("KONSERSETLIST_SEYIRCI_AGI", StringComparison.Ordinal) &&
+           !desktop.Contains("0.0.0.0", StringComparison.Ordinal),
+        "Ana API her açılışta yalnız 127.0.0.1 adresine bağlanmalı; ağa açılma varsayılan olmamalıydı.");
+    var panel = File.ReadAllText(Path.Combine(root, "UI", "FrmSanatciPaneli.cs"));
+    var qrStart = panel.IndexOf("private void OylamaQrGoster()", StringComparison.Ordinal);
+    var qr = qrStart >= 0 ? panel[qrStart..] : "";
+    var onay = qr.IndexOf("MessageBoxButtons.YesNo", StringComparison.Ordinal);
+    var ac = qr.IndexOf("SeyirciAgSunucusu.Ac(kokAdres)", StringComparison.Ordinal);
+    Assert(onay >= 0 && ac > onay, "Telefonla oylama ağa ancak sanatçı uyarıyı onayladıktan sonra açılmalıydı.");
     return Task.CompletedTask;
 }
 
