@@ -183,6 +183,15 @@ internal static class BackendApiClient
         return await response.Content.ReadFromJsonAsync<List<AdminHesabiSatiri>>(cancellationToken: cancellationToken) ?? [];
     }
 
+    public static async Task<GuvenlikOzeti> GuvenlikOzetiGetirAsync(AdminOturumu session, CancellationToken cancellationToken = default)
+    {
+        using var request = Authenticated(HttpMethod.Get, "api/admin/security-summary", session);
+        using var response = await Http.SendAsync(request, cancellationToken);
+        await EnsureSuccess(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<GuvenlikOzeti>(cancellationToken: cancellationToken)
+            ?? new GuvenlikOzeti(0, 0, 0, 0, []);
+    }
+
     public static async Task<IReadOnlyList<ToplulukUyesiSatiri>> ToplulukUyeleriniGetirAsync(AdminOturumu session, CancellationToken cancellationToken = default)
     {
         using var request = Authenticated(HttpMethod.Get, "api/admin/community/members", session);
@@ -324,7 +333,7 @@ internal static class BackendApiClient
             throw new InvalidOperationException("KONSERSETLIST_API_BASE_URL geçerli bir http/https adresi olmalı.");
         if (uri.Scheme != Uri.UriSchemeHttps && !uri.IsLoopback)
             throw new InvalidOperationException("Uzak backend adresi HTTPS kullanmalı.");
-        return new Uri(uri.AbsoluteUri.EndsWith('/') ? uri.AbsoluteUri : uri.AbsoluteUri + "/", UriKind.Absolute);
+        return YerelApiGuveni.Denetle(new Uri(uri.AbsoluteUri.EndsWith('/') ? uri.AbsoluteUri : uri.AbsoluteUri + "/", UriKind.Absolute));
     }
 
     private static async Task EnsureSuccess(HttpResponseMessage response, CancellationToken cancellationToken)

@@ -109,16 +109,16 @@ dotnet publish CalBakalim.csproj -p:PublishProfile=CalBakalim-win-x64
 
 ## Telefonla QR oylaması (yerel ağ)
 
-Masaüstü uygulaması yerel API'yi açarken onu aynı Wi-Fi ağındaki telefonlara da açar. Bilgisayar dışından gelen isteklere yalnız `/oy/` sayfası, `POST /api/tickets/validate` ve `POST /api/votes` açıktır; admin, sanatçı, topluluk ve video uçları yalnız bu bilgisayardan kullanılabilir. QR kodu sadece `http://<bilgisayarın-yerel-IP'si>:5147/oy/?konser=<id>` adresini taşır; bilet seri numarası veya oy yetkisi içermez. Oy kuralları (tek kullanımlık 10 dakikalık belirteç, konser limiti, oylama saatleri, bilet başına tek oy) masaüstüyle aynı iş katmanından geçer.
+Masaüstü uygulaması yerel API'yi her açılışta yalnız bu bilgisayara (`127.0.0.1:5147`) açar. Sanatçı panelinde **Telefonla oylama** seçildiğinde uyarı gösterilir; sanatçı onaylarsa bilgisayarın yerel ağ adresinde, yalnız o oturum için ayrı bir seyirci sunucusu (`5148` portu) açılır ve uygulama kapanınca kapanır. `KONSERSETLIST_SEYIRCI_AGI=0` bu seçeneği tamamen kapatır. Bilgisayar dışından gelen isteklere yalnız `/oy/` sayfası, `POST /api/tickets/validate` ve `POST /api/votes` açıktır; admin, sanatçı, topluluk ve video uçları yalnız bu bilgisayardan kullanılabilir. QR kodu sadece `http://<bilgisayarın-yerel-IP'si>:5148/oy/?konser=<id>` adresini taşır; bilet seri numarası veya oy yetkisi içermez. Oy kuralları (tek kullanımlık 10 dakikalık belirteç, konser limiti, oylama saatleri, bilet başına tek oy) masaüstüyle aynı iş katmanından geçer.
 
 Sunum/demo kontrol listesi:
 
 1. Bilgisayarı ve telefonu aynı ağa bağlayın. Okul/kampüs Wi-Fi'leri cihazların birbirini görmesini çoğu zaman engeller; en güvenlisi telefonun hotspot'unu açıp bilgisayarı ona bağlamaktır.
-2. Uygulamayı açın. Windows Güvenlik Duvarı `dotnet` için izin sorarsa **Özel ağlar**'a izin verin. Bunu sunumdan önce bir kez yapın.
-3. Sanatçı panelinde konseri seçin, **Oylama açık** işaretli olsun ve **Telefonla oylama QR**'a basın. Pencerede "Sunucu hazır" yazmalıdır.
+2. Uygulamayı açın. Sanatçı panelinde konseri seçin, **Oylama açık** işaretli olsun ve **Telefonla oylama QR**'a basın.
+3. Çıkan uyarıyı okuyup **Evet** deyin (yalnız güvendiğiniz ağda). Windows Güvenlik Duvarı izin sorarsa yalnız **Özel ağlar**'a izin verin. Pencerede "Sunucu hazır" yazmalıdır. Uygulama kapanınca oy sayfası da kapanır; sonraki açılışta yeniden onay istenir.
 4. Telefon kamerasıyla QR'ı okutun, bilet seri numarasını girin, şarkıları seçip oy verin. Sanatçı paneli birkaç saniye içinde yeni oyları gösterir.
 
-Ağ çalışmazsa masaüstündeki **Biletinle oy ver** akışı aynen kullanılabilir. Yerel ağ erişimini kapatmak için uygulamayı `KONSERSETLIST_SEYIRCI_AGI=0` ortam değişkeniyle başlatın. QR'da başka bir adres (ör. HTTPS'li sunucu) gösterilecekse `KONSERSETLIST_PUBLIC_VOTE_URL` ayarlanabilir.
+Ağ çalışmazsa masaüstündeki **Biletinle oy ver** akışı aynen kullanılabilir. Telefonla oylama seçeneğini tamamen kapatmak için uygulamayı `KONSERSETLIST_SEYIRCI_AGI=0` ortam değişkeniyle başlatın. QR'da başka bir adres (ör. HTTPS'li sunucu) gösterilecekse `KONSERSETLIST_PUBLIC_VOTE_URL` ayarlanabilir.
 
 ## API'yi çalıştırma
 

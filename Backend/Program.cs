@@ -36,6 +36,7 @@ var artistSessions = new ConcurrentDictionary<string, ArtistSession>(StringCompa
 var ticketVoteSessions = new ConcurrentDictionary<string, TicketVoteSession>(StringComparer.Ordinal);
 // Masaüstü uygulaması API'yi yerel ağda telefon oylaması için açtığında bu bayrağı verir.
 // Bu modda bilgisayar dışından gelen istekler yalnız seyirci oylama sayfasına ve oy uçlarına ulaşabilir.
+var guvenlikGunlugu = new GuvenlikGunlugu(dataDirectory);
 var seyirciAgModu = string.Equals(Environment.GetEnvironmentVariable("KONSERSETLIST_SEYIRCI_AGI"), "1", StringComparison.Ordinal);
 if (!builder.Environment.IsDevelopment() && !string.IsNullOrEmpty(adminPassword) && adminPassword.Length < 16)
     throw new InvalidOperationException("Production ortamında yönetici parolası en az 16 karakter olmalı.");
@@ -56,6 +57,8 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 
 builder.WebHost.ConfigureKestrel(options =>
 {
+    // Sunucu yazılımının adını ve sürümünü yanıtlarda açığa vermez.
+    options.AddServerHeader = false;
         options.Limits.MaxRequestBodySize = 42 * 1024 * 1024;
     options.Limits.MaxConcurrentConnections = 200;
     options.Limits.KeepAliveTimeout = TimeSpan.FromSeconds(30);
@@ -106,6 +109,25 @@ builder.Services.AddRateLimiter(options =>
 
 var app = builder.Build();
 app.UseForwardedHeaders();
+// Her yanıtta (JSON, hata, video) temel güvenlik başlıkları. Statik sayfalar kendi CSP'lerini
+// UseStaticFiles içinde belirler; burada yalnız CSP tanımlanmamışsa en kısıtlı politika eklenir.
+app.Use(async (context, next) =>
+{
+    context.Response.OnStarting(() =>
+    {
+        var headers = context.Response.Headers;
+        headers.XContentTypeOptions = "nosniff";
+        headers["X-Frame-Options"] = "DENY";
+        headers["Referrer-Policy"] = "no-referrer";
+        headers["Cross-Origin-Resource-Policy"] = "same-origin";
+        headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+        if (!headers.ContainsKey("Cache-Control")) headers.CacheControl = "no-store";
+        if (!headers.ContainsKey("Content-Security-Policy"))
+            headers.ContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+        return Task.CompletedTask;
+    });
+    await next();
+});
 if (seyirciAgModu)
 {
     app.Use(async (context, next) =>
@@ -136,6 +158,32 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
     app.UseHttpsRedirection();
 }
+// Güvenlik olaylarını (giriş denemeleri, yetkisiz erişim, hız sınırı) logs klasörüne yazar.
+// Hız sınırı yanıtlarını da görebilmesi için rate limiter'dan önce çalışır.
+app.Use(async (context, next) =>
+{
+    await next();
+    var path = context.Request.Path;
+    var status = context.Response.StatusCode;
+    var hesap = context.Items.TryGetValue("guvenlik-hesap", out var h) ? h as string : null;
+    var adres = ClientAddress(context);
+    var yol = path.Value;
+    var girisYolu = HttpMethods.IsPost(context.Request.Method) &&
+                    (path.Equals("/api/admin/login", StringComparison.OrdinalIgnoreCase) ||
+                     path.Equals("/api/artists/login", StringComparison.OrdinalIgnoreCase) ||
+                     path.Equals("/api/artists/login-by-email", StringComparison.OrdinalIgnoreCase) ||
+                     path.Equals("/api/members/login", StringComparison.OrdinalIgnoreCase));
+    if (status == StatusCodes.Status429TooManyRequests) guvenlikGunlugu.Yaz(GuvenlikGunlugu.HizSiniri, hesap, adres, yol);
+    else if (girisYolu && status == StatusCodes.Status200OK) guvenlikGunlugu.Yaz(GuvenlikGunlugu.BasariliGiris, hesap, adres, yol);
+    else if (girisYolu && status == StatusCodes.Status401Unauthorized)
+        guvenlikGunlugu.Yaz(context.Items.ContainsKey("guvenlik-kilitli") ? GuvenlikGunlugu.KilitliHesap : GuvenlikGunlugu.BasarisizGiris, hesap, adres, yol);
+    else if (status is StatusCodes.Status401Unauthorized or StatusCodes.Status404NotFound && HttpMethods.IsPost(context.Request.Method) &&
+             (path.Equals("/api/tickets/validate", StringComparison.OrdinalIgnoreCase) || path.Equals("/api/votes", StringComparison.OrdinalIgnoreCase)))
+        guvenlikGunlugu.Yaz(GuvenlikGunlugu.BiletDogrulamaBasarisiz, null, adres, yol);
+    else if (status is StatusCodes.Status401Unauthorized or StatusCodes.Status403Forbidden &&
+             (path.StartsWithSegments("/api/admin", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/api/artist", StringComparison.OrdinalIgnoreCase)))
+        guvenlikGunlugu.Yaz(GuvenlikGunlugu.YetkisizErisim, null, adres, yol);
+});
 app.UseRateLimiter();
 app.UseDefaultFiles();
 app.UseStaticFiles(new StaticFileOptions
@@ -173,8 +221,41 @@ using (var db = new KonserDbContext(dbOptions))
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
-app.MapPost("/api/admin/login", async (AdminLoginRequest request, CancellationToken cancellationToken) =>
+// Masaüstü uygulaması bu API'yi kendisinin başlattığını doğrular (port gaspına karşı). Anahtar yalnız
+// masaüstünün verdiği ortam değişkenindedir; uç yalnız bu bilgisayardan gelen isteklere yanıt verir.
+var yerelKimlikAnahtari = Environment.GetEnvironmentVariable(YerelApiKimligi.AnahtarOrtamDegiskeni);
+if (!string.IsNullOrEmpty(yerelKimlikAnahtari))
 {
+    app.MapGet(YerelApiKimligi.KimlikYolu, (HttpContext context, string? meydan) =>
+    {
+        var remote = context.Connection.RemoteIpAddress;
+        if (remote is null || !IPAddress.IsLoopback(remote.IsIPv4MappedToIPv6 ? remote.MapToIPv4() : remote))
+            return Results.NotFound();
+        return YerelApiKimligi.MeydanOkumaGecerli(meydan)
+            ? Results.Ok(new { kanit = YerelApiKimligi.KanitHesapla(yerelKimlikAnahtari, meydan!) })
+            : Results.BadRequest();
+    });
+}
+// Masaüstü uygulaması kapanır ya da çökerse API de kapanır; portta sahipsiz süreç kalmaz.
+if (int.TryParse(Environment.GetEnvironmentVariable(YerelApiKimligi.EbeveynSurecOrtamDegiskeni), out var ebeveynSurecId))
+{
+    _ = Task.Run(async () =>
+    {
+        try
+        {
+            using var ebeveyn = System.Diagnostics.Process.GetProcessById(ebeveynSurecId);
+            await ebeveyn.WaitForExitAsync();
+        }
+        catch (ArgumentException) { }
+        catch (InvalidOperationException) { }
+        catch (System.ComponentModel.Win32Exception) { return; }
+        app.Lifetime.StopApplication();
+    });
+}
+
+app.MapPost("/api/admin/login", async (AdminLoginRequest request, HttpContext context, CancellationToken cancellationToken) =>
+{
+    context.Items["guvenlik-hesap"] = "admin:" + (request.Email ?? "");
     if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password)) return Results.Unauthorized();
     await using var db = new KonserDbContext(dbOptions);
     var email = AdminHesabiGuvenligi.EpostayiNormallestir(request.Email);
@@ -188,7 +269,15 @@ app.MapPost("/api/admin/login", async (AdminLoginRequest request, CancellationTo
     var loginResult = await HesapGirisKilidi.DogrulaAsync(db.AdminHesaplari, account,
         () => AdminHesabiGuvenligi.SifreyiDogrula(request.Password, account.SifreHash), cancellationToken: cancellationToken);
     // Locked and wrong-password answers look the same, so lock state does not confirm an account.
+    if (loginResult == HesapGirisDurumu.Kilitli) context.Items["guvenlik-kilitli"] = true;
     if (loginResult != HesapGirisDurumu.Basarili) return Results.Unauthorized();
+    if (AdminHesabiGuvenligi.YenidenOzetlenmeli(account.SifreHash))
+    {
+        // Eski tur sayısıyla saklanan özet, doğru parola elimizdeyken 600.000 tura yükseltilir.
+        var yeniOzet = AdminHesabiGuvenligi.SifreHashle(request.Password);
+        await db.AdminHesaplari.Where(x => x.Id == account.Id && x.SifreHash == account.SifreHash)
+            .ExecuteUpdateAsync(update => update.SetProperty(x => x.SifreHash, yeniOzet), cancellationToken);
+    }
 
     foreach (var expired in adminSessions.Where(pair => pair.Value.ExpiresAtUtc <= DateTime.UtcNow).Select(pair => pair.Key))
         adminSessions.TryRemove(expired, out _);
@@ -205,8 +294,9 @@ app.MapGet("/api/artists", () =>
     return Results.Ok(artists);
 });
 
-app.MapPost("/api/artists/login", async (ArtistLoginRequest request, CancellationToken cancellationToken) =>
+app.MapPost("/api/artists/login", async (ArtistLoginRequest request, HttpContext context, CancellationToken cancellationToken) =>
 {
+    context.Items["guvenlik-hesap"] = $"sanatci#{request.ArtistId}";
     await using var db = new KonserDbContext(dbOptions);
     var result = await new SanatciGirisServisi(db).GirisDogrulaAsync(request.ArtistId, request.Password ?? "");
     if (!result.Basarili) return Results.Unauthorized();
@@ -219,8 +309,9 @@ app.MapPost("/api/artists/login", async (ArtistLoginRequest request, Cancellatio
     return Results.Ok(new ArtistLoginResponse(token, 1800, artist.Id, artist.Ad, artist.IlkGirisSifreDegisimiZorunlu));
 }).RequireRateLimiting("login");
 
-app.MapPost("/api/artists/login-by-email", async (ArtistEmailLoginRequest request, CancellationToken cancellationToken) =>
+app.MapPost("/api/artists/login-by-email", async (ArtistEmailLoginRequest request, HttpContext context, CancellationToken cancellationToken) =>
 {
+    context.Items["guvenlik-hesap"] = "sanatci:" + (request.Email ?? "");
     var email = AdminHesabiGuvenligi.EpostayiNormallestir(request.Email ?? "");
     await using var db = new KonserDbContext(dbOptions);
     var artist = await db.Sanatcilar.AsNoTracking().SingleOrDefaultAsync(x => x.EpostaNorm == email && email != "", cancellationToken);
@@ -366,17 +457,24 @@ artistApi.MapGet("/dashboard", async (HttpContext context, CancellationToken can
     return Results.Ok(new { concerts });
 });
 
-var admin = app.MapGroup("/api/admin").AddEndpointFilter(async (context, next) =>
+// Oturum geçerli olsa bile hesap pasifleştirilmişse ya da silinmişse erişim hemen kesilir.
+int? AktifYoneticiId(HttpContext context)
 {
-    var header = context.HttpContext.Request.Headers.Authorization.ToString();
-    var token = header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header[7..].Trim() : string.Empty;
+    var token = BearerToken(context);
     if (!adminSessions.TryGetValue(token, out var session) || session.ExpiresAtUtc <= DateTime.UtcNow)
     {
         adminSessions.TryRemove(token, out _);
-        return Results.Unauthorized();
+        return null;
     }
-    return await next(context);
-});
+    using var db = new KonserDbContext(dbOptions);
+    if (db.AdminHesaplari.AsNoTracking().Any(x => x.Id == session.AdminId && x.EtkinMi)) return session.AdminId;
+    foreach (var pasif in adminSessions.Where(pair => pair.Value.AdminId == session.AdminId).Select(pair => pair.Key))
+        adminSessions.TryRemove(pasif, out _);
+    return null;
+}
+
+var admin = app.MapGroup("/api/admin").AddEndpointFilter(async (context, next) =>
+    AktifYoneticiId(context.HttpContext) is null ? Results.Unauthorized() : await next(context));
 
 admin.MapPost("/logout", (HttpContext context) =>
 {
@@ -532,8 +630,7 @@ admin.MapPost("/videos/{id:int}/decision", async (int id, VideoDecisionRequest r
     return Results.Ok(new { video.Id, decision = video.IncelemeDurumu.ToString(), message = "Admin kararı kaydedildi." });
 });
 
-CommunityApi.Map(app, dbOptions, videoStorageDirectory, aiHttpClient,
-    context => adminSessions.TryGetValue(BearerToken(context), out var session) && session.ExpiresAtUtc > DateTime.UtcNow ? session.AdminId : null);
+CommunityApi.Map(app, dbOptions, videoStorageDirectory, aiHttpClient, AktifYoneticiId);
 
 admin.MapPost("/admins", (CreateAdminRequest request) =>
 {
@@ -556,6 +653,8 @@ admin.MapPost("/admins", (CreateAdminRequest request) =>
     db.SaveChanges();
     return Results.Created($"/api/admin/admins/{adminAccount.Id}", new { adminAccount.Id, adminAccount.Eposta, adminAccount.OlusturulduUtc });
 });
+
+admin.MapGet("/security-summary", () => Results.Ok(guvenlikGunlugu.Ozet(TimeSpan.FromHours(24))));
 
 admin.MapGet("/dashboard", () =>
 {
@@ -590,6 +689,8 @@ admin.MapPost("/groups", async (CreateGroupRequest request, CancellationToken ca
 {
     if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Trim().Length > 120)
         return Results.BadRequest(new { message = "Grup adı 1–120 karakter arasında olmalı." });
+    if ((request.Genre?.Trim().Length ?? 0) > KonserYonetimServisi.EnFazlaTurUzunlugu)
+        return Results.BadRequest(new { message = $"Müzik türü en fazla {KonserYonetimServisi.EnFazlaTurUzunlugu} karakter olabilir." });
     var email = request.Email?.Trim() ?? "";
     if (email.Length > 254 || !MailAddress.TryCreate(email, out var parsedEmail) || !string.Equals(parsedEmail.Address, email, StringComparison.OrdinalIgnoreCase))
         return Results.BadRequest(new { message = "Grup hesabı için geçerli bir e-posta adresi zorunlu." });
@@ -627,17 +728,15 @@ admin.MapPost("/groups", async (CreateGroupRequest request, CancellationToken ca
 
 admin.MapPost("/concerts", (CreateConcertRequest request) =>
 {
-    if (string.IsNullOrWhiteSpace(request.Name) || string.IsNullOrWhiteSpace(request.Venue))
-        return Results.BadRequest(new { message = "Konser adı ve mekan zorunludur." });
-    if (request.MaxSongs is < 1 or > 50)
-        return Results.BadRequest(new { message = "Setlist limiti 1–50 arasında olmalı." });
+    if (KonserYonetimServisi.KonserBilgisiHatasi(request.Name, request.Venue, request.Date, request.MaxSongs, DateTime.Today) is { } hata)
+        return Results.BadRequest(new { message = hata });
     using var db = new KonserDbContext(dbOptions);
     if (!db.Sanatcilar.Any(x => x.Id == request.ArtistId)) return Results.NotFound(new { message = "Grup bulunamadı." });
     var concert = new Konser
     {
         KonserAdi = request.Name.Trim(),
         Mekan = request.Venue.Trim(),
-        KonserTarihi = request.Date,
+        KonserTarihi = request.Date.Date,
         MaxSetlistSarkiSayisi = request.MaxSongs,
         SanatciId = request.ArtistId
     };

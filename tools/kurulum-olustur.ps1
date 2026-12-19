@@ -52,5 +52,9 @@ if ($LASTEXITCODE -ne 0) { throw "ISCC $LASTEXITCODE koduyla çıktı." }
 $setup = Join-Path $cikti "CalBakalim-$Surum-Kurulum.exe"
 if (-not (Test-Path $setup)) { throw "Beklenen kurulum dosyası oluşmadı: $setup" }
 $boyutMb = [math]::Round((Get-Item $setup).Length / 1MB, 1)
+# İndiren kişi dosyanın yolda değişmediğini SHA-256 özetiyle doğrulayabilsin (yayın sayfasına da eklenir).
+$ozet = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+Set-Content -Path "$setup.sha256" -Value "$ozet  $(Split-Path -Leaf $setup)" -Encoding ascii
 Write-Host "==> Hazır: $setup ($boyutMb MB)"
+Write-Host "==> SHA-256: $ozet"
 Write-Output $setup

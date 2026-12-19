@@ -360,11 +360,33 @@ public partial class FrmSanatciPaneli : XtraForm
             using var db = new KonserDbContext(_options);
             var concert = db.Konserler.AsNoTracking().SingleOrDefault(x => x.Id == concertId && x.SanatciId == _sanatciId)
                 ?? throw new InvalidOperationException("Konser bulunamadı.");
-            var (kokAdres, sorun) = OylamaQrBaglantisi.KokAdresiBul();
+            var (kokAdres, sorun, yerelAg) = OylamaQrBaglantisi.KokAdresiBul();
             if (kokAdres is null)
             {
                 XtraMessageBox.Show(sorun ?? "Telefonla oylama adresi oluşturulamadı.", "Telefonla oylama");
                 return;
+            }
+            if (yerelAg && !SeyirciAgSunucusu.AcikMi(kokAdres))
+            {
+                // Ağ erişimi varsayılan olarak kapalıdır; sanatçı her oturumda bilerek açar.
+                if (XtraMessageBox.Show(
+                        "Telefonla oylama için bu bilgisayar, bağlı olduğu Wi-Fi ağındaki cihazlara yalnız oy sayfasını açacak. " +
+                        "Bağlantı şifresiz (HTTP) olduğu için bunu yalnız güvendiğiniz bir ağda yapın: ev, konser mekânı veya kendi telefonunuzun hotspot'u. " +
+                        "Kafe, otel gibi herkese açık ağlarda açmayın.\n\nYönetici, sanatçı ve video işlemleri ağa açılmaz. Uygulama kapanınca oy sayfası da kapanır.\n\nTelefonla oylama açılsın mı?",
+                        "Telefonla oylamayı aç",
+                        System.Windows.Forms.MessageBoxButtons.YesNo,
+                        System.Windows.Forms.MessageBoxIcon.Warning) != System.Windows.Forms.DialogResult.Yes)
+                    return;
+                var oncekiImlec = Cursor.Current;
+                Cursor.Current = Cursors.WaitCursor;
+                string? hata;
+                try { hata = SeyirciAgSunucusu.Ac(kokAdres); }
+                finally { Cursor.Current = oncekiImlec; }
+                if (hata is not null)
+                {
+                    XtraMessageBox.Show(hata, "Telefonla oylama");
+                    return;
+                }
             }
             var oylamaUyarisi = OylamaZamanPenceresi.MesajGetir(concert, DateTime.UtcNow);
             using var dialog = new OylamaQrDialog(OylamaQrBaglantisi.AdresOlustur(kokAdres, concert.Id), concert.KonserAdi, oylamaUyarisi);

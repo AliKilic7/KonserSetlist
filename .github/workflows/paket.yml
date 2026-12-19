@@ -128,6 +128,10 @@ jobs:
           & ./tools/paketle.ps1 -Surum $surum -DumanTesti | Out-Host
           $zip = Join-Path $PWD "release/CalBakalim-$surum-win-x64.zip"
           if (-not (Test-Path $zip)) { throw "Zip oluşmadı: $zip" }
+          $beklenen = ((Get-Content "$zip.sha256" -Raw).Split(' ')[0]).Trim()
+          $gercek = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($beklenen -ne $gercek) { throw "Zip SHA-256 özeti dosyayla uyuşmuyor." }
+          Write-Output "Zip SHA-256: $gercek"
           "zip=$zip" >> $env:GITHUB_OUTPUT
 
       # Sürüm etiketi zip yayımlanmasa da atılır: etikette DevExpress dosyası yoktur ve
@@ -159,6 +163,8 @@ jobs:
             Write-Output "::warning title=Zip yayımlanmadı::Paket derlendi ve denendi ama yayımlanmadı. DevExpress deneme lisansı DLL dağıtımına izin vermez; dağıtım hakkı veren lisans anahtarını DEVEXPRESS_LICENSE_KEY secret'ına koyup ZIP_YAYINLA depo değişkenini 'true' yapın."
             exit 0
           }
+          $env:OZET = ((Get-Content "$env:ZIP.sha256" -Raw).Split(' ')[0]).Trim()
+          if ($env:OZET -notmatch '^[0-9a-f]{64}$') { throw 'Zip SHA-256 özeti okunamadı.' }
           $notlar = @"
           ## Nasıl kurulur?
           1. Aşağıdaki **CalBakalim-$env:SURUM-win-x64.zip** dosyasını indirin.
@@ -166,6 +172,12 @@ jobs:
           3. Çıkan klasördeki **CalBakalim.exe** dosyasına çift tıklayın.
 
           Ek program kurmak gerekmez (Windows 10/11, 64 bit). Ayrıntılar zip içindeki KURULUM-OKU.txt dosyasında.
+
+          ## Dosyayı doğrulama
+          İndirdiğiniz zip'in bu sayfadaki dosyayla aynı olduğunu PowerShell'de şu komutla kontrol edebilirsiniz:
+          ``Get-FileHash .\CalBakalim-$env:SURUM-win-x64.zip -Algorithm SHA256``
+          Çıkan değer şu olmalı: **$env:OZET**
+          Farklıysa dosyayı açmayın, silip bu sayfadan yeniden indirin.
 
           Sürüm artışı: **$env:ARTIS** ($env:NEDEN)
           "@
