@@ -13,7 +13,8 @@ echo.
 
 rem 1) .NET 10 SDK var mı?
 set "SDK_VAR="
-for /f "delims=" %%v in ('dotnet --list-sdks 2^>nul ^| findstr /b "10."') do set "SDK_VAR=1"
+rem .NET 10 ya da daha yeni bir SDK yeterli (SDK 11, net10.0 projesini derleyebilir).
+for /f "tokens=1 delims=." %%v in ('dotnet --list-sdks 2^>nul') do if %%v GEQ 10 set "SDK_VAR=1"
 if not defined SDK_VAR (
     echo  [!] .NET 10 SDK bulunamadı.
     where winget >nul 2>nul
