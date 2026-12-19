@@ -457,17 +457,24 @@ artistApi.MapGet("/dashboard", async (HttpContext context, CancellationToken can
     return Results.Ok(new { concerts });
 });
 
-var admin = app.MapGroup("/api/admin").AddEndpointFilter(async (context, next) =>
+// Oturum geçerli olsa bile hesap pasifleştirilmişse ya da silinmişse erişim hemen kesilir.
+int? AktifYoneticiId(HttpContext context)
 {
-    var header = context.HttpContext.Request.Headers.Authorization.ToString();
-    var token = header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header[7..].Trim() : string.Empty;
+    var token = BearerToken(context);
     if (!adminSessions.TryGetValue(token, out var session) || session.ExpiresAtUtc <= DateTime.UtcNow)
     {
         adminSessions.TryRemove(token, out _);
-        return Results.Unauthorized();
+        return null;
     }
-    return await next(context);
-});
+    using var db = new KonserDbContext(dbOptions);
+    if (db.AdminHesaplari.AsNoTracking().Any(x => x.Id == session.AdminId && x.EtkinMi)) return session.AdminId;
+    foreach (var pasif in adminSessions.Where(pair => pair.Value.AdminId == session.AdminId).Select(pair => pair.Key))
+        adminSessions.TryRemove(pasif, out _);
+    return null;
+}
+
+var admin = app.MapGroup("/api/admin").AddEndpointFilter(async (context, next) =>
+    AktifYoneticiId(context.HttpContext) is null ? Results.Unauthorized() : await next(context));
 
 admin.MapPost("/logout", (HttpContext context) =>
 {
@@ -623,8 +630,7 @@ admin.MapPost("/videos/{id:int}/decision", async (int id, VideoDecisionRequest r
     return Results.Ok(new { video.Id, decision = video.IncelemeDurumu.ToString(), message = "Admin kararı kaydedildi." });
 });
 
-CommunityApi.Map(app, dbOptions, videoStorageDirectory, aiHttpClient,
-    context => adminSessions.TryGetValue(BearerToken(context), out var session) && session.ExpiresAtUtc > DateTime.UtcNow ? session.AdminId : null);
+CommunityApi.Map(app, dbOptions, videoStorageDirectory, aiHttpClient, AktifYoneticiId);
 
 admin.MapPost("/admins", (CreateAdminRequest request) =>
 {

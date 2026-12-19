@@ -131,6 +131,7 @@ var checks = new (string Name, Func<Task> Run)[]
     ("parolalar 600.000 turla özetlenir, eski özet başarılı girişte yükseltilir", PasswordHashesUseCurrentWorkFactor),
     ("API her yanıtta güvenlik başlıklarını ekler ve sunucu adını gizler", ApiResponsesCarrySecurityHeaders),
     ("yeni konser adı, mekânı, tarihi ve grup türü sınırlarla doğrulanır", ConcertInputIsValidated),
+    ("pasifleştirilen yöneticinin açık oturumu sonraki istekte geçersiz olur", DisabledAdminLosesSessionImmediately),
     ("telefon oylama sayfası seri numarasını saklamaz ve mevcut tek kullanımlık oy belirtecini kullanır", MobileVotePageUsesOneTimeToken),
     ("moderasyon ajanı kuyrukları araçlarla okur, uydurma kimliği reddeder ve yalnız öneri biriktirir", ModerationAgentOnlyProposes),
     ("setlist ajanı limit aşan ve sanatçının çıkardığı şarkıyı reddeder, geçerli taslağı döndürür", SetlistAgentValidatesDraft),
@@ -1050,6 +1051,20 @@ static Task VoteQrAddressCarriesOnlyConcert()
            !KonserSetlist.UI.OylamaQrBaglantisi.OzelAgAdresiMi(IPAddress.Parse("8.8.8.8")) &&
            !KonserSetlist.UI.OylamaQrBaglantisi.OzelAgAdresiMi(IPAddress.Loopback),
         "Yalnız özel yerel ağ IPv4 adresleri QR için seçilmeliydi.");
+    return Task.CompletedTask;
+}
+
+static Task DisabledAdminLosesSessionImmediately()
+{
+    var backend = File.ReadAllText(Path.Combine(FindProjectRoot(), "Backend", "Program.cs"));
+    var basla = backend.IndexOf("int? AktifYoneticiId(HttpContext context)", StringComparison.Ordinal);
+    var bitis = backend.IndexOf("var admin = app.MapGroup(\"/api/admin\")", basla, StringComparison.Ordinal);
+    var yardimci = basla >= 0 && bitis > basla ? backend[basla..bitis] : "";
+    Assert(yardimci.Contains("x.Id == session.AdminId && x.EtkinMi", StringComparison.Ordinal),
+        "Yönetici oturumu her istekte hesabın hâlâ etkin olduğunu denetlemeliydi.");
+    Assert(backend.Contains("AktifYoneticiId(context.HttpContext) is null ? Results.Unauthorized()", StringComparison.Ordinal) &&
+           backend.Contains("CommunityApi.Map(app, dbOptions, videoStorageDirectory, aiHttpClient, AktifYoneticiId);", StringComparison.Ordinal),
+        "Hem /api/admin hem /api/admin/community uçları aynı etkin hesap denetimini kullanmalıydı.");
     return Task.CompletedTask;
 }
 
