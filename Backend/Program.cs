@@ -853,19 +853,43 @@ app.MapPost("/api/tickets/ai/song-suggestions", async (SongSuggestionRequest req
     var selectedIds = request.SelectedSongIds.Distinct().ToArray();
     if (selectedIds.Length != request.SelectedSongIds.Count || selectedIds.Length > concert.MaxSetlistSarkiSayisi)
         return Results.BadRequest(new { message = "Şarkı seçimi konser limitini aşıyor veya tekrar içeriyor." });
-    var catalog = await db.Sarkilar.AsNoTracking().Where(song => song.SanatciId == concert.SanatciId)
-        .OrderBy(song => song.Ad).Select(song => new { song.Id, song.Ad, song.Tur }).ToListAsync(cancellationToken);
+    var catalog = await db.Sarkilar.AsNoTracking().Where(song => song.SanatciId == concert.SanatciId).ToListAsync(cancellationToken);
     var chosen = catalog.Where(song => selectedIds.Contains(song.Id)).ToList();
     if (chosen.Count != selectedIds.Length) return Results.BadRequest(new { message = "Seçimde konsere ait olmayan şarkı var." });
     var candidates = catalog.Where(song => !selectedIds.Contains(song.Id)).ToList();
     if (candidates.Count == 0) return Results.Ok(new { suggestions = Array.Empty<object>() });
+
+    // Bu grubun tüm konserlerindeki anonim oylar: seçilen şarkılara oy veren biletlerin başka neleri seçtiği
+    // ("birlikte seçilme") ve her şarkının toplam oyu. Bilet kimliği veya seri numarası AI'ya gönderilmez.
+    var artistVotes = await db.Oylar.AsNoTracking()
+        .Where(vote => db.Konserler.Any(k => k.Id == vote.KonserId && k.SanatciId == concert.SanatciId))
+        .Select(vote => new { vote.BiletId, vote.SarkiId }).ToListAsync(cancellationToken);
+    var likeMindedTickets = artistVotes.Where(vote => selectedIds.Contains(vote.SarkiId) && vote.BiletId != ticket.Id)
+        .Select(vote => vote.BiletId).ToHashSet();
+    var coSelection = artistVotes.Where(vote => likeMindedTickets.Contains(vote.BiletId) && !selectedIds.Contains(vote.SarkiId))
+        .GroupBy(vote => vote.SarkiId).ToDictionary(g => g.Key, g => g.Select(v => v.BiletId).Distinct().Count());
+    var voteCounts = artistVotes.GroupBy(vote => vote.SarkiId).ToDictionary(g => g.Key, g => g.Count());
+    var ranked = SarkiOneriPuanlayici.Sirala(chosen, candidates, coSelection, voteCounts, 25);
+    var chosenSummary = chosen.Select(song => new
+    {
+        song.Id, song.Ad,
+        tip = song is CoverSarki ? "cover" : "orijinal",
+        album = (song as OrijinalSarki)?.AlbumAdi,
+        yil = (song as OrijinalSarki)?.CikisYili,
+        sure = song.SureFormatliGetir()
+    });
+    var candidateSummary = ranked.Select(c => new { c.Id, c.Ad, c.Tip, c.Album, c.Yil, c.Sure, c.OrijinalSanatci, c.AyniAlbumdenSecilen, c.BirlikteSecilme, c.Oy, c.Puan });
+
     var ai = new GeminiAiServisi(aiHttpClient, Environment.GetEnvironmentVariable("GEMINI_API_KEY"), Environment.GetEnvironmentVariable("GEMINI_MODEL") ?? "gemini-3.8-flash");
     var raw = await ai.SarkiOnerileriGetirAsync(
         concert.Sanatci?.Ad ?? "Sanatçı",
         concert.Sanatci?.Tur ?? "Belirtilmedi",
-        System.Text.Json.JsonSerializer.Serialize(chosen),
-        System.Text.Json.JsonSerializer.Serialize(candidates));
-    var safeSuggestions = ParseSongSuggestions(raw, candidates.Select(song => song.Id).ToHashSet());
+        System.Text.Json.JsonSerializer.Serialize(chosenSummary),
+        System.Text.Json.JsonSerializer.Serialize(candidateSummary));
+    var safeSuggestions = ParseSongSuggestions(raw, ranked.Select(song => song.Id).ToHashSet());
+    // AI yanıt vermezse (anahtar yok, kota, yoğunluk) puanlamanın ilk beş adayı gerekçeleriyle döner.
+    if (safeSuggestions.Count == 0)
+        safeSuggestions = ranked.Take(5).Select(c => (object)new { id = c.Id, reason = c.Neden }).ToList();
     return Results.Ok(new { suggestions = safeSuggestions });
 }).RequireRateLimiting("ai");
 
