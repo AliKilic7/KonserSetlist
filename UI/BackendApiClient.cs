@@ -60,6 +60,17 @@ internal static class BackendApiClient
         return result.Advice;
     }
 
+    /// <summary>Setlist taslak ajanını çalıştırır. Taslak yalnız öneridir; setlist değiştirilmez.</summary>
+    public static async Task<SetlistAjaniYaniti> ArtistSetlistAgentAsync(ArtistApiSession session, int concertId, CancellationToken cancellationToken = default)
+    {
+        using var request = ArtistAuthenticated(HttpMethod.Post, "api/artist/ai/setlist-agent", session);
+        request.Content = JsonContent.Create(new { concertId });
+        using var response = await Http.SendAsync(request, cancellationToken);
+        await EnsureSuccess(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<SetlistAjaniYaniti>(cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException("Setlist ajanı yanıt vermedi.");
+    }
+
     public static async Task<string> ArtistCoverSuggestionsAsync(ArtistApiSession session, CancellationToken cancellationToken = default)
     {
         using var request = ArtistAuthenticated(HttpMethod.Post, "api/artist/ai/cover-suggestions", session);
@@ -164,6 +175,39 @@ internal static class BackendApiClient
         await EnsureSuccess(response, cancellationToken);
     }
 
+    public static async Task<IReadOnlyList<AdminHesabiSatiri>> AdminlariGetirAsync(AdminOturumu session, CancellationToken cancellationToken = default)
+    {
+        using var request = Authenticated(HttpMethod.Get, "api/admin/admins", session);
+        using var response = await Http.SendAsync(request, cancellationToken);
+        await EnsureSuccess(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<List<AdminHesabiSatiri>>(cancellationToken: cancellationToken) ?? [];
+    }
+
+    public static async Task<GuvenlikOzeti> GuvenlikOzetiGetirAsync(AdminOturumu session, CancellationToken cancellationToken = default)
+    {
+        using var request = Authenticated(HttpMethod.Get, "api/admin/security-summary", session);
+        using var response = await Http.SendAsync(request, cancellationToken);
+        await EnsureSuccess(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<GuvenlikOzeti>(cancellationToken: cancellationToken)
+            ?? new GuvenlikOzeti(0, 0, 0, 0, []);
+    }
+
+    public static async Task<IReadOnlyList<ToplulukUyesiSatiri>> ToplulukUyeleriniGetirAsync(AdminOturumu session, CancellationToken cancellationToken = default)
+    {
+        using var request = Authenticated(HttpMethod.Get, "api/admin/community/members", session);
+        using var response = await Http.SendAsync(request, cancellationToken);
+        await EnsureSuccess(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<List<ToplulukUyesiSatiri>>(cancellationToken: cancellationToken) ?? [];
+    }
+
+    public static async Task ToplulukUyesiniSanatciyaAtaAsync(AdminOturumu session, int uyeId, int sanatciId, CancellationToken cancellationToken = default)
+    {
+        using var request = Authenticated(HttpMethod.Put, $"api/admin/community/members/{uyeId}/artist", session);
+        request.Content = JsonContent.Create(new { artistId = sanatciId });
+        using var response = await Http.SendAsync(request, cancellationToken);
+        await EnsureSuccess(response, cancellationToken);
+    }
+
     public static async Task<IReadOnlyList<GrupBasvuruSatiri>> GrupBasvurulariniGetirAsync(AdminOturumu session, CancellationToken cancellationToken = default)
     {
         using var request = Authenticated(HttpMethod.Get, "api/admin/community/group-requests", session);
@@ -231,6 +275,17 @@ internal static class BackendApiClient
         return payload.Summary;
     }
 
+    /// <summary>Moderasyon ajanını çalıştırır. Ajan yalnız öneri döndürür; hiçbir kaydı değiştirmez.</summary>
+    public static async Task<ModerasyonAjaniYaniti> ModerasyonAjaniniCalistirAsync(AdminOturumu session, CancellationToken cancellationToken = default)
+    {
+        using var request = Authenticated(HttpMethod.Post, "api/admin/ai/moderation-agent", session);
+        request.Content = JsonContent.Create(new { });
+        using var response = await Http.SendAsync(request, cancellationToken);
+        await EnsureSuccess(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<ModerasyonAjaniYaniti>(cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException("Moderasyon ajanı yanıt vermedi.");
+    }
+
     public static async Task<string> AdminAiSohbetAsync(AdminOturumu session, string message, CancellationToken cancellationToken = default)
     {
         try
@@ -278,7 +333,7 @@ internal static class BackendApiClient
             throw new InvalidOperationException("KONSERSETLIST_API_BASE_URL geçerli bir http/https adresi olmalı.");
         if (uri.Scheme != Uri.UriSchemeHttps && !uri.IsLoopback)
             throw new InvalidOperationException("Uzak backend adresi HTTPS kullanmalı.");
-        return new Uri(uri.AbsoluteUri.EndsWith('/') ? uri.AbsoluteUri : uri.AbsoluteUri + "/", UriKind.Absolute);
+        return YerelApiGuveni.Denetle(new Uri(uri.AbsoluteUri.EndsWith('/') ? uri.AbsoluteUri : uri.AbsoluteUri + "/", UriKind.Absolute));
     }
 
     private static async Task EnsureSuccess(HttpResponseMessage response, CancellationToken cancellationToken)
@@ -308,13 +363,20 @@ internal static class BackendApiClient
     private sealed record ArtistCoverSuggestionsResponse(string Suggestions);
 }
 
-internal sealed record GrupOzetSatiri(int Id, string Ad, string Tur, int KonserSayisi, int SarkiSayisi, int BiletSayisi, int OySayisi);
+internal sealed record GrupOzetSatiri(int Id, string Ad, string Tur, string Eposta, int KonserSayisi, int SarkiSayisi, int BiletSayisi, int OySayisi);
 internal sealed record YeniGrupYanit(int Id, string Ad, string? Email, bool InvitationEmailSent, string? TemporaryPassword, bool MustChangePasswordAtFirstLogin);
 public sealed record ArtistApiSession(string AccessToken, DateTime ExpiresAtUtc, int ArtistId, string Name, bool MustChangePasswordAtFirstLogin);
 internal sealed record AdminHesabiYanit(int Id, string Eposta, DateTime OlusturulduUtc);
+internal sealed record AdminHesabiSatiri(int Id, string Eposta, DateTime OlusturulduUtc, bool EtkinMi);
+internal sealed record ToplulukUyesiSatiri(int Id, string Eposta, DateTime OlusturulduUtc, string Rol, int? SanatciId, string? SanatciAdi, bool EtkinMi);
 internal sealed record AdminOyRiskYanit(string Summary, IReadOnlyList<AdminOyRiskOlcusu> Metrics);
 internal sealed record AdminOyRiskOlcusu(string Concert, int VoteCount, int VoterCount, int BusiestMinuteVoteCount, int LargestRepeatedSelectionGroup, int RepeatedSelectionGroups);
 internal sealed record VideoIncelemeSatiri(int Id, int KonserId, string? Concert, string? Artist, string Baslik, string IcerikTuru, long BoyutBayt, DateTime YuklenmeUtc, string AiRisk, string AiGerekce);
 internal sealed record VideoSikayetSatiri(int Id, int VideoId, string? Title, string Reason, string? Reporter, DateTime CreatedAtUtc);
 internal sealed record GrupBasvuruSatiri(int Id, string GrupAdi, string Tur, string Mesaj, string Durum, DateTime OlusturulduUtc, string? Eposta);
 internal sealed record SongSuggestionItem(int Id, string Reason);
+internal sealed record ModerasyonAjaniYaniti(string Report, bool Completed, IReadOnlyList<string> Steps, IReadOnlyList<ModerasyonOneriYaniti> Proposals);
+internal sealed record ModerasyonOneriYaniti(string Queue, int TargetId, string Target, string Action, string Priority, string Reason);
+internal sealed record SetlistAjaniYaniti(string Report, bool Completed, IReadOnlyList<string> Steps, SetlistTaslakYaniti? Draft);
+internal sealed record SetlistTaslakYaniti(string Summary, string TotalDuration, IReadOnlyList<SetlistTaslakSarkiYaniti> Songs);
+internal sealed record SetlistTaslakSarkiYaniti(int Id, string Name, string Duration, int Votes, string Reason);

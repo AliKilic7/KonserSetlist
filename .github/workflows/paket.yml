@@ -1,0 +1,185 @@
+name: Zip paketi
+
+# main'e her birleştirmede kolay kurulum zip'ini yeniden üretir, sürümü değişikliğin
+# büyüklüğüne göre (major / minor / patch) artırır ve GitHub Releases'e koyar.
+# Pull request'lerde yalnız paketin derlenip açıldığı denenir; hiçbir şey yayımlanmaz.
+#
+# Yayımlama iki koşula bağlıdır, ikisi de sağlanmadıkça zip yalnız denenir:
+#   - DEVEXPRESS_LICENSE_KEY secret'ı tanımlı olmalı,
+#   - ZIP_YAYINLA depo değişkeni "true" olmalı.
+# Zip DevExpress DLL'lerini içerir; DevExpress deneme (trial) lisansı bunların
+# dağıtılmasına izin vermez. ZIP_YAYINLA'yı yalnız dağıtım hakkı veren bir lisansla açın.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'CalBakalim.csproj'
+      - 'Program.cs'
+      - 'Directory.Build.props'
+      - 'Backend/KonserSetlist.Api.csproj'
+      - 'Properties/PublishProfiles/**'
+      - 'tools/paketle.ps1'
+      - '.github/workflows/paket.yml'
+  workflow_dispatch:
+    inputs:
+      artis:
+        description: 'Sürüm artışı (otomatik: değişikliğe göre seçilir)'
+        type: choice
+        options: [otomatik, patch, minor, major]
+        default: otomatik
+
+concurrency:
+  group: zip-paketi-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  paketle:
+    name: Zip paketini üret
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      NUGET_PACKAGES: ${{ github.workspace }}\.nuget\packages
+      DevExpress_License: ${{ secrets.DEVEXPRESS_LICENSE_KEY }}
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: NuGet önbelleği
+        uses: actions/cache@v6
+        with:
+          path: ${{ github.workspace }}\.nuget\packages
+          key: nuget-zip-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: nuget-zip-${{ runner.os }}-
+
+      - name: Sürümü belirle
+        id: surum
+        shell: pwsh
+        env:
+          ELLE_ARTIS: ${{ inputs.artis }}
+        run: |
+          git fetch --tags --force | Out-Null
+          $sonEtiket = git tag --list 'v*.*.*' --sort=-v:refname | Select-Object -First 1
+          if ($sonEtiket) {
+            $parca = $sonEtiket.TrimStart('v').Split('.') | ForEach-Object { [int]$_ }
+            $aralik = "$sonEtiket..HEAD"
+          } else {
+            $parca = @(0, 0, 0)
+            $aralik = 'HEAD'
+          }
+
+          # 1) Elle seçim (workflow_dispatch) ya da birleşen PR'daki etiket her şeyden önce gelir.
+          $artis = if ($env:ELLE_ARTIS -and $env:ELLE_ARTIS -ne 'otomatik') { $env:ELLE_ARTIS } else { '' }
+          $neden = if ($artis) { 'elle seçildi' } else { '' }
+          if (-not $artis -and '${{ github.event_name }}' -eq 'push') {
+            $prler = gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/pulls" | ConvertFrom-Json
+            $etiketler = @($prler | ForEach-Object { $_.labels.name }) | Where-Object { $_ }
+            foreach ($tur in 'major', 'minor', 'patch') {
+              if (-not $artis -and ($etiketler -contains $tur -or $etiketler -contains "surum:$tur")) { $artis = $tur; $neden = "PR etiketi '$tur'" }
+            }
+          }
+
+          # 2) Etiket yoksa değişikliğin büyüklüğüne bakılır.
+          if (-not $artis) {
+            $mesajlar = (git log $aralik --format='%s%n%b') -join "`n"
+            $yeniEkranlar = @(git diff --name-only --diff-filter=A $(if ($sonEtiket) { $sonEtiket } else { '4b825dc642cb6eb9a060e54bf8d69288fbee4904' }) HEAD -- 'UI/Frm*.cs')
+            if ($mesajlar -match '(?m)BREAKING CHANGE|^[a-z]+(\(.+\))?!:') { $artis = 'major'; $neden = 'geriye uyumsuz değişiklik (BREAKING CHANGE)' }
+            elseif ($mesajlar -match '(?m)^feat(\(.+\))?:' -or $yeniEkranlar.Count -gt 0) { $artis = 'minor'; $neden = if ($yeniEkranlar.Count) { "yeni ekran: $($yeniEkranlar -join ', ')" } else { 'yeni özellik (feat:)' } }
+            else { $artis = 'patch'; $neden = 'düzeltme / küçük değişiklik' }
+          }
+
+          if (-not $sonEtiket) {
+            # İlk etiket: Directory.Build.props'taki taban sürüm (main'e o güne kadar girenleri sayar).
+            $yeni = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.SurumTaban | Where-Object { $_ } | Select-Object -First 1
+            if (-not $yeni) { $yeni = '1.0.0' }
+            $artis = 'ilk etiket'; $neden = 'önceki sürüm etiketi yok; Directory.Build.props taban sürümü'
+          }
+          else {
+            switch ($artis) {
+              'major' { $yeni = "$($parca[0] + 1).0.0" }
+              'minor' { $yeni = "$($parca[0]).$($parca[1] + 1).0" }
+              default { $yeni = "$($parca[0]).$($parca[1]).$($parca[2] + 1)" }
+            }
+          }
+          Write-Output "Önceki: $(if ($sonEtiket) { $sonEtiket } else { 'yok' }) -> yeni: v$yeni ($artis; $neden)"
+          "surum=$yeni" >> $env:GITHUB_OUTPUT
+          "artis=$artis" >> $env:GITHUB_OUTPUT
+          "neden=$neden" >> $env:GITHUB_OUTPUT
+
+      - name: Zip paketini üret ve dene
+        id: paket
+        shell: pwsh
+        run: |
+          $surum = '${{ steps.surum.outputs.surum }}'
+          & ./tools/paketle.ps1 -Surum $surum -DumanTesti | Out-Host
+          $zip = Join-Path $PWD "release/CalBakalim-$surum-win-x64.zip"
+          if (-not (Test-Path $zip)) { throw "Zip oluşmadı: $zip" }
+          $beklenen = ((Get-Content "$zip.sha256" -Raw).Split(' ')[0]).Trim()
+          $gercek = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($beklenen -ne $gercek) { throw "Zip SHA-256 özeti dosyayla uyuşmuyor." }
+          Write-Output "Zip SHA-256: $gercek"
+          "zip=$zip" >> $env:GITHUB_OUTPUT
+
+      # Sürüm etiketi zip yayımlanmasa da atılır: etikette DevExpress dosyası yoktur ve
+      # Baslat.cmd / Visual Studio ile yapılan derlemeler sürümü bu etiketten okur (Directory.Build.props).
+      - name: Sürüm etiketini at
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          SURUM: ${{ steps.surum.outputs.surum }}
+        run: |
+          $etiket = "v$env:SURUM"
+          if (git tag --list $etiket) { Write-Output "$etiket zaten var."; exit 0 }
+          git tag $etiket '${{ github.sha }}'
+          git push origin $etiket
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Output "::notice title=Yeni sürüm::$etiket"
+
+      - name: GitHub Releases'e yayımla
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          ZIP_YAYINLA: ${{ vars.ZIP_YAYINLA }}
+          SURUM: ${{ steps.surum.outputs.surum }}
+          ARTIS: ${{ steps.surum.outputs.artis }}
+          NEDEN: ${{ steps.surum.outputs.neden }}
+          ZIP: ${{ steps.paket.outputs.zip }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:DevExpress_License) -or $env:ZIP_YAYINLA -ne 'true') {
+            Write-Output "::warning title=Zip yayımlanmadı::Paket derlendi ve denendi ama yayımlanmadı. DevExpress deneme lisansı DLL dağıtımına izin vermez; dağıtım hakkı veren lisans anahtarını DEVEXPRESS_LICENSE_KEY secret'ına koyup ZIP_YAYINLA depo değişkenini 'true' yapın."
+            exit 0
+          }
+          $env:OZET = ((Get-Content "$env:ZIP.sha256" -Raw).Split(' ')[0]).Trim()
+          if ($env:OZET -notmatch '^[0-9a-f]{64}$') { throw 'Zip SHA-256 özeti okunamadı.' }
+          $notlar = @"
+          ## Nasıl kurulur?
+          1. Aşağıdaki **CalBakalim-$env:SURUM-win-x64.zip** dosyasını indirin.
+          2. Zip'e sağ tıklayıp **Tümünü ayıkla** deyin.
+          3. Çıkan klasördeki **CalBakalim.exe** dosyasına çift tıklayın.
+
+          Ek program kurmak gerekmez (Windows 10/11, 64 bit). Ayrıntılar zip içindeki KURULUM-OKU.txt dosyasında.
+
+          ## Dosyayı doğrulama
+          İndirdiğiniz zip'in bu sayfadaki dosyayla aynı olduğunu PowerShell'de şu komutla kontrol edebilirsiniz:
+          ``Get-FileHash .\CalBakalim-$env:SURUM-win-x64.zip -Algorithm SHA256``
+          Çıkan değer şu olmalı: **$env:OZET**
+          Farklıysa dosyayı açmayın, silip bu sayfadan yeniden indirin.
+
+          Sürüm artışı: **$env:ARTIS** ($env:NEDEN)
+          "@
+          gh release create "v$env:SURUM" $env:ZIP "$env:ZIP.sha256" --target '${{ github.sha }}' --title "Çal Bakalım $env:SURUM" --notes $notlar
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

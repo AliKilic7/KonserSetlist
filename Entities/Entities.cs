@@ -44,10 +44,7 @@ public class Sanatci : IEntity
     {
         if (string.IsNullOrWhiteSpace(sifre) || sifre.Length < 6)
             throw new ArgumentException("Şifre en az 6 karakter olmalı.", nameof(sifre));
-        var salt = RandomNumberGenerator.GetBytes(16);
-        const int iterations = 120_000;
-        var hash = Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(sifre), salt, iterations, HashAlgorithmName.SHA256, 32);
-        SifreHash = $"pbkdf2-sha256${iterations}${Convert.ToBase64String(salt)}${Convert.ToBase64String(hash)}";
+        SifreHash = SifreOzeti.Uret(sifre);
         SifreKasa = kurtarilabilirKopyaSakla && OperatingSystem.IsWindows() ? WindowsSifreKoruma.Koru(sifre) : "";
         IlkGirisSifreDegisimiZorunlu = ilkGirisSifreDegisimiZorunlu;
     }
@@ -72,21 +69,7 @@ public class Sanatci : IEntity
         catch (FormatException) { return null; }
     }
 
-    public bool SifreDogrula(string sifre)
-    {
-        if (string.IsNullOrWhiteSpace(SifreHash)) return false;
-        try
-        {
-            var parts = SifreHash.Split('$');
-            if (parts.Length != 4 || parts[0] != "pbkdf2-sha256") return false;
-            var salt = Convert.FromBase64String(parts[2]);
-            var expected = Convert.FromBase64String(parts[3]);
-            var actual = Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(sifre), salt, int.Parse(parts[1]), HashAlgorithmName.SHA256, expected.Length);
-            return CryptographicOperations.FixedTimeEquals(actual, expected);
-        }
-        catch (FormatException) { return false; }
-        catch (ArgumentException) { return false; }
-    }
+    public bool SifreDogrula(string sifre) => SifreOzeti.Dogrula(sifre, SifreHash);
 
     public TimeSpan? GirisKilidiKalanSure(DateTime utcNow)
     {

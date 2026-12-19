@@ -75,6 +75,9 @@ internal static class Program
                          ("acik-1280x800", false, new Size(1280, 800)),
                          ("koyu-1280x800", true, new Size(1280, 800)),
                          ("acik-960x640", false, new Size(960, 640)),
+                         ("koyu-960x640", true, new Size(960, 640)),
+                         ("acik-1600x1000", false, new Size(1600, 1000)),
+                         ("koyu-1600x1000", true, new Size(1600, 1000)),
                      })
             {
                 if (only is not null && !setName.Contains(only, StringComparison.OrdinalIgnoreCase)) continue;
@@ -161,6 +164,7 @@ internal static class Program
         {
             Page("12-admin-paneli", () => new FrmAdminPaneli(sample.Admin, options), _ => Wait(1500));
             Page("13-admin-ai-video-inceleme", () => new FrmAdminAiInceleme(sample.Admin), _ => Wait(1500));
+            Page("14-admin-hesaplar", () => new FrmAdminHesapYonetimi(sample.Admin), _ => Wait(1500));
         }
 
         Dialog(shell, "20-mesaj-bilgi", () => new TemaliMesajDialog("Oyların kaydedildi. Setlist açıklandığında bu ekranda göreceksin.", "Oy gönderildi", MessageBoxButtons.OK, MessageBoxIcon.Information));

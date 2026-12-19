@@ -53,6 +53,14 @@ internal sealed class TemaKaydirmaCubugu : PanelControl
 
     public void ScrollBy(int delta) => SetValue(_value + delta);
 
+    public void SetPosition(int value)
+    {
+        var next = Math.Clamp(value, 0, _maximum);
+        if (_value == next) return;
+        _value = next;
+        Invalidate();
+    }
+
     private void SetValue(int value)
     {
         var next = Math.Clamp(value, 0, _maximum);

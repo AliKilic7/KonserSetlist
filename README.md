@@ -13,6 +13,7 @@
 - **Admin paneli:** Admin hesabı ve grup oluşturma, admin AI özeti, şifreli veritabanı yedeği, video moderasyonu, video şikayetleri ve grup başvurularında insan kararı.
 - **Topluluk:** Üye e-posta/parola hesabı, onaylı konser video akışı, beğeni, yorum, şikayet ve grup başvurusu. Video yüklemek için bilet seri numarası gerekmez.
 - **AI yardımcıları:** Setlist sahne sırası, cover ve benzer şarkı önerileri, video başlığı, konser sohbet asistanı ve videolar için yardımcı güvenlik incelemesi. AI önerileri admin veya sanatçı kararının yerini almaz.
+- **AI ajanları:** Araç kullanan, çok adımlı iki Gemini ajanı vardır (`Business/Ajanlar`). *Moderasyon ajanı* (Admin → AI ve içerik incelemesi → Moderasyon ajanı) bekleyen videoları, açık şikayetleri ve sanatçı / grup başvurularını kendisi okuyup her kayıt için öncelikli bir karar önerisi hazırlar. *Setlist ajanı* (Sanatçı paneli → Setlist ajanı) konser limitini, oyları, repertuvarı ve süreyi araçlarla okuyup sahne sırasıyla bir setlist taslağı önerir; limit aşımı veya sanatçının çıkardığı şarkı gibi hataları araçtan geri alıp kendisi düzeltir. Ajanlar hiçbir kaydı değiştirmez: öneriler yalnız admin veya sanatçı onaylayınca uygulanır. Ortak döngü `YapayZekaAjani<TOneri>` soyut sınıfındadır; model `IAjanModeli` arayüzüyle soyutlanır (gerçek: `GeminiAjanModeli`, testlerde senaryolu sahte model).
 - **Görünüm:** Açık tema ve antrasit yüzey/kırmızı vurgulu koyu tema; tercih yerel Windows kullanıcı profilinde saklanır.
 
 ## Teknoloji ve yapı
@@ -58,6 +59,44 @@ Veri klasörünü yalnız geçerli PowerShell oturumu için değiştirmek isters
 $env:KONSER_SETLIST_DATA_DIR = "$env:LOCALAPPDATA\KonserSetlist-Demo"
 ```
 
+## DevExpress lisansı olanlar için tek tıkla açma
+
+Bilgisayarında DevExpress lisansı olan biri (ör. ders hocası) depoyu indirip (**Code → Download ZIP** ya da `git clone`) klasördeki `Baslat.cmd` dosyasına çift tıklayabilir. Betik .NET 10 SDK'yı kontrol eder (yoksa winget ile kurmayı önerir), DevExpress lisans anahtarının yerini kontrol eder, uygulamayı derler ve açar. DevExpress paketleri NuGet'ten iner ve kişinin kendi lisansıyla derlenir; depo DevExpress dosyası içermez.
+
+## Kurulum dosyası (setup.exe)
+
+`CalBakalim-<sürüm>-Kurulum.exe` Türkçe bir kurulum sihirbazıdır: yönetici izni istemez, uygulamayı kullanıcının kendi klasörüne (`%LOCALAPPDATA%\Programs\Cal Bakalim`) kurar, Başlat menüsüne ve isteğe bağlı olarak masaüstüne kısayol ekler, Windows "Uygulamalar" listesinden kaldırılabilir. Veriler `%LOCALAPPDATA%\KonserSetlist` içinde kalır, kaldırmada silinmez.
+
+Üretmek için (Windows, .NET 10 SDK ve [Inno Setup 6](https://jrsoftware.org/isinfo.php) gerekir; `winget install --id JRSoftware.InnoSetup -e`):
+
+```powershell
+pwsh tools/kurulum-olustur.ps1 -Surum 1.0.0
+```
+
+Çıktı `release\CalBakalim-1.0.0-Kurulum.exe` olur. Betik önce `tools/paketle.ps1` ile uygulamayı ve yerel API'yi yayımlar, ardından `tools/kurulum/CalBakalim.iss` betiğini derler. Kurulum dosyası DevExpress DLL'lerini içerdiği için herkese açık bir yere (GitHub Releases vb.) konmaz; DevExpress deneme lisansı bu dosyaların dağıtımına izin vermez.
+
+## Kolay kurulum (zip)
+
+Yazılım bilmeyen kullanıcılar için: [Releases](https://github.com/AliKilic7/KonserSetlist/releases) sayfasından en yeni `CalBakalim-<sürüm>-win-x64.zip` dosyasını indirin, sağ tıklayıp **Tümünü ayıkla** deyin ve çıkan klasördeki `CalBakalim.exe` dosyasına çift tıklayın. Paket .NET çalışma zamanını içinde taşır; Windows 10/11 (64 bit) dışında hiçbir kurulum gerekmez. Zip içindeki `KURULUM-OKU.txt` ilk açılış ve deneme biletleri hakkında kısa bilgi verir.
+
+Zip'i elle üretmek için proje kökünde:
+
+```powershell
+pwsh tools/paketle.ps1 -Surum 1.0.0 -DumanTesti
+```
+
+Çıktı `release\CalBakalim-1.0.0-win-x64.zip` olur. Betik yerel `appsettings*.json`, veritabanı, yedek ve bilet/şifre PDF'si gibi dosyaları pakete almaz; `-DumanTesti` paketli uygulamayı ve yerel API'yi geçici bir veri klasörüyle açıp dener.
+
+**Otomatik sürüm ve paket:** [`.github/workflows/paket.yml`](.github/workflows/paket.yml) `main`'e her birleştirmede zip'i yeniden üretir ve sürümü artırır:
+
+| Artış | Ne zaman |
+| --- | --- |
+| major (`2.0.0`) | PR'da `major` etiketi ya da commit'te `BREAKING CHANGE` |
+| minor (`1.3.0`) | PR'da `minor` etiketi, `feat:` ile başlayan commit ya da yeni bir `UI/Frm*.cs` ekranı |
+| patch (`1.2.4`) | Diğer tüm düzeltme ve küçük değişiklikler |
+
+Actions sekmesinden "Zip paketi" iş akışı elle de çalıştırılıp artış türü seçilebilir. Paket DevExpress DLL'lerini içerdiği için yayımlama yalnız `DEVEXPRESS_LICENSE_KEY` secret'ı tanımlı ve `ZIP_YAYINLA` depo değişkeni `true` olduğunda yapılır; DevExpress deneme lisansı bu dosyaların dağıtımına izin vermez. Koşullar sağlanmadığında paket yine derlenip denenir ama yayımlanmaz.
+
 ## Windows uygulamasını paketleme ve açma
 
 Windows dağıtım klasörünü üretmek için proje kökünde:
@@ -70,16 +109,16 @@ dotnet publish CalBakalim.csproj -p:PublishProfile=CalBakalim-win-x64
 
 ## Telefonla QR oylaması (yerel ağ)
 
-Masaüstü uygulaması yerel API'yi açarken onu aynı Wi-Fi ağındaki telefonlara da açar. Bilgisayar dışından gelen isteklere yalnız `/oy/` sayfası, `POST /api/tickets/validate` ve `POST /api/votes` açıktır; admin, sanatçı, topluluk ve video uçları yalnız bu bilgisayardan kullanılabilir. QR kodu sadece `http://<bilgisayarın-yerel-IP'si>:5147/oy/?konser=<id>` adresini taşır; bilet seri numarası veya oy yetkisi içermez. Oy kuralları (tek kullanımlık 10 dakikalık belirteç, konser limiti, oylama saatleri, bilet başına tek oy) masaüstüyle aynı iş katmanından geçer.
+Masaüstü uygulaması yerel API'yi her açılışta yalnız bu bilgisayara (`127.0.0.1:5147`) açar. Sanatçı panelinde **Telefonla oylama** seçildiğinde uyarı gösterilir; sanatçı onaylarsa bilgisayarın yerel ağ adresinde, yalnız o oturum için ayrı bir seyirci sunucusu (`5148` portu) açılır ve uygulama kapanınca kapanır. `KONSERSETLIST_SEYIRCI_AGI=0` bu seçeneği tamamen kapatır. Bilgisayar dışından gelen isteklere yalnız `/oy/` sayfası, `POST /api/tickets/validate` ve `POST /api/votes` açıktır; admin, sanatçı, topluluk ve video uçları yalnız bu bilgisayardan kullanılabilir. QR kodu sadece `http://<bilgisayarın-yerel-IP'si>:5148/oy/?konser=<id>` adresini taşır; bilet seri numarası veya oy yetkisi içermez. Oy kuralları (tek kullanımlık 10 dakikalık belirteç, konser limiti, oylama saatleri, bilet başına tek oy) masaüstüyle aynı iş katmanından geçer.
 
 Sunum/demo kontrol listesi:
 
 1. Bilgisayarı ve telefonu aynı ağa bağlayın. Okul/kampüs Wi-Fi'leri cihazların birbirini görmesini çoğu zaman engeller; en güvenlisi telefonun hotspot'unu açıp bilgisayarı ona bağlamaktır.
-2. Uygulamayı açın. Windows Güvenlik Duvarı `dotnet` için izin sorarsa **Özel ağlar**'a izin verin. Bunu sunumdan önce bir kez yapın.
-3. Sanatçı panelinde konseri seçin, **Oylama açık** işaretli olsun ve **Telefonla oylama QR**'a basın. Pencerede "Sunucu hazır" yazmalıdır.
+2. Uygulamayı açın. Sanatçı panelinde konseri seçin, **Oylama açık** işaretli olsun ve **Telefonla oylama QR**'a basın.
+3. Çıkan uyarıyı okuyup **Evet** deyin (yalnız güvendiğiniz ağda). Windows Güvenlik Duvarı izin sorarsa yalnız **Özel ağlar**'a izin verin. Pencerede "Sunucu hazır" yazmalıdır. Uygulama kapanınca oy sayfası da kapanır; sonraki açılışta yeniden onay istenir.
 4. Telefon kamerasıyla QR'ı okutun, bilet seri numarasını girin, şarkıları seçip oy verin. Sanatçı paneli birkaç saniye içinde yeni oyları gösterir.
 
-Ağ çalışmazsa masaüstündeki **Biletinle oy ver** akışı aynen kullanılabilir. Yerel ağ erişimini kapatmak için uygulamayı `KONSERSETLIST_SEYIRCI_AGI=0` ortam değişkeniyle başlatın. QR'da başka bir adres (ör. HTTPS'li sunucu) gösterilecekse `KONSERSETLIST_PUBLIC_VOTE_URL` ayarlanabilir.
+Ağ çalışmazsa masaüstündeki **Biletinle oy ver** akışı aynen kullanılabilir. Telefonla oylama seçeneğini tamamen kapatmak için uygulamayı `KONSERSETLIST_SEYIRCI_AGI=0` ortam değişkeniyle başlatın. QR'da başka bir adres (ör. HTTPS'li sunucu) gösterilecekse `KONSERSETLIST_PUBLIC_VOTE_URL` ayarlanabilir.
 
 ## API'yi çalıştırma
 

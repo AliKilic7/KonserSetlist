@@ -1,6 +1,7 @@
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
+using KonserSetlist.Business;
 using KonserSetlist.DataAccess;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -18,7 +19,7 @@ public sealed class FrmAdminPaneli : XtraForm
     private readonly SimpleButton _refresh;
     private readonly SimpleButton _ai;
     private readonly SimpleButton _backup;
-    private readonly SimpleButton _addAdmin;
+    private readonly SimpleButton _accounts;
     private readonly SimpleButton _review;
     private readonly SimpleButton _logout;
     private readonly MemoEdit _chatHistory = new();
@@ -43,10 +44,10 @@ public sealed class FrmAdminPaneli : XtraForm
         Font = new Font("Segoe UI", 10F);
 
         // Header: same band as every content page; only account-level actions live here.
-        _addAdmin = CreateButton("Admin ekle", 136, "svgimages/icon%20builder/actions_add.svg", primary: false);
+        _accounts = CreateButton("Hesaplar ve başvurular", 208, "svgimages/business%20objects/bo_user.svg", primary: false);
         _backup = CreateButton("Şifreli yedek", 160, "svgimages/export/export.svg", primary: false);
         _logout = CreateButton("Çıkış", 104, "svgimages/outlook%20inspired/close.svg", primary: false);
-        var header = SayfaDuzeni.BaslikBandi("Yönetim", "Admin merkezi", $"{session.Eposta} · Grup hesapları, video incelemesi ve AI yardımcı", _addAdmin, _backup, _logout);
+        var header = SayfaDuzeni.BaslikBandi("Yönetim", "Admin merkezi", $"{session.Eposta} · Sanatçı / grup hesapları, video incelemesi ve AI yardımcı", _accounts, _backup, _logout);
 
         var body = new KonserArkaPlanPanel { Dock = DockStyle.Fill, Padding = new Padding(48, 16, 48, 24) };
         var tabs = new DevExpress.XtraTab.XtraTabControl { Dock = DockStyle.Fill };
@@ -110,8 +111,8 @@ public sealed class FrmAdminPaneli : XtraForm
         var assistantHint = SayfaDuzeni.Aciklama("Setlist önerisi, şarkı sırası ve içerik kontrolü için sor. Öneriler danışma niteliğindedir; kararı admin verir.");
         var quickPrompts = new[]
         {
-            "Duman konseri için 12 şarkılık setlist öner", "Oylama sonuçlarına göre bis şarkısı öner",
-            "Konser açıklaması yaz: maNga Zorlu PSM", "İncelenmesi gereken veya AI tarafından riskli işaretlenen videolar hangileri?"
+            "Duman konseri için 12 şarkılık setlist öner", "Oylamaya göre bis şarkısı öner",
+            "maNga Zorlu PSM için konser açıklaması yaz", "Riskli veya inceleme bekleyen videoları listele"
         };
         var promptButtons = quickPrompts.Select(prompt =>
         {
@@ -166,9 +167,13 @@ public sealed class FrmAdminPaneli : XtraForm
         _refresh.Click += async (_, _) => await RefreshDataAsync();
         _ai.Click += async (_, _) => await AskAiAsync();
         _backup.Click += async (_, _) => await VeritabaniYedeginiDisariAktarAsync();
-        _addAdmin.Click += async (_, _) => await AdminHesabiEkleAsync();
+        _accounts.Click += (_, _) => NavigateToPage?.Invoke(new FrmAdminHesapYonetimi(_session));
         _logout.Click += async (_, _) => await LogoutAsync();
-        Load += async (_, _) => await RefreshDataAsync();
+        Load += async (_, _) =>
+        {
+            await RefreshDataAsync();
+            await GuvenlikUyarisiniGosterAsync();
+        };
     }
 
     private static SimpleButton CreateButton(string text, int width, string svg, bool primary)
@@ -188,12 +193,35 @@ public sealed class FrmAdminPaneli : XtraForm
             OturumuDogrula();
             _grid.DataSource = await BackendApiClient.GruplariGetirAsync(_session);
             UiTheme.ApplyTurkishCaptions(_view);
+            if (_view.Columns[nameof(GrupOzetSatiri.Eposta)] is { } emailColumn) emailColumn.Visible = false;
             _view.BestFitColumns();
             UiTheme.CompactNumericColumns(_view);
         }
         catch (Exception ex)
         {
             KonserMesajKutusu.Show(ex.Message, "Yönetim verileri yüklenemedi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    /// <summary>Son 24 saatte şüpheli giriş veya erişim denemesi varsa yöneticiyi panel açılışında uyarır.</summary>
+    private async Task GuvenlikUyarisiniGosterAsync()
+    {
+        try
+        {
+            var ozet = await BackendApiClient.GuvenlikOzetiGetirAsync(_session);
+            if (!ozet.UyariGerekli || IsDisposed) return;
+            KonserMesajKutusu.Show(
+                "Son 24 saatte güvenlik günlüğüne şunlar kaydedildi:\n\n" +
+                $"• Başarısız giriş denemesi: {ozet.BasarisizGiris}\n" +
+                $"• Kilitli hesaba giriş denemesi: {ozet.KilitliHesapDenemesi}\n" +
+                $"• Yetkisiz erişim veya hatalı bilet denemesi: {ozet.YetkisizErisim}\n" +
+                $"• Hız sınırına takılan istek: {ozet.HizSiniri}\n\n" +
+                "Bunlar size ait değilse ilgili hesapların parolalarını değiştirin. Ayrıntılar veri klasöründeki logs\\guvenlik-*.log dosyalarında.",
+                "Güvenlik uyarısı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or InvalidOperationException or UnauthorizedAccessException or TaskCanceledException)
+        {
+            System.Diagnostics.Trace.TraceWarning($"Güvenlik özeti alınamadı: {ex.Message}");
         }
     }
 
@@ -316,22 +344,6 @@ public sealed class FrmAdminPaneli : XtraForm
             KonserMesajKutusu.Show(ex.Message, "Yedek dışa aktarılamadı", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         finally { if (!IsDisposed) _backup.Enabled = true; }
-    }
-
-    private async Task AdminHesabiEkleAsync()
-    {
-        try
-        {
-            OturumuDogrula();
-            using var dialog = new AdminHesabiDialog();
-            if (dialog.ShowDialog(this) != DialogResult.OK) return;
-            var account = await BackendApiClient.AdminHesabiOlusturAsync(_session, dialog.Eposta, dialog.Sifre);
-            KonserMesajKutusu.Show($"Admin hesabı oluşturuldu: {account.Eposta}", "Admin eklendi");
-        }
-        catch (Exception ex)
-        {
-            KonserMesajKutusu.Show(ex.Message, "Admin hesabı oluşturulamadı", MessageBoxButtons.OK, MessageBoxIcon.Error);
-        }
     }
 
     private async Task LogoutAsync()

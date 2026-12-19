@@ -2,8 +2,6 @@
   <PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework><Nullable>enable</Nullable><UseWindowsForms>true</UseWindowsForms><ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode><ImplicitUsings>enable</ImplicitUsings><ApplicationIcon>Assets\brand-emblem.ico</ApplicationIcon><RootNamespace>KonserSetlist</RootNamespace><AssemblyName>CalBakalim</AssemblyName><AssemblyTitle>Çal Bakalım</AssemblyTitle><Product>Çal Bakalım</Product></PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Proxies" Version="10.0.16" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="10.0.16"><PrivateAssets>all</PrivateAssets><IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets></PackageReference>
     <PackageReference Include="DevExpress.Win" Version="25.2.3" />
     <PackageReference Include="DevExpress.Win.Reporting" Version="25.2.3" />
   </ItemGroup>
@@ -25,6 +23,8 @@
     <Copy SourceFiles="@(LocalBackendFiles)" DestinationFiles="@(LocalBackendFiles->'$(TargetDir)Backend\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>
   <Target Name="BundleLocalBackendForPublish" AfterTargets="Publish">
-    <MSBuild Projects="Backend\KonserSetlist.Api.csproj" Targets="Publish" Properties="Configuration=$(Configuration);PublishDir=$(PublishDir)Backend\" />
+    <MSBuild Condition="'$(RuntimeIdentifier)' == ''" Projects="Backend\KonserSetlist.Api.csproj" Targets="Publish" Properties="Configuration=$(Configuration);PublishDir=$(PublishDir)Backend\" />
+    <!-- Zip paketi (tools\paketle.ps1): API de aynı çalışma zamanı kimliği ve self-contained ayarıyla yayımlanır. -->
+    <MSBuild Condition="'$(RuntimeIdentifier)' != ''" Projects="Backend\KonserSetlist.Api.csproj" Targets="Publish" Properties="Configuration=$(Configuration);PublishDir=$(PublishDir)Backend\;RuntimeIdentifier=$(RuntimeIdentifier);SelfContained=$(SelfContained);Version=$(Version);SatelliteResourceLanguages=$(SatelliteResourceLanguages)" />
   </Target>
 </Project>

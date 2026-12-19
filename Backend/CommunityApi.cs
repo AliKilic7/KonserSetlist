@@ -33,8 +33,9 @@ internal static class CommunityApi
             return Results.Ok(CreateSession(member));
         }).RequireRateLimiting("login");
 
-        app.MapPost("/api/members/login", async (MemberLoginRequest request, CancellationToken ct) =>
+        app.MapPost("/api/members/login", async (MemberLoginRequest request, HttpContext context, CancellationToken ct) =>
         {
+            context.Items["guvenlik-hesap"] = "uye:" + (request.Email ?? "");
             var email = NormalizeEmail(request.Email);
             await using var db = new KonserDbContext(dbOptions);
             var member = await db.ToplulukHesaplari.AsNoTracking().SingleOrDefaultAsync(x => x.EpostaNorm == email && x.EtkinMi, ct);
@@ -45,7 +46,14 @@ internal static class CommunityApi
             }
             var loginResult = await HesapGirisKilidi.DogrulaAsync(db.ToplulukHesaplari, member,
                 () => AdminHesabiGuvenligi.SifreyiDogrula(request.Password ?? "", member.SifreHash), cancellationToken: ct);
+            if (loginResult == HesapGirisDurumu.Kilitli) context.Items["guvenlik-kilitli"] = true;
             if (loginResult != HesapGirisDurumu.Basarili) return Results.Unauthorized();
+            if (AdminHesabiGuvenligi.YenidenOzetlenmeli(member.SifreHash))
+            {
+                var yeniOzet = AdminHesabiGuvenligi.SifreHashle(request.Password ?? "");
+                await db.ToplulukHesaplari.Where(x => x.Id == member.Id && x.SifreHash == member.SifreHash)
+                    .ExecuteUpdateAsync(update => update.SetProperty(x => x.SifreHash, yeniOzet), ct);
+            }
             return Results.Ok(CreateSession(member));
         }).RequireRateLimiting("login");
 
@@ -220,7 +228,7 @@ internal static class CommunityApi
         {
             var name = request.Name?.Trim() ?? ""; var genre = request.Genre?.Trim() ?? ""; var message = request.Message?.Trim() ?? "";
             if (name.Length is < 2 or > 120 || genre.Length > 80 || message.Length > 2000)
-                return Results.BadRequest(new { message = "Grup adı 2–120, tür en fazla 80, mesaj en fazla 2000 karakter olmalı." });
+                return Results.BadRequest(new { message = "Sanatçı / grup adı 2–120, tür en fazla 80, açıklama en fazla 2000 karakter olmalı." });
             await using var db = new KonserDbContext(dbOptions);
             var requestRow = new GrupBasvurusu { KullaniciId = GetMemberId(context)!.Value, GrupAdi = name, Tur = genre, Mesaj = message };
             db.GrupBasvurulari.Add(requestRow);
@@ -273,7 +281,7 @@ internal static class CommunityApi
             if (applicant is null) return Results.Conflict(new { message = "Başvuran kullanıcı hesabı bulunamadı veya devre dışı." });
             if (applicant.SanatciId.HasValue || applicant.Rol == "Sanatci") return Results.Conflict(new { message = "Bu hesap zaten bir gruba atanmış." });
             if (await db.Sanatcilar.AnyAsync(x => x.Ad.ToLower() == application.GrupAdi.ToLower(), ct))
-                return Results.Conflict(new { message = "Bu grup adı zaten kayıtlı; başvuruyu düzenleyin veya reddedin." });
+                return Results.Conflict(new { message = "Bu sanatçı / grup adı zaten kayıtlı; başvuruyu düzenleyin veya reddedin." });
             if (await db.Sanatcilar.AnyAsync(x => x.EpostaNorm == applicant.EpostaNorm && x.EpostaNorm != "", ct))
                 return Results.Conflict(new { message = "Bu e-posta zaten başka bir grup hesabına bağlı." });
 

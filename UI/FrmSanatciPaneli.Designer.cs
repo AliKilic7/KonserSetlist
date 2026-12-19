@@ -33,7 +33,7 @@ partial class FrmSanatciPaneli
     private SimpleButton konserOlustur = null!, oylamaSaatleriKaydet = null!, oylamaSaatleriVazgec = null!;
     private SimpleButton biletGecmisYenile = null!;
     private SimpleButton setlistKesinlestir = null!, sarkiCalindiIsaretle = null!, oylamaQrGoster = null!;
-    private SimpleButton yenile = null!, limitKaydet = null!, limitVazgec = null!, ekle = null!, duzenle = null!, sil = null!, optimize = null!, cover = null!, pdf = null!, excel = null!, sifreDegistir = null!, biletCsvAktar = null!, biletCsvSablon = null!, biletIptalCsv = null!;
+    private SimpleButton yenile = null!, limitKaydet = null!, limitVazgec = null!, ekle = null!, duzenle = null!, sil = null!, optimize = null!, setlistAjani = null!, cover = null!, pdf = null!, excel = null!, sifreDegistir = null!, biletCsvAktar = null!, biletCsvSablon = null!, biletIptalCsv = null!;
 
     private void InitializeComponent()
     {
@@ -95,6 +95,9 @@ partial class FrmSanatciPaneli
         var setlistKarti = CreateMetricCard("SETLİST", out setlistSayisiDegeri);
         optimize = MakeButton("AI ile sırala", 160, primary: false);
         UiTheme.SetSvgIcon(optimize, "svgimages/icon%20builder/business_idea.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        setlistAjani = MakeButton("Setlist ajanı", 160, primary: false);
+        UiTheme.SetSvgIcon(setlistAjani, "svgimages/miscellaneous/ai.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        setlistAjani.ToolTip = "AI ajanı oyları ve repertuvarı okuyup limit içinde, sahne sırasıyla bir setlist taslağı hazırlar. Taslak setlisti değiştirmez.";
         setlistKesinlestir = MakeButton("Setlisti kesinleştir", 200, primary: true);
         setlistKesinlestir.Enabled = false;
         setlistKesinlestir.ToolTip = "Oylamayı kapatır ve sıralamayı bu konser için kalıcı olarak sabitler.";
@@ -111,7 +114,7 @@ partial class FrmSanatciPaneli
         // KPI strip: three metric tiles on the left, voting switches in the
         // middle, the setlist decisions on the right.
         var setlistMetrics = new PanelControl { Dock = DockStyle.Top, Height = 96, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
-        setlistMetrics.Controls.AddRange([oyKullanimKarti, toplamOyKarti, setlistKarti, oylamaAcik, esitOylarinTamaminiDahilEt, optimize, setlistKesinlestir, sarkiCalindiIsaretle]);
+        setlistMetrics.Controls.AddRange([oyKullanimKarti, toplamOyKarti, setlistKarti, oylamaAcik, esitOylarinTamaminiDahilEt, setlistAjani, optimize, setlistKesinlestir, sarkiCalindiIsaretle]);
         void LayoutMetrics()
         {
             int S(int value) => SayfaDuzeni.Olcekle(setlistMetrics, value);
@@ -121,7 +124,7 @@ partial class FrmSanatciPaneli
             var cards = new[] { oyKullanimKarti, toplamOyKarti, setlistKarti };
             for (var i = 0; i < cards.Length; i++) cards[i].SetBounds(i * (tileWidth + S(8)), 0, tileWidth, tileHeight);
             var switchesLeft = 3 * (tileWidth + S(8)) + S(16);
-            var actionsWidth = S(160) + S(8) + S(200);
+            var actionsWidth = S(160) + S(8) + S(160) + S(8) + S(200);
             var stacked = width - switchesLeft - actionsWidth - S(24) < S(280);
             // Stacked (narrower windows): both switches share one row beside the
             // decision buttons, so the grid below keeps more visible rows.
@@ -129,12 +132,14 @@ partial class FrmSanatciPaneli
             var switchesX = stacked ? 0 : switchesLeft;
             oylamaAcik.SetBounds(switchesX, switchesTop, S(160), S(28));
             esitOylarinTamaminiDahilEt.SetBounds(stacked ? switchesX + S(168) : switchesX, stacked ? switchesTop : switchesTop + S(36), S(280), S(28));
-            var actionsBelow = stacked && width < S(840);
+            // Switch row (160 + 8 + 280) and the decision buttons must not overlap.
+            var actionsBelow = stacked && width < S(448) + S(24) + actionsWidth;
             var actionsTop = actionsBelow ? switchesTop + S(28) + S(12) : stacked ? tileHeight + S(16) : S(16);
             setlistKesinlestir.SetBounds(width - S(200), actionsTop, S(200), S(40));
             sarkiCalindiIsaretle.SetBounds(width - S(176), actionsTop, S(176), S(40));
             var rightEdge = setlistKesinlestir.Visible || !setlistMetrics.Visible ? setlistKesinlestir.Left : sarkiCalindiIsaretle.Left;
             optimize.SetBounds(rightEdge - S(8) - S(160), actionsTop, S(160), S(40));
+            setlistAjani.SetBounds(optimize.Left - S(8) - S(160), actionsTop, S(160), S(40));
             var total = (stacked ? actionsTop + S(40) : tileHeight) + S(16);
             if (setlistMetrics.Height != total) setlistMetrics.Height = total;
         }
@@ -155,6 +160,8 @@ partial class FrmSanatciPaneli
         oylamaSaatleriVazgec.Enabled = false;
         oylamaDurumLabel = SayfaDuzeni.Etiket("Oylama durumu", SayfaDuzeni.NotYazisi, Color.FromArgb(104, 104, 104), 20);
         oylamaDurumLabel.Width = 280;
+        // Right-hand toolbar label: flush with the buttons' right edge.
+        oylamaDurumLabel.Appearance.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Far;
         var scheduleLabel = SayfaDuzeni.Etiket("Oylama saatleri", SayfaDuzeni.AlanEtiketiYazisi, Color.FromArgb(20, 20, 20), 20);
         scheduleLabel.Width = 120;
         var scheduleRow = SayfaDuzeni.AracCubugu([scheduleLabel, oylamaBaslangicDuzenle, oylamaBitisDuzenle, oylamaSaatleriKaydet, oylamaSaatleriVazgec], [oylamaDurumLabel]);
@@ -258,9 +265,14 @@ partial class FrmSanatciPaneli
         yeniKonserTarihi.Properties.EditFormat.FormatString = "dd.MM.yyyy";
         yeniOylamaBaslangic = CreateVotingDateEdit("Başlangıç (yerel saat)");
         yeniOylamaBitis = CreateVotingDateEdit("Bitiş (yerel saat)");
-        yeniKonserLimiti = new SpinEdit { EditValue = 15 };
+        yeniKonserLimiti = new SpinEdit();
         yeniKonserLimiti.Properties.MinValue = 1;
         yeniKonserLimiti.Properties.MaxValue = 50;
+        // Set after the range: the int EditValue given before it showed as 1.
+        yeniKonserLimiti.Value = 15;
+        // Numbers start at the left edge like the other fields in this card.
+        yeniKonserLimiti.Properties.Appearance.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Near;
+        yeniKonserLimiti.Properties.Appearance.Options.UseTextOptions = true;
         konserOlustur = MakeButton("Konseri oluştur", 200, primary: true);
         var concertCard = new GlassCardPanel { Location = Point.Empty, Size = new Size(560, 640) };
         new DikeyYigin(concertCard)
@@ -304,7 +316,7 @@ partial class FrmSanatciPaneli
         UiTheme.Apply(this);
     }
 
-    /// <summary>Places a fixed-width form card at the top-left of a scrollable tab page.</summary>
+    /// <summary>Centres a fixed-width form card horizontally at the top of a scrollable tab page.</summary>
     private static XtraScrollableControl OrtaliKartAlani(GlassCardPanel card, int maxWidth)
     {
         var host = new XtraScrollableControl { Dock = DockStyle.Fill, AlwaysScrollActiveControlIntoView = false };
@@ -315,7 +327,8 @@ partial class FrmSanatciPaneli
         {
             var scrollbar = host.VerticalScroll.Visible ? SystemInformation.VerticalScrollBarWidth : 0;
             card.Width = Math.Min(SayfaDuzeni.Olcekle(host, maxWidth), Math.Max(SayfaDuzeni.Olcekle(host, 320), host.ClientSize.Width - scrollbar));
-            card.Location = new Point(host.AutoScrollPosition.X, host.AutoScrollPosition.Y);
+            var free = host.ClientSize.Width - scrollbar - card.Width;
+            card.Location = new Point(host.AutoScrollPosition.X + Math.Max(0, free / 2), host.AutoScrollPosition.Y);
         }
         host.Resize += (_, _) => Layout();
         host.DpiChangedAfterParent += (_, _) => Layout();
