@@ -146,7 +146,8 @@ internal static class SayfaDuzeni
             foreach (var control in Enumerable.Reverse(visibleRight))
             {
                 x -= W(control);
-                control.SetBounds(Math.Max(0, x), rightTop, W(control), height);
+                var labelTop = control is LabelControl ? (height - S(20)) / 2 : 0;
+                control.SetBounds(Math.Max(0, x), rightTop + labelTop, W(control), control is LabelControl ? S(20) : height);
                 x -= gap;
             }
             var total = rightTop + height + S(bottomGap);
@@ -188,8 +189,15 @@ internal static class SayfaDuzeni
             try
             {
                 var min = content.Padding.Vertical + Olcekle(host, fillMinimum);
+                var placedBottom = 0;
                 foreach (Control child in content.Controls)
-                    if (child.Visible && child.Dock is DockStyle.Top or DockStyle.Bottom) min += child.Height;
+                {
+                    if (!child.Visible) continue;
+                    if (child.Dock is DockStyle.Top or DockStyle.Bottom) min += child.Height;
+                    else if (child.Dock == DockStyle.None) placedBottom = Math.Max(placedBottom, child.Bottom);
+                }
+                // Cards placed by the page itself (not docked) keep a 32px bottom margin.
+                if (placedBottom > 0) min = Math.Max(min, placedBottom + Olcekle(host, Bosluk4));
                 var needsScroll = host.Height < min;
                 // Skinned scrollbars can be a few px wider than the system metric;
                 // leave slack so a vertical bar never forces a horizontal one.
@@ -202,7 +210,7 @@ internal static class SayfaDuzeni
         host.DpiChangedAfterParent += (_, _) => Yerlestir();
         // Toolbars that wrap to a second line change the minimum height.
         foreach (Control child in content.Controls)
-            if (child.Dock is DockStyle.Top or DockStyle.Bottom)
+            if (child.Dock is DockStyle.Top or DockStyle.Bottom or DockStyle.None)
             {
                 child.SizeChanged += (_, _) => Yerlestir();
                 child.VisibleChanged += (_, _) => Yerlestir();
