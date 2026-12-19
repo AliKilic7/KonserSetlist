@@ -1,6 +1,7 @@
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
+using KonserSetlist.Business;
 using KonserSetlist.DataAccess;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -168,7 +169,11 @@ public sealed class FrmAdminPaneli : XtraForm
         _backup.Click += async (_, _) => await VeritabaniYedeginiDisariAktarAsync();
         _accounts.Click += (_, _) => NavigateToPage?.Invoke(new FrmAdminHesapYonetimi(_session));
         _logout.Click += async (_, _) => await LogoutAsync();
-        Load += async (_, _) => await RefreshDataAsync();
+        Load += async (_, _) =>
+        {
+            await RefreshDataAsync();
+            await GuvenlikUyarisiniGosterAsync();
+        };
     }
 
     private static SimpleButton CreateButton(string text, int width, string svg, bool primary)
@@ -195,6 +200,28 @@ public sealed class FrmAdminPaneli : XtraForm
         catch (Exception ex)
         {
             KonserMesajKutusu.Show(ex.Message, "Yönetim verileri yüklenemedi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    /// <summary>Son 24 saatte şüpheli giriş veya erişim denemesi varsa yöneticiyi panel açılışında uyarır.</summary>
+    private async Task GuvenlikUyarisiniGosterAsync()
+    {
+        try
+        {
+            var ozet = await BackendApiClient.GuvenlikOzetiGetirAsync(_session);
+            if (!ozet.UyariGerekli || IsDisposed) return;
+            KonserMesajKutusu.Show(
+                "Son 24 saatte güvenlik günlüğüne şunlar kaydedildi:\n\n" +
+                $"• Başarısız giriş denemesi: {ozet.BasarisizGiris}\n" +
+                $"• Kilitli hesaba giriş denemesi: {ozet.KilitliHesapDenemesi}\n" +
+                $"• Yetkisiz erişim veya hatalı bilet denemesi: {ozet.YetkisizErisim}\n" +
+                $"• Hız sınırına takılan istek: {ozet.HizSiniri}\n\n" +
+                "Bunlar size ait değilse ilgili hesapların parolalarını değiştirin. Ayrıntılar veri klasöründeki logs\\guvenlik-*.log dosyalarında.",
+                "Güvenlik uyarısı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or InvalidOperationException or UnauthorizedAccessException or TaskCanceledException)
+        {
+            System.Diagnostics.Trace.TraceWarning($"Güvenlik özeti alınamadı: {ex.Message}");
         }
     }
 

@@ -127,6 +127,7 @@ var checks = new (string Name, Func<Task> Run)[]
     ("telefon oylama QR adresi yalnız sayfa ve konser numarası taşır, geçersiz adresleri reddeder", VoteQrAddressCarriesOnlyConcert),
     ("yerel ağ oylaması dış isteklere yalnız seyirci sayfasını ve oy uçlarını açar", LanVotingExposesOnlyAudienceEndpoints),
     ("masaüstü 5147 portundaki sunucunun kendi API'si olduğunu oturumluk anahtarla doğrular", LocalApiIdentityIsVerified),
+    ("güvenlik günlüğü olayları maskeli yazar, 24 saat özetini verir ve 30 günden eskileri siler", SecurityLogMasksAndRotates),
     ("telefon oylama sayfası seri numarasını saklamaz ve mevcut tek kullanımlık oy belirtecini kullanır", MobileVotePageUsesOneTimeToken),
     ("moderasyon ajanı kuyrukları araçlarla okur, uydurma kimliği reddeder ve yalnız öneri biriktirir", ModerationAgentOnlyProposes),
     ("setlist ajanı limit aşan ve sanatçının çıkardığı şarkıyı reddeder, geçerli taslağı döndürür", SetlistAgentValidatesDraft),
@@ -1046,6 +1047,44 @@ static Task VoteQrAddressCarriesOnlyConcert()
            !KonserSetlist.UI.OylamaQrBaglantisi.OzelAgAdresiMi(IPAddress.Parse("8.8.8.8")) &&
            !KonserSetlist.UI.OylamaQrBaglantisi.OzelAgAdresiMi(IPAddress.Loopback),
         "Yalnız özel yerel ağ IPv4 adresleri QR için seçilmeliydi.");
+    return Task.CompletedTask;
+}
+
+static Task SecurityLogMasksAndRotates()
+{
+    var klasor = Path.Combine(Path.GetTempPath(), "konser-guvenlik-" + Guid.NewGuid().ToString("N"));
+    try
+    {
+        var simdi = new DateTime(2026, 12, 19, 12, 0, 0, DateTimeKind.Utc);
+        var gunluk = new GuvenlikGunlugu(klasor, () => simdi);
+        Directory.CreateDirectory(gunluk.Klasor);
+        var eski = Path.Combine(gunluk.Klasor, "guvenlik-20261101.log");
+        File.WriteAllText(eski, "{}\n");
+        gunluk.Yaz(GuvenlikGunlugu.BasarisizGiris, "admin:ornek@alan.com", "127.0.0.1", "/api/admin/login");
+        gunluk.Yaz(GuvenlikGunlugu.BasarisizGiris, "uye:GizliParola123", "127.0.0.1", "/api/members/login");
+        gunluk.Yaz(GuvenlikGunlugu.KilitliHesap, "admin:ornek@alan.com", "127.0.0.1", "/api/admin/login");
+        gunluk.Yaz(GuvenlikGunlugu.BasariliGiris, "sanatci#7", "127.0.0.1", "/api/artists/login");
+        var metin = File.ReadAllText(Path.Combine(gunluk.Klasor, "guvenlik-20261219.log"));
+        Assert(metin.Contains("admin:o***@alan.com", StringComparison.Ordinal) && !metin.Contains("ornek@", StringComparison.Ordinal) &&
+               !metin.Contains("GizliParola123", StringComparison.Ordinal) && metin.Contains("uye:G***", StringComparison.Ordinal) &&
+               metin.Contains("sanatci#7", StringComparison.Ordinal),
+            "Günlükte e-posta maskelenmeli, kutuya yazılmış olası parola hiç görünmemeliydi.");
+        Assert(!File.Exists(eski), "30 günden eski güvenlik günlüğü silinmeliydi.");
+        var ozet = gunluk.Ozet(TimeSpan.FromHours(24));
+        Assert(ozet.BasarisizGiris == 2 && ozet.KilitliHesapDenemesi == 1 && ozet.UyariGerekli && ozet.SonOlaylar.All(x => x.Olay != GuvenlikGunlugu.BasariliGiris),
+            "Özet son 24 saatin başarısız ve kilitli denemelerini saymalı ve uyarı vermeliydi.");
+        Assert(GuvenlikGunlugu.HesabiMaskele("admin:") == "admin:(boş)" && GuvenlikGunlugu.HesabiMaskele(null) is null,
+            "Boş hesap değeri güvenle yazılmalıydı.");
+        var backend = File.ReadAllText(Path.Combine(FindProjectRoot(), "Backend", "Program.cs"));
+        Assert(backend.IndexOf("guvenlikGunlugu.Yaz(GuvenlikGunlugu.HizSiniri", StringComparison.Ordinal) is > 0 and var yazim &&
+               yazim < backend.IndexOf("app.UseRateLimiter();", StringComparison.Ordinal) &&
+               backend.Contains("admin.MapGet(\"/security-summary\"", StringComparison.Ordinal),
+            "API güvenlik olaylarını hız sınırından önce yakalamalı ve özeti yalnız yönetici ucunda vermeliydi.");
+    }
+    finally
+    {
+        if (Directory.Exists(klasor)) Directory.Delete(klasor, recursive: true);
+    }
     return Task.CompletedTask;
 }
 

@@ -36,6 +36,7 @@ var artistSessions = new ConcurrentDictionary<string, ArtistSession>(StringCompa
 var ticketVoteSessions = new ConcurrentDictionary<string, TicketVoteSession>(StringComparer.Ordinal);
 // Masaüstü uygulaması API'yi yerel ağda telefon oylaması için açtığında bu bayrağı verir.
 // Bu modda bilgisayar dışından gelen istekler yalnız seyirci oylama sayfasına ve oy uçlarına ulaşabilir.
+var guvenlikGunlugu = new GuvenlikGunlugu(dataDirectory);
 var seyirciAgModu = string.Equals(Environment.GetEnvironmentVariable("KONSERSETLIST_SEYIRCI_AGI"), "1", StringComparison.Ordinal);
 if (!builder.Environment.IsDevelopment() && !string.IsNullOrEmpty(adminPassword) && adminPassword.Length < 16)
     throw new InvalidOperationException("Production ortamında yönetici parolası en az 16 karakter olmalı.");
@@ -136,6 +137,32 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
     app.UseHttpsRedirection();
 }
+// Güvenlik olaylarını (giriş denemeleri, yetkisiz erişim, hız sınırı) logs klasörüne yazar.
+// Hız sınırı yanıtlarını da görebilmesi için rate limiter'dan önce çalışır.
+app.Use(async (context, next) =>
+{
+    await next();
+    var path = context.Request.Path;
+    var status = context.Response.StatusCode;
+    var hesap = context.Items.TryGetValue("guvenlik-hesap", out var h) ? h as string : null;
+    var adres = ClientAddress(context);
+    var yol = path.Value;
+    var girisYolu = HttpMethods.IsPost(context.Request.Method) &&
+                    (path.Equals("/api/admin/login", StringComparison.OrdinalIgnoreCase) ||
+                     path.Equals("/api/artists/login", StringComparison.OrdinalIgnoreCase) ||
+                     path.Equals("/api/artists/login-by-email", StringComparison.OrdinalIgnoreCase) ||
+                     path.Equals("/api/members/login", StringComparison.OrdinalIgnoreCase));
+    if (status == StatusCodes.Status429TooManyRequests) guvenlikGunlugu.Yaz(GuvenlikGunlugu.HizSiniri, hesap, adres, yol);
+    else if (girisYolu && status == StatusCodes.Status200OK) guvenlikGunlugu.Yaz(GuvenlikGunlugu.BasariliGiris, hesap, adres, yol);
+    else if (girisYolu && status == StatusCodes.Status401Unauthorized)
+        guvenlikGunlugu.Yaz(context.Items.ContainsKey("guvenlik-kilitli") ? GuvenlikGunlugu.KilitliHesap : GuvenlikGunlugu.BasarisizGiris, hesap, adres, yol);
+    else if (status is StatusCodes.Status401Unauthorized or StatusCodes.Status404NotFound && HttpMethods.IsPost(context.Request.Method) &&
+             (path.Equals("/api/tickets/validate", StringComparison.OrdinalIgnoreCase) || path.Equals("/api/votes", StringComparison.OrdinalIgnoreCase)))
+        guvenlikGunlugu.Yaz(GuvenlikGunlugu.BiletDogrulamaBasarisiz, null, adres, yol);
+    else if (status is StatusCodes.Status401Unauthorized or StatusCodes.Status403Forbidden &&
+             (path.StartsWithSegments("/api/admin", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/api/artist", StringComparison.OrdinalIgnoreCase)))
+        guvenlikGunlugu.Yaz(GuvenlikGunlugu.YetkisizErisim, null, adres, yol);
+});
 app.UseRateLimiter();
 app.UseDefaultFiles();
 app.UseStaticFiles(new StaticFileOptions
@@ -205,8 +232,9 @@ if (int.TryParse(Environment.GetEnvironmentVariable(YerelApiKimligi.EbeveynSurec
     });
 }
 
-app.MapPost("/api/admin/login", async (AdminLoginRequest request, CancellationToken cancellationToken) =>
+app.MapPost("/api/admin/login", async (AdminLoginRequest request, HttpContext context, CancellationToken cancellationToken) =>
 {
+    context.Items["guvenlik-hesap"] = "admin:" + (request.Email ?? "");
     if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password)) return Results.Unauthorized();
     await using var db = new KonserDbContext(dbOptions);
     var email = AdminHesabiGuvenligi.EpostayiNormallestir(request.Email);
@@ -220,6 +248,7 @@ app.MapPost("/api/admin/login", async (AdminLoginRequest request, CancellationTo
     var loginResult = await HesapGirisKilidi.DogrulaAsync(db.AdminHesaplari, account,
         () => AdminHesabiGuvenligi.SifreyiDogrula(request.Password, account.SifreHash), cancellationToken: cancellationToken);
     // Locked and wrong-password answers look the same, so lock state does not confirm an account.
+    if (loginResult == HesapGirisDurumu.Kilitli) context.Items["guvenlik-kilitli"] = true;
     if (loginResult != HesapGirisDurumu.Basarili) return Results.Unauthorized();
 
     foreach (var expired in adminSessions.Where(pair => pair.Value.ExpiresAtUtc <= DateTime.UtcNow).Select(pair => pair.Key))
@@ -237,8 +266,9 @@ app.MapGet("/api/artists", () =>
     return Results.Ok(artists);
 });
 
-app.MapPost("/api/artists/login", async (ArtistLoginRequest request, CancellationToken cancellationToken) =>
+app.MapPost("/api/artists/login", async (ArtistLoginRequest request, HttpContext context, CancellationToken cancellationToken) =>
 {
+    context.Items["guvenlik-hesap"] = $"sanatci#{request.ArtistId}";
     await using var db = new KonserDbContext(dbOptions);
     var result = await new SanatciGirisServisi(db).GirisDogrulaAsync(request.ArtistId, request.Password ?? "");
     if (!result.Basarili) return Results.Unauthorized();
@@ -251,8 +281,9 @@ app.MapPost("/api/artists/login", async (ArtistLoginRequest request, Cancellatio
     return Results.Ok(new ArtistLoginResponse(token, 1800, artist.Id, artist.Ad, artist.IlkGirisSifreDegisimiZorunlu));
 }).RequireRateLimiting("login");
 
-app.MapPost("/api/artists/login-by-email", async (ArtistEmailLoginRequest request, CancellationToken cancellationToken) =>
+app.MapPost("/api/artists/login-by-email", async (ArtistEmailLoginRequest request, HttpContext context, CancellationToken cancellationToken) =>
 {
+    context.Items["guvenlik-hesap"] = "sanatci:" + (request.Email ?? "");
     var email = AdminHesabiGuvenligi.EpostayiNormallestir(request.Email ?? "");
     await using var db = new KonserDbContext(dbOptions);
     var artist = await db.Sanatcilar.AsNoTracking().SingleOrDefaultAsync(x => x.EpostaNorm == email && email != "", cancellationToken);
@@ -588,6 +619,8 @@ admin.MapPost("/admins", (CreateAdminRequest request) =>
     db.SaveChanges();
     return Results.Created($"/api/admin/admins/{adminAccount.Id}", new { adminAccount.Id, adminAccount.Eposta, adminAccount.OlusturulduUtc });
 });
+
+admin.MapGet("/security-summary", () => Results.Ok(guvenlikGunlugu.Ozet(TimeSpan.FromHours(24))));
 
 admin.MapGet("/dashboard", () =>
 {

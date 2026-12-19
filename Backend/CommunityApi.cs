@@ -33,8 +33,9 @@ internal static class CommunityApi
             return Results.Ok(CreateSession(member));
         }).RequireRateLimiting("login");
 
-        app.MapPost("/api/members/login", async (MemberLoginRequest request, CancellationToken ct) =>
+        app.MapPost("/api/members/login", async (MemberLoginRequest request, HttpContext context, CancellationToken ct) =>
         {
+            context.Items["guvenlik-hesap"] = "uye:" + (request.Email ?? "");
             var email = NormalizeEmail(request.Email);
             await using var db = new KonserDbContext(dbOptions);
             var member = await db.ToplulukHesaplari.AsNoTracking().SingleOrDefaultAsync(x => x.EpostaNorm == email && x.EtkinMi, ct);
@@ -45,6 +46,7 @@ internal static class CommunityApi
             }
             var loginResult = await HesapGirisKilidi.DogrulaAsync(db.ToplulukHesaplari, member,
                 () => AdminHesabiGuvenligi.SifreyiDogrula(request.Password ?? "", member.SifreHash), cancellationToken: ct);
+            if (loginResult == HesapGirisDurumu.Kilitli) context.Items["guvenlik-kilitli"] = true;
             if (loginResult != HesapGirisDurumu.Basarili) return Results.Unauthorized();
             return Results.Ok(CreateSession(member));
         }).RequireRateLimiting("login");
