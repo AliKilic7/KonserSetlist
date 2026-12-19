@@ -41,14 +41,8 @@ public sealed class KonserYonetimServisi(KonserDbContext db)
         DateTime? oylamaBaslangicUtc = null,
         DateTime? oylamaBitisUtc = null)
     {
-        if (string.IsNullOrWhiteSpace(konserAdi))
-            throw new InvalidOperationException("Konser adı boş bırakılamaz.");
-        if (string.IsNullOrWhiteSpace(mekan))
-            throw new InvalidOperationException("Konser mekanı boş bırakılamaz.");
-        if (konserTarihi.Date < DateTime.Today)
-            throw new InvalidOperationException("Yeni konser tarihi bugün veya daha ileri bir tarih olmalıdır.");
-        if (maxSetlistSarkiSayisi is < 1 or > 50)
-            throw new InvalidOperationException("Setlist limiti 1 ile 50 arasında olmalıdır.");
+        if (KonserBilgisiHatasi(konserAdi, mekan, konserTarihi, maxSetlistSarkiSayisi, DateTime.Today) is { } hata)
+            throw new InvalidOperationException(hata);
         oylamaBaslangicUtc = UtcOlarakDuzelt(oylamaBaslangicUtc);
         oylamaBitisUtc = UtcOlarakDuzelt(oylamaBitisUtc);
         OylamaZamanlariniDogrula(oylamaBaslangicUtc, oylamaBitisUtc);
@@ -71,6 +65,32 @@ public sealed class KonserYonetimServisi(KonserDbContext db)
         db.Konserler.Add(concert);
         await db.SaveChangesAsync(cancellationToken);
         return concert;
+    }
+
+    public const int EnFazlaAdUzunlugu = 120;
+    public const int EnFazlaTurUzunlugu = 80;
+    public const int EnFazlaKacYilSonra = 5;
+
+    /// <summary>
+    /// Masaüstü ve API'nin yeni konser için ortak kuralları. Geçerliyse null, değilse kullanıcıya gösterilecek mesaj.
+    /// </summary>
+    public static string? KonserBilgisiHatasi(string? konserAdi, string? mekan, DateTime konserTarihi, int maxSetlistSarkiSayisi, DateTime bugun)
+    {
+        if (string.IsNullOrWhiteSpace(konserAdi))
+            return "Konser adı boş bırakılamaz.";
+        if (konserAdi.Trim().Length > EnFazlaAdUzunlugu)
+            return $"Konser adı en fazla {EnFazlaAdUzunlugu} karakter olabilir.";
+        if (string.IsNullOrWhiteSpace(mekan))
+            return "Konser mekanı boş bırakılamaz.";
+        if (mekan.Trim().Length > EnFazlaAdUzunlugu)
+            return $"Konser mekanı en fazla {EnFazlaAdUzunlugu} karakter olabilir.";
+        if (konserTarihi.Date < bugun.Date)
+            return "Yeni konser tarihi bugün veya daha ileri bir tarih olmalıdır.";
+        if (konserTarihi.Date > bugun.Date.AddYears(EnFazlaKacYilSonra))
+            return $"Konser tarihi en fazla {EnFazlaKacYilSonra} yıl sonrası olabilir.";
+        if (maxSetlistSarkiSayisi is < 1 or > 50)
+            return "Setlist limiti 1 ile 50 arasında olmalıdır.";
+        return null;
     }
 
     private static void OylamaZamanlariniDogrula(DateTime? baslangicUtc, DateTime? bitisUtc)

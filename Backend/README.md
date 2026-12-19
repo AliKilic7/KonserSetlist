@@ -56,7 +56,7 @@ Admin, üye ve grup girişlerinde art arda 5 hatalı parola hesabı 15 dakika ki
 
 ### Yerel ağ seyirci modu
 
-`KONSERSETLIST_SEYIRCI_AGI=1` ile başlatılan API (masaüstü uygulaması yerel API'yi `http://0.0.0.0:5147` üzerinde böyle başlatır) loopback dışından gelen istekleri süzer: yalnız `/oy/` sayfası, `/health`, `POST /api/tickets/validate` ve `POST /api/votes` yanıt verir; diğer tüm uçlar 404 döner. Bu mod yerel ağda sunum/etkinlik içindir; internete açık kurulumda HTTPS, reverse proxy ve yukarıdaki koruma sınırları yine gerekir.
+`KONSERSETLIST_SEYIRCI_AGI=1` ile başlatılan API (masaüstü uygulaması, sanatçı telefonla oylamayı onayladığında ikinci bir API sürecini bilgisayarın yerel ağ adresinde `5148` portunda böyle başlatır; ana API her zaman yalnız `127.0.0.1:5147` dinler) loopback dışından gelen istekleri süzer: yalnız `/oy/` sayfası, `/health`, `POST /api/tickets/validate` ve `POST /api/votes` yanıt verir; diğer tüm uçlar 404 döner. Bu mod yerel ağda sunum/etkinlik içindir; internete açık kurulumda HTTPS, reverse proxy ve yukarıdaki koruma sınırları yine gerekir.
 
 Kullanıcı yönetiminde adminler kayıtlı topluluk e-posta adreslerini görebilir. Bir kullanıcı mevcut sanatçı hesabına yalnızca e-posta adresleri eşleşiyorsa atanabilir; bu işlem sanatçı paneli parolasını kullanıcının mevcut parolasıyla eşitler. Sanatçı / grup başvurusu onayı ayrı bir sanatçı kaydı oluşturup başvuran topluluk hesabını bu kayda bağlar.
 
@@ -71,3 +71,7 @@ AI risk değerlendirmesi yalnız yardımcı işarettir. Video otomatik yayımlan
 API gövde boyutunu 2 MB ile sınırlar, bağlantı zaman aşımlarını kısaltır ve IP başına genel, giriş, bilet ve AI hız limitleri uygular. `KONSERSETLIST_TRUSTED_PROXIES`, forwarded IP/protokol başlıklarını kabul edilecek proxy IP'leriyle sınırlar; reverse proxy arkasında doğru istemci adresini görmek için dağıtımda bunu ayarlayın. Bu uygulama katmanı korumalarıdır; bant genişliği doluluğu veya büyük ölçekli DDoS trafiğini sunucuya gelmeden durdurmaz. İnternete açmadan önce TLS sonlandırma, güvenilen proxy yapılandırması ve sağlayıcı seviyesinde DDoS/WAF (ör. Cloudflare veya barındırma sağlayıcısının eşdeğeri) gerekir.
 
 WinForms uygulamasının oy ve sanatçı verilerinin büyük bölümü hâlâ yerel SQLite kullanır; admin hesapları, admin AI incelemeleri ve seyirci AI/video akışları API'ye gider. API projesi şu anda `net10.0-windows` hedefli, çünkü paylaşılan domain kodunda Windows DPAPI parola uyumluluğu bulunuyor. Bu API'yi üretime açmadan önce oy ve sanatçı verilerini de API üzerinden taşıyın, domain katmanını Windows bağımlılığından ayırın ve veri aktarımını doğrulayın. Dağıtım hedefi ve ağ altyapısı belirlenmeden gerçek edge DDoS ayarı yapılamaz.
+
+## Güvenlik günlüğü
+
+API; başarılı/başarısız girişleri, kilitli hesaba giriş denemelerini, yönetici/sanatçı uçlarına yetkisiz erişimi, hatalı bilet denemelerini ve hız sınırı aşımlarını veri klasöründeki `logs\guvenlik-YYYYMMDD.log` dosyalarına satır satır JSON olarak yazar. E-posta adresleri maskelenir (`admin:o***@alan.com`); parola, belirteç, bilet seri numarası ve anahtar yazılmaz. 30 günden eski dosyalar silinir. `GET /api/admin/security-summary` son 24 saatin özetini verir; masaüstü yönetici paneli şüpheli hareket varsa açılışta uyarı gösterir.

@@ -11,11 +11,17 @@ namespace KonserSetlist.UI;
 public static class OylamaQrBaglantisi
 {
     public const int ApiPort = 5147;
+    /// <summary>Telefon oylaması için ayrı, yalnız seyirci uçlarını açan sunucunun portu.</summary>
+    public const int SeyirciAgPortu = 5148;
     public const string AdresAyari = "KONSERSETLIST_PUBLIC_VOTE_URL";
     public const string AgAyari = "KONSERSETLIST_SEYIRCI_AGI";
 
-    /// <summary>Yerel ağ oylaması varsayılan olarak açıktır; KONSERSETLIST_SEYIRCI_AGI=0 ile kapatılır.</summary>
-    public static bool YerelAgOylamasiAcik =>
+    /// <summary>
+    /// Yerel ağ oylaması varsayılan olarak kapalıdır: uygulama her açılışta yalnız bu bilgisayara
+    /// (127.0.0.1) hizmet verir. Sanatçı QR kodunu istediğinde onay sorulur ve oy sayfası yalnız
+    /// o oturum için ağa açılır. KONSERSETLIST_SEYIRCI_AGI=0 bu seçeneği tamamen kapatır.
+    /// </summary>
+    public static bool YerelAgOylamasiKullanilabilir =>
         !string.Equals(Environment.GetEnvironmentVariable(AgAyari)?.Trim(), "0", StringComparison.Ordinal);
 
     /// <summary>Verilen kök adres ve konser için oylama sayfası adresini oluşturur.</summary>
@@ -39,9 +45,10 @@ public static class OylamaQrBaglantisi
 
     /// <summary>
     /// QR kökünü belirler: önce KONSERSETLIST_PUBLIC_VOTE_URL ayarı, yoksa bilgisayarın yerel ağ IPv4 adresi.
-    /// Kullanılabilir adres yoksa null ve kullanıcıya gösterilecek açıklama döner.
+    /// Kullanılabilir adres yoksa null ve kullanıcıya gösterilecek açıklama döner. YerelAg true ise adres
+    /// bu bilgisayarda açılması gereken seyirci ağı sunucusunu gösterir.
     /// </summary>
-    public static (Uri? KokAdres, string? Sorun) KokAdresiBul()
+    public static (Uri? KokAdres, string? Sorun, bool YerelAg) KokAdresiBul()
     {
         var ayar = Environment.GetEnvironmentVariable(AdresAyari)?.Trim();
         if (!string.IsNullOrEmpty(ayar))
@@ -49,17 +56,17 @@ public static class OylamaQrBaglantisi
             return Uri.TryCreate(ayar, UriKind.Absolute, out var ayarAdresi) &&
                    (ayarAdresi.Scheme == Uri.UriSchemeHttp || ayarAdresi.Scheme == Uri.UriSchemeHttps) &&
                    string.IsNullOrEmpty(ayarAdresi.UserInfo)
-                ? (ayarAdresi, null)
-                : (null, $"{AdresAyari} ayarı geçerli bir http/https adresi değil.");
+                ? (ayarAdresi, null, false)
+                : (null, $"{AdresAyari} ayarı geçerli bir http/https adresi değil.", false);
         }
 
-        if (!YerelAgOylamasiAcik)
-            return (null, $"Telefonla oylama kapalı ({AgAyari}=0). Açmak için bu ayarı kaldırıp uygulamayı yeniden başlatın.");
+        if (!YerelAgOylamasiKullanilabilir)
+            return (null, $"Telefonla oylama bu bilgisayarda kapatılmış ({AgAyari}=0). Açmak için bu ayarı kaldırıp uygulamayı yeniden başlatın.", false);
 
         var ip = YerelAgIpv4Bul();
         return ip is null
-            ? (null, "Bilgisayar bir Wi-Fi veya kablolu ağa bağlı görünmüyor. Telefonla aynı ağa (ör. telefonun hotspot'u) bağlanıp tekrar deneyin.")
-            : (new Uri($"http://{ip}:{ApiPort}/"), null);
+            ? (null, "Bilgisayar bir Wi-Fi veya kablolu ağa bağlı görünmüyor. Telefonla aynı ağa (ör. telefonun hotspot'u) bağlanıp tekrar deneyin.", false)
+            : (new Uri($"http://{ip}:{SeyirciAgPortu}/"), null, true);
     }
 
     /// <summary>Ağ geçidi olan, çalışan Wi-Fi veya Ethernet kartının özel IPv4 adresini seçer.</summary>

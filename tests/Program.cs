@@ -126,6 +126,12 @@ var checks = new (string Name, Func<Task> Run)[]
     ("438 şarkının her birinde süre ve kaynak bağlantısı vardır", SongDurationCatalogIsComplete),
     ("telefon oylama QR adresi yalnız sayfa ve konser numarası taşır, geçersiz adresleri reddeder", VoteQrAddressCarriesOnlyConcert),
     ("yerel ağ oylaması dış isteklere yalnız seyirci sayfasını ve oy uçlarını açar", LanVotingExposesOnlyAudienceEndpoints),
+    ("masaüstü 5147 portundaki sunucunun kendi API'si olduğunu oturumluk anahtarla doğrular", LocalApiIdentityIsVerified),
+    ("güvenlik günlüğü olayları maskeli yazar, 24 saat özetini verir ve 30 günden eskileri siler", SecurityLogMasksAndRotates),
+    ("parolalar 600.000 turla özetlenir, eski özet başarılı girişte yükseltilir", PasswordHashesUseCurrentWorkFactor),
+    ("API her yanıtta güvenlik başlıklarını ekler ve sunucu adını gizler", ApiResponsesCarrySecurityHeaders),
+    ("yeni konser adı, mekânı, tarihi ve grup türü sınırlarla doğrulanır", ConcertInputIsValidated),
+    ("pasifleştirilen yöneticinin açık oturumu sonraki istekte geçersiz olur", DisabledAdminLosesSessionImmediately),
     ("telefon oylama sayfası seri numarasını saklamaz ve mevcut tek kullanımlık oy belirtecini kullanır", MobileVotePageUsesOneTimeToken),
     ("web sürümü CSP ile uyumludur, sunucu metnini HTML olarak yazmaz ve sanatçıya yalnız kendi konserinin sıralamasını verir", WebAppIsCspSafeAndScoped),
     ("moderasyon ajanı kuyrukları araçlarla okur, uydurma kimliği reddeder ve yalnız öneri biriktirir", ModerationAgentOnlyProposes),
@@ -1049,6 +1055,167 @@ static Task VoteQrAddressCarriesOnlyConcert()
     return Task.CompletedTask;
 }
 
+static Task DisabledAdminLosesSessionImmediately()
+{
+    var backend = File.ReadAllText(Path.Combine(FindProjectRoot(), "Backend", "Program.cs"));
+    var basla = backend.IndexOf("int? AktifYoneticiId(HttpContext context)", StringComparison.Ordinal);
+    var bitis = backend.IndexOf("var admin = app.MapGroup(\"/api/admin\")", basla, StringComparison.Ordinal);
+    var yardimci = basla >= 0 && bitis > basla ? backend[basla..bitis] : "";
+    Assert(yardimci.Contains("x.Id == session.AdminId && x.EtkinMi", StringComparison.Ordinal),
+        "Yönetici oturumu her istekte hesabın hâlâ etkin olduğunu denetlemeliydi.");
+    Assert(backend.Contains("AktifYoneticiId(context.HttpContext) is null ? Results.Unauthorized()", StringComparison.Ordinal) &&
+           backend.Contains("CommunityApi.Map(app, dbOptions, videoStorageDirectory, aiHttpClient, AktifYoneticiId);", StringComparison.Ordinal),
+        "Hem /api/admin hem /api/admin/community uçları aynı etkin hesap denetimini kullanmalıydı.");
+    return Task.CompletedTask;
+}
+
+static async Task ConcertInputIsValidated()
+{
+    var bugun = new DateTime(2026, 12, 19);
+    Assert(KonserYonetimServisi.KonserBilgisiHatasi("Yaz Konseri", "Harbiye", bugun, 15, bugun) is null &&
+           KonserYonetimServisi.KonserBilgisiHatasi("Yaz Konseri", "Harbiye", bugun.AddYears(5), 15, bugun) is null,
+        "Bugün ve 5 yıl sonrasına kadar olan geçerli konser kabul edilmeliydi.");
+    Assert(KonserYonetimServisi.KonserBilgisiHatasi(new string('a', 121), "Harbiye", bugun, 15, bugun) is not null &&
+           KonserYonetimServisi.KonserBilgisiHatasi("Yaz", new string('m', 121), bugun, 15, bugun) is not null &&
+           KonserYonetimServisi.KonserBilgisiHatasi(" ", "Harbiye", bugun, 15, bugun) is not null &&
+           KonserYonetimServisi.KonserBilgisiHatasi("Yaz", "Harbiye", bugun.AddDays(-1), 15, bugun) is not null &&
+           KonserYonetimServisi.KonserBilgisiHatasi("Yaz", "Harbiye", bugun.AddYears(5).AddDays(1), 15, bugun) is not null &&
+           KonserYonetimServisi.KonserBilgisiHatasi("Yaz", "Harbiye", bugun, 51, bugun) is not null,
+        "Çok uzun ad/mekân, boş ad, geçmiş veya çok ileri tarih ve geçersiz limit reddedilmeliydi.");
+    await using var fixture = await Fixture.CreateAsync();
+    await using var db = fixture.NewContext();
+    var servis = new KonserYonetimServisi(db);
+    var hata = await CaptureExceptionAsync(() =>
+        servis.KonserOlusturAsync(fixture.ArtistId, new string('a', 200), "Harbiye", DateTime.Today.AddDays(3)));
+    Assert(hata is InvalidOperationException && hata.Message.Contains("120", StringComparison.Ordinal), "Masaüstü servisi de uzun konser adını reddetmeliydi.");
+    var backend = File.ReadAllText(Path.Combine(FindProjectRoot(), "Backend", "Program.cs"));
+    Assert(backend.Contains("KonserYonetimServisi.KonserBilgisiHatasi(request.Name, request.Venue, request.Date, request.MaxSongs, DateTime.Today)", StringComparison.Ordinal) &&
+           backend.Contains("KonserYonetimServisi.EnFazlaTurUzunlugu", StringComparison.Ordinal),
+        "API yönetici konser ve grup uçları aynı kuralları kullanmalıydı.");
+}
+
+static Task ApiResponsesCarrySecurityHeaders()
+{
+    var backend = File.ReadAllText(Path.Combine(FindProjectRoot(), "Backend", "Program.cs"));
+    var baslik = backend.IndexOf("context.Response.OnStarting(", StringComparison.Ordinal);
+    Assert(backend.Contains("options.AddServerHeader = false;", StringComparison.Ordinal), "Server başlığı kapatılmalıydı.");
+    Assert(baslik > 0 && baslik < backend.IndexOf("app.MapGet(\"/health\"", StringComparison.Ordinal) &&
+           backend.Contains("headers.XContentTypeOptions = \"nosniff\";", StringComparison.Ordinal) &&
+           backend.Contains("headers[\"X-Frame-Options\"] = \"DENY\";", StringComparison.Ordinal) &&
+           backend.Contains("headers.ContentSecurityPolicy = \"default-src 'none'; frame-ancestors 'none'", StringComparison.Ordinal) &&
+           backend.Contains("if (!headers.ContainsKey(\"Content-Security-Policy\"))", StringComparison.Ordinal),
+        "JSON ve hata yanıtları da nosniff, çerçeve engeli ve kısıtlı CSP taşımalı; statik sayfa CSP'si ezilmemeliydi.");
+    return Task.CompletedTask;
+}
+
+static async Task PasswordHashesUseCurrentWorkFactor()
+{
+    var yeni = SifreOzeti.Uret("Test-Parola-123");
+    Assert(yeni.StartsWith("pbkdf2-sha256$600000$", StringComparison.Ordinal) && SifreOzeti.Dogrula("Test-Parola-123", yeni) &&
+           !SifreOzeti.YenidenOzetlenmeli(yeni) && AdminHesabiGuvenligi.SifreHashle("Test-Parola-123").StartsWith("pbkdf2-sha256$600000$", StringComparison.Ordinal),
+        "Yeni parola özetleri 600.000 turla üretilmeliydi.");
+    var salt = RandomNumberGenerator.GetBytes(16);
+    var eskiHash = Rfc2898DeriveBytes.Pbkdf2(System.Text.Encoding.UTF8.GetBytes("Eski-Parola-123"), salt, 120_000, HashAlgorithmName.SHA256, 32);
+    var eski = $"pbkdf2-sha256$120000${Convert.ToBase64String(salt)}${Convert.ToBase64String(eskiHash)}";
+    Assert(SifreOzeti.Dogrula("Eski-Parola-123", eski) && SifreOzeti.YenidenOzetlenmeli(eski) && !SifreOzeti.Dogrula("yanlis", eski),
+        "Eski özet doğrulanmalı ve yükseltme gerektiği bilinmeliydi.");
+    Assert(!SifreOzeti.Dogrula("x", "pbkdf2-sha256$50000$AAAA$AAAA") && !SifreOzeti.Dogrula("x", "pbkdf2-sha256$99999999$AAAA$AAAA"),
+        "Makul aralık dışındaki tur sayıları reddedilmeliydi.");
+
+    await using var fixture = await Fixture.CreateAsync();
+    await using (var db = fixture.NewContext())
+        await db.Sanatcilar.Where(x => x.Id == fixture.ArtistId).ExecuteUpdateAsync(u => u.SetProperty(x => x.SifreHash, eski));
+    await using (var db = fixture.NewContext())
+    {
+        var sonuc = await new SanatciGirisServisi(db).GirisDogrulaAsync(fixture.ArtistId, "Eski-Parola-123");
+        Assert(sonuc.Basarili, "Eski özetli hesap doğru parolayla girebilmeliydi.");
+    }
+    await using (var db = fixture.NewContext())
+    {
+        var kayitli = await db.Sanatcilar.AsNoTracking().Where(x => x.Id == fixture.ArtistId).Select(x => x.SifreHash).SingleAsync();
+        Assert(kayitli.StartsWith("pbkdf2-sha256$600000$", StringComparison.Ordinal) && SifreOzeti.Dogrula("Eski-Parola-123", kayitli),
+            "Başarılı girişten sonra özet 600.000 tura yükseltilmeliydi.");
+    }
+    var backend = File.ReadAllText(Path.Combine(FindProjectRoot(), "Backend", "Program.cs"));
+    var community = File.ReadAllText(Path.Combine(FindProjectRoot(), "Backend", "CommunityApi.cs"));
+    Assert(backend.Contains("AdminHesabiGuvenligi.YenidenOzetlenmeli(account.SifreHash)", StringComparison.Ordinal) &&
+           community.Contains("AdminHesabiGuvenligi.YenidenOzetlenmeli(member.SifreHash)", StringComparison.Ordinal),
+        "Yönetici ve üye girişleri de eski özeti yükseltmeliydi.");
+}
+
+static Task SecurityLogMasksAndRotates()
+{
+    var klasor = Path.Combine(Path.GetTempPath(), "konser-guvenlik-" + Guid.NewGuid().ToString("N"));
+    try
+    {
+        var simdi = new DateTime(2026, 12, 19, 12, 0, 0, DateTimeKind.Utc);
+        var gunluk = new GuvenlikGunlugu(klasor, () => simdi);
+        Directory.CreateDirectory(gunluk.Klasor);
+        var eski = Path.Combine(gunluk.Klasor, "guvenlik-20261101.log");
+        File.WriteAllText(eski, "{}\n");
+        gunluk.Yaz(GuvenlikGunlugu.BasarisizGiris, "admin:ornek@alan.com", "127.0.0.1", "/api/admin/login");
+        gunluk.Yaz(GuvenlikGunlugu.BasarisizGiris, "uye:GizliParola123", "127.0.0.1", "/api/members/login");
+        gunluk.Yaz(GuvenlikGunlugu.KilitliHesap, "admin:ornek@alan.com", "127.0.0.1", "/api/admin/login");
+        gunluk.Yaz(GuvenlikGunlugu.BasariliGiris, "sanatci#7", "127.0.0.1", "/api/artists/login");
+        var metin = File.ReadAllText(Path.Combine(gunluk.Klasor, "guvenlik-20261219.log"));
+        Assert(metin.Contains("admin:o***@alan.com", StringComparison.Ordinal) && !metin.Contains("ornek@", StringComparison.Ordinal) &&
+               !metin.Contains("GizliParola123", StringComparison.Ordinal) && metin.Contains("uye:G***", StringComparison.Ordinal) &&
+               metin.Contains("sanatci#7", StringComparison.Ordinal),
+            "Günlükte e-posta maskelenmeli, kutuya yazılmış olası parola hiç görünmemeliydi.");
+        Assert(!File.Exists(eski), "30 günden eski güvenlik günlüğü silinmeliydi.");
+        var ozet = gunluk.Ozet(TimeSpan.FromHours(24));
+        Assert(ozet.BasarisizGiris == 2 && ozet.KilitliHesapDenemesi == 1 && ozet.UyariGerekli && ozet.SonOlaylar.All(x => x.Olay != GuvenlikGunlugu.BasariliGiris),
+            "Özet son 24 saatin başarısız ve kilitli denemelerini saymalı ve uyarı vermeliydi.");
+        Assert(GuvenlikGunlugu.HesabiMaskele("admin:") == "admin:(boş)" && GuvenlikGunlugu.HesabiMaskele(null) is null,
+            "Boş hesap değeri güvenle yazılmalıydı.");
+        var backend = File.ReadAllText(Path.Combine(FindProjectRoot(), "Backend", "Program.cs"));
+        Assert(backend.IndexOf("guvenlikGunlugu.Yaz(GuvenlikGunlugu.HizSiniri", StringComparison.Ordinal) is > 0 and var yazim &&
+               yazim < backend.IndexOf("app.UseRateLimiter();", StringComparison.Ordinal) &&
+               backend.Contains("admin.MapGet(\"/security-summary\"", StringComparison.Ordinal),
+            "API güvenlik olaylarını hız sınırından önce yakalamalı ve özeti yalnız yönetici ucunda vermeliydi.");
+    }
+    finally
+    {
+        if (Directory.Exists(klasor)) Directory.Delete(klasor, recursive: true);
+    }
+    return Task.CompletedTask;
+}
+
+static Task LocalApiIdentityIsVerified()
+{
+    var anahtar = YerelApiKimligi.AnahtarUret();
+    var baskaAnahtar = YerelApiKimligi.AnahtarUret();
+    var meydan = YerelApiKimligi.MeydanOkumaUret();
+    Assert(anahtar.Length == 64 && anahtar != baskaAnahtar, "Her oturum için 256 bitlik farklı anahtar üretilmeliydi.");
+    var kanit = YerelApiKimligi.KanitHesapla(anahtar, meydan);
+    Assert(YerelApiKimligi.KanitGecerli(anahtar, meydan, kanit) && YerelApiKimligi.KanitGecerli(anahtar, meydan, kanit.ToLowerInvariant()),
+        "Doğru anahtarla üretilen kanıt kabul edilmeliydi.");
+    Assert(!YerelApiKimligi.KanitGecerli(baskaAnahtar, meydan, kanit) && !YerelApiKimligi.KanitGecerli(anahtar, YerelApiKimligi.MeydanOkumaUret(), kanit) &&
+           !YerelApiKimligi.KanitGecerli(anahtar, meydan, null) && !YerelApiKimligi.KanitGecerli(anahtar, meydan, ""),
+        "Anahtarı bilmeyen sunucunun kanıtı ya da eski bir kanıt reddedilmeliydi.");
+    Assert(YerelApiKimligi.MeydanOkumaGecerli(meydan) && !YerelApiKimligi.MeydanOkumaGecerli("kisa") &&
+           !YerelApiKimligi.MeydanOkumaGecerli("ZZZZZZZZZZZZZZZZZZZZ") && !YerelApiKimligi.MeydanOkumaGecerli(new string('A', 129)),
+        "Meydan okuma yalnız makul uzunlukta onaltılık metin olmalıydı.");
+
+    var root = FindProjectRoot();
+    var desktop = File.ReadAllText(Path.Combine(root, "Program.cs"));
+    var backend = File.ReadAllText(Path.Combine(root, "Backend", "Program.cs"));
+    Assert(desktop.Contains("KimligiDogrula(uri, kimlikAnahtari)", StringComparison.Ordinal) &&
+           desktop.Contains("start.Environment[YerelApiKimligi.AnahtarOrtamDegiskeni] = kimlikAnahtari;", StringComparison.Ordinal) &&
+           desktop.Contains("if (acikAyar is not null) return new YerelApiYonetici(null);", StringComparison.Ordinal) &&
+           desktop.Contains("YerelApiGuveni.Engelle();", StringComparison.Ordinal),
+        "Masaüstü, portta bulduğu sunucuyu anahtarla doğrulamadan kullanmamalıydı.");
+    Assert(!desktop.Contains("if (Erisilebilir(uri)) return new YerelApiYonetici(null);", StringComparison.Ordinal),
+        "Portta yanıt veren her sunucuya doğrudan güvenilmemeliydi.");
+    foreach (var istemci in new[] { "BackendApiClient.cs", "CommunityApiClient.cs" })
+        Assert(File.ReadAllText(Path.Combine(root, "UI", istemci)).Contains("return YerelApiGuveni.Denetle(", StringComparison.Ordinal),
+            $"{istemci} doğrulanmamış yerel sunucuya istek göndermemeliydi.");
+    Assert(backend.Contains("app.MapGet(YerelApiKimligi.KimlikYolu", StringComparison.Ordinal) &&
+           backend.Contains("!IPAddress.IsLoopback(remote.IsIPv4MappedToIPv6 ? remote.MapToIPv4() : remote)", StringComparison.Ordinal),
+        "Kimlik ucu yalnız bu bilgisayardan gelen isteklere yanıt vermeliydi.");
+    return Task.CompletedTask;
+}
+
 static Task LanVotingExposesOnlyAudienceEndpoints()
 {
     var root = FindProjectRoot();
@@ -1067,8 +1234,21 @@ static Task LanVotingExposesOnlyAudienceEndpoints()
     Assert(backend.Contains("request.ConcertId is int requestedConcertId && ticket.KonserId != requestedConcertId", StringComparison.Ordinal),
         "QR'daki konser ile bilet konseri uyuşmazsa doğrulama reddedilmeliydi.");
     Assert(desktop.Contains("start.Environment[\"KONSERSETLIST_SEYIRCI_AGI\"] = \"1\"", StringComparison.Ordinal) &&
-           desktop.Contains("else start.ArgumentList.Add(ApiAddress);", StringComparison.Ordinal),
-        "Masaüstü API'yi yerel ağ moduna yalnız süzgeç bayrağıyla açmalı ve kapatılabilmeliydi.");
+           desktop.Contains("start.ArgumentList.Add($\"http://{ip}:{OylamaQrBaglantisi.SeyirciAgPortu}\");", StringComparison.Ordinal),
+        "Seyirci ağı sunucusu yalnız süzgeç bayrağıyla ve yerel ağ adresine bağlanarak açılmalıydı.");
+    var mainApiStart = desktop.IndexOf("public static YerelApiYonetici? BaslatGerekirse()", StringComparison.Ordinal);
+    var mainApiEnd = desktop.IndexOf("internal static ProcessStartInfo? SurecBilgisiOlustur()", mainApiStart, StringComparison.Ordinal);
+    var mainApi = mainApiStart >= 0 && mainApiEnd > mainApiStart ? desktop[mainApiStart..mainApiEnd] : "";
+    Assert(mainApi.Contains("start.ArgumentList.Add(ApiAddress);", StringComparison.Ordinal) &&
+           !mainApi.Contains("0.0.0.0", StringComparison.Ordinal) && !mainApi.Contains("KONSERSETLIST_SEYIRCI_AGI", StringComparison.Ordinal) &&
+           !desktop.Contains("0.0.0.0", StringComparison.Ordinal),
+        "Ana API her açılışta yalnız 127.0.0.1 adresine bağlanmalı; ağa açılma varsayılan olmamalıydı.");
+    var panel = File.ReadAllText(Path.Combine(root, "UI", "FrmSanatciPaneli.cs"));
+    var qrStart = panel.IndexOf("private void OylamaQrGoster()", StringComparison.Ordinal);
+    var qr = qrStart >= 0 ? panel[qrStart..] : "";
+    var onay = qr.IndexOf("MessageBoxButtons.YesNo", StringComparison.Ordinal);
+    var ac = qr.IndexOf("SeyirciAgSunucusu.Ac(kokAdres)", StringComparison.Ordinal);
+    Assert(onay >= 0 && ac > onay, "Telefonla oylama ağa ancak sanatçı uyarıyı onayladıktan sonra açılmalıydı.");
     return Task.CompletedTask;
 }
 

@@ -17,6 +17,7 @@ on:
     paths:
       - 'CalBakalim.csproj'
       - 'Program.cs'
+      - 'Directory.Build.props'
       - 'Backend/KonserSetlist.Api.csproj'
       - 'Properties/PublishProfiles/**'
       - 'tools/paketle.ps1'
@@ -101,7 +102,12 @@ jobs:
             else { $artis = 'patch'; $neden = 'düzeltme / küçük değişiklik' }
           }
 
-          if (-not $sonEtiket) { $yeni = '1.0.0'; $artis = 'ilk sürüm'; $neden = 'önceki sürüm etiketi yok' }
+          if (-not $sonEtiket) {
+            # İlk etiket: Directory.Build.props'taki taban sürüm (main'e o güne kadar girenleri sayar).
+            $yeni = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.SurumTaban | Where-Object { $_ } | Select-Object -First 1
+            if (-not $yeni) { $yeni = '1.0.0' }
+            $artis = 'ilk etiket'; $neden = 'önceki sürüm etiketi yok; Directory.Build.props taban sürümü'
+          }
           else {
             switch ($artis) {
               'major' { $yeni = "$($parca[0] + 1).0.0" }
@@ -122,7 +128,26 @@ jobs:
           & ./tools/paketle.ps1 -Surum $surum -DumanTesti | Out-Host
           $zip = Join-Path $PWD "release/CalBakalim-$surum-win-x64.zip"
           if (-not (Test-Path $zip)) { throw "Zip oluşmadı: $zip" }
+          $beklenen = ((Get-Content "$zip.sha256" -Raw).Split(' ')[0]).Trim()
+          $gercek = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($beklenen -ne $gercek) { throw "Zip SHA-256 özeti dosyayla uyuşmuyor." }
+          Write-Output "Zip SHA-256: $gercek"
           "zip=$zip" >> $env:GITHUB_OUTPUT
+
+      # Sürüm etiketi zip yayımlanmasa da atılır: etikette DevExpress dosyası yoktur ve
+      # Baslat.cmd / Visual Studio ile yapılan derlemeler sürümü bu etiketten okur (Directory.Build.props).
+      - name: Sürüm etiketini at
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          SURUM: ${{ steps.surum.outputs.surum }}
+        run: |
+          $etiket = "v$env:SURUM"
+          if (git tag --list $etiket) { Write-Output "$etiket zaten var."; exit 0 }
+          git tag $etiket '${{ github.sha }}'
+          git push origin $etiket
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Output "::notice title=Yeni sürüm::$etiket"
 
       - name: GitHub Releases'e yayımla
         if: github.event_name != 'pull_request'
@@ -138,6 +163,8 @@ jobs:
             Write-Output "::warning title=Zip yayımlanmadı::Paket derlendi ve denendi ama yayımlanmadı. DevExpress deneme lisansı DLL dağıtımına izin vermez; dağıtım hakkı veren lisans anahtarını DEVEXPRESS_LICENSE_KEY secret'ına koyup ZIP_YAYINLA depo değişkenini 'true' yapın."
             exit 0
           }
+          $env:OZET = ((Get-Content "$env:ZIP.sha256" -Raw).Split(' ')[0]).Trim()
+          if ($env:OZET -notmatch '^[0-9a-f]{64}$') { throw 'Zip SHA-256 özeti okunamadı.' }
           $notlar = @"
           ## Nasıl kurulur?
           1. Aşağıdaki **CalBakalim-$env:SURUM-win-x64.zip** dosyasını indirin.
@@ -145,6 +172,12 @@ jobs:
           3. Çıkan klasördeki **CalBakalim.exe** dosyasına çift tıklayın.
 
           Ek program kurmak gerekmez (Windows 10/11, 64 bit). Ayrıntılar zip içindeki KURULUM-OKU.txt dosyasında.
+
+          ## Dosyayı doğrulama
+          İndirdiğiniz zip'in bu sayfadaki dosyayla aynı olduğunu PowerShell'de şu komutla kontrol edebilirsiniz:
+          ``Get-FileHash .\CalBakalim-$env:SURUM-win-x64.zip -Algorithm SHA256``
+          Çıkan değer şu olmalı: **$env:OZET**
+          Farklıysa dosyayı açmayın, silip bu sayfadan yeniden indirin.
 
           Sürüm artışı: **$env:ARTIS** ($env:NEDEN)
           "@

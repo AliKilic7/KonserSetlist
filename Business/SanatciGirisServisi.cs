@@ -54,6 +54,13 @@ public sealed class SanatciGirisServisi(KonserDbContext db)
                 ? new SanatciGirisSonucu(false, true, KilitMesaji(currentUntil - now))
                 : new SanatciGirisSonucu(false, false, "Sanatçı hesabı bulunamadı. Yeniden deneyin.");
         }
+        if (SifreOzeti.YenidenOzetlenmeli(artist.SifreHash))
+        {
+            // Eski tur sayısıyla saklanan özet, doğru parola elimizdeyken 600.000 tura yükseltilir.
+            var yeniOzet = SifreOzeti.Uret(sifre);
+            await db.Sanatcilar.Where(x => x.Id == sanatciId && x.SifreHash == artist.SifreHash)
+                .ExecuteUpdateAsync(update => update.SetProperty(x => x.SifreHash, yeniOzet));
+        }
         return new SanatciGirisSonucu(true, false, "", artist.IlkGirisSifreDegisimiZorunlu);
     }
 
