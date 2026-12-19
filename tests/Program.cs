@@ -129,6 +129,7 @@ var checks = new (string Name, Func<Task> Run)[]
     ("masaüstü 5147 portundaki sunucunun kendi API'si olduğunu oturumluk anahtarla doğrular", LocalApiIdentityIsVerified),
     ("güvenlik günlüğü olayları maskeli yazar, 24 saat özetini verir ve 30 günden eskileri siler", SecurityLogMasksAndRotates),
     ("parolalar 600.000 turla özetlenir, eski özet başarılı girişte yükseltilir", PasswordHashesUseCurrentWorkFactor),
+    ("API her yanıtta güvenlik başlıklarını ekler ve sunucu adını gizler", ApiResponsesCarrySecurityHeaders),
     ("telefon oylama sayfası seri numarasını saklamaz ve mevcut tek kullanımlık oy belirtecini kullanır", MobileVotePageUsesOneTimeToken),
     ("moderasyon ajanı kuyrukları araçlarla okur, uydurma kimliği reddeder ve yalnız öneri biriktirir", ModerationAgentOnlyProposes),
     ("setlist ajanı limit aşan ve sanatçının çıkardığı şarkıyı reddeder, geçerli taslağı döndürür", SetlistAgentValidatesDraft),
@@ -1048,6 +1049,20 @@ static Task VoteQrAddressCarriesOnlyConcert()
            !KonserSetlist.UI.OylamaQrBaglantisi.OzelAgAdresiMi(IPAddress.Parse("8.8.8.8")) &&
            !KonserSetlist.UI.OylamaQrBaglantisi.OzelAgAdresiMi(IPAddress.Loopback),
         "Yalnız özel yerel ağ IPv4 adresleri QR için seçilmeliydi.");
+    return Task.CompletedTask;
+}
+
+static Task ApiResponsesCarrySecurityHeaders()
+{
+    var backend = File.ReadAllText(Path.Combine(FindProjectRoot(), "Backend", "Program.cs"));
+    var baslik = backend.IndexOf("context.Response.OnStarting(", StringComparison.Ordinal);
+    Assert(backend.Contains("options.AddServerHeader = false;", StringComparison.Ordinal), "Server başlığı kapatılmalıydı.");
+    Assert(baslik > 0 && baslik < backend.IndexOf("app.MapGet(\"/health\"", StringComparison.Ordinal) &&
+           backend.Contains("headers.XContentTypeOptions = \"nosniff\";", StringComparison.Ordinal) &&
+           backend.Contains("headers[\"X-Frame-Options\"] = \"DENY\";", StringComparison.Ordinal) &&
+           backend.Contains("headers.ContentSecurityPolicy = \"default-src 'none'; frame-ancestors 'none'", StringComparison.Ordinal) &&
+           backend.Contains("if (!headers.ContainsKey(\"Content-Security-Policy\"))", StringComparison.Ordinal),
+        "JSON ve hata yanıtları da nosniff, çerçeve engeli ve kısıtlı CSP taşımalı; statik sayfa CSP'si ezilmemeliydi.");
     return Task.CompletedTask;
 }
 

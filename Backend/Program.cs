@@ -57,6 +57,8 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 
 builder.WebHost.ConfigureKestrel(options =>
 {
+    // Sunucu yazılımının adını ve sürümünü yanıtlarda açığa vermez.
+    options.AddServerHeader = false;
         options.Limits.MaxRequestBodySize = 42 * 1024 * 1024;
     options.Limits.MaxConcurrentConnections = 200;
     options.Limits.KeepAliveTimeout = TimeSpan.FromSeconds(30);
@@ -107,6 +109,25 @@ builder.Services.AddRateLimiter(options =>
 
 var app = builder.Build();
 app.UseForwardedHeaders();
+// Her yanıtta (JSON, hata, video) temel güvenlik başlıkları. Statik sayfalar kendi CSP'lerini
+// UseStaticFiles içinde belirler; burada yalnız CSP tanımlanmamışsa en kısıtlı politika eklenir.
+app.Use(async (context, next) =>
+{
+    context.Response.OnStarting(() =>
+    {
+        var headers = context.Response.Headers;
+        headers.XContentTypeOptions = "nosniff";
+        headers["X-Frame-Options"] = "DENY";
+        headers["Referrer-Policy"] = "no-referrer";
+        headers["Cross-Origin-Resource-Policy"] = "same-origin";
+        headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+        if (!headers.ContainsKey("Cache-Control")) headers.CacheControl = "no-store";
+        if (!headers.ContainsKey("Content-Security-Policy"))
+            headers.ContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+        return Task.CompletedTask;
+    });
+    await next();
+});
 if (seyirciAgModu)
 {
     app.Use(async (context, next) =>
