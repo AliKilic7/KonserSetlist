@@ -14,7 +14,6 @@ public partial class FrmSanatciPaneli : XtraForm
     private int? _loadedConcertId;
     private List<SetlistGridRow> _latestSetlistRows = [];
     private sealed record SetlistGridRow(int Id, string Ad, string Tur, string Tip, string Sure, int Oy, int GecmisOy, int? SetlistSirasi, bool Dahil, bool CalindiMi);
-    private sealed record StageSongRow(int SarkiId, bool CalindiMi, string Ad);
     private GridControl RepertuvarGrid => repertuvarGrid;
     private GridView RepertuvarView => repertuvarView;
     [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -109,18 +108,14 @@ public partial class FrmSanatciPaneli : XtraForm
     private void SanatciAdiniGoster()
     {
         using var db = new KonserDbContext(_options);
-        var artist = db.Sanatcilar.AsNoTracking().Where(x => x.Id == _sanatciId).Select(x => new { x.Ad, x.Tur }).SingleOrDefault();
-        if (artist is not null) panelBasligi.Text = artist.Ad;
+        var artistName = new SanatciPaneliServisi(db).SanatciAdiGetir(_sanatciId);
+        if (artistName is not null) panelBasligi.Text = artistName;
     }
 
     private void KonserSecenekleriniYukle(int? secilecekKonserId = null)
     {
         using var db = new KonserDbContext(_options);
-        var concerts = db.Konserler
-            .Where(k => k.SanatciId == _sanatciId)
-            .OrderBy(k => k.KonserTarihi)
-            .ThenBy(k => k.KonserAdi)
-            .ToList();
+        var concerts = new SanatciPaneliServisi(db).KonserleriGetir(_sanatciId);
         var preferredId = secilecekKonserId ?? (konserSec.EditValue is null ? null : Convert.ToInt32(konserSec.EditValue));
         if (preferredId is null || concerts.All(x => x.Id != preferredId))
             preferredId = concerts.FirstOrDefault()?.Id;
@@ -251,9 +246,7 @@ public partial class FrmSanatciPaneli : XtraForm
         try
         {
             using var db = new KonserDbContext(_options);
-            var concert = db.Konserler.AsNoTracking()
-                .SingleOrDefault(x => x.Id == _loadedConcertId && x.SanatciId == _sanatciId)
-                ?? throw new InvalidOperationException("Seçili konser bulunamadı.");
+            var concert = new SanatciPaneliServisi(db).KonserGetir(_sanatciId, _loadedConcertId.Value);
             _settingControls = true;
             oylamaBaslangicDuzenle.EditValue = UtcToLocalDateEditValue(concert.OylamaBaslangicUtc);
             oylamaBitisDuzenle.EditValue = UtcToLocalDateEditValue(concert.OylamaBitisUtc);
@@ -275,10 +268,7 @@ public partial class FrmSanatciPaneli : XtraForm
         try
         {
             using var db = new KonserDbContext(_options);
-            var concert = db.Konserler.SingleOrDefault(k => k.Id == _loadedConcertId && k.SanatciId == _sanatciId)
-                ?? throw new InvalidOperationException("Seçili konser bulunamadı veya bu sanatçıya ait değil.");
-            concert.MaxSetlistSarkiSayisi = Convert.ToInt32(limit.Value);
-            db.SaveChanges();
+            new SanatciPaneliServisi(db).SetlistLimitiniKaydet(_sanatciId, _loadedConcertId.Value, Convert.ToInt32(limit.Value));
             _limitDirty = false;
             limitKaydet.Enabled = false;
             limitVazgec.Enabled = false;
@@ -294,13 +284,9 @@ public partial class FrmSanatciPaneli : XtraForm
         try
         {
             using var db = new KonserDbContext(_options);
-            var savedLimit = db.Konserler
-                .Where(k => k.Id == _loadedConcertId && k.SanatciId == _sanatciId)
-                .Select(k => (int?)k.MaxSetlistSarkiSayisi)
-                .SingleOrDefault();
-            if (savedLimit is null) throw new InvalidOperationException("Seçili konser bulunamadı.");
+            var savedLimit = new SanatciPaneliServisi(db).KonserGetir(_sanatciId, _loadedConcertId.Value).MaxSetlistSarkiSayisi;
             _settingControls = true;
-            limit.Value = savedLimit.Value;
+            limit.Value = savedLimit;
             _settingControls = false;
             _limitDirty = false;
             limitKaydet.Enabled = false;
@@ -319,10 +305,7 @@ public partial class FrmSanatciPaneli : XtraForm
         try
         {
             using var db = new KonserDbContext(_options);
-            var concert = db.Konserler.SingleOrDefault(x => x.Id == _loadedConcertId && x.SanatciId == _sanatciId)
-                ?? throw new InvalidOperationException("Seçili konser bulunamadı.");
-            concert.EsitOylarinTamaminiDahilEt = esitOylarinTamaminiDahilEt.Checked;
-            db.SaveChanges();
+            new SanatciPaneliServisi(db).EsitOyTercihiniKaydet(_sanatciId, _loadedConcertId.Value, esitOylarinTamaminiDahilEt.Checked);
             Yenile(sessiz: true);
         }
         catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Eşit oy seçeneği kaydedilemedi"); }
@@ -334,12 +317,10 @@ public partial class FrmSanatciPaneli : XtraForm
         try
         {
             using var db = new KonserDbContext(_options);
-            var concert = db.Konserler.SingleOrDefault(x => x.Id == _loadedConcertId && x.SanatciId == _sanatciId)
-                ?? throw new InvalidOperationException("Seçili konser bulunamadı.");
-            concert.OylamaAcikMi = oylamaAcik.Checked;
-            db.SaveChanges();
+            var acik = oylamaAcik.Checked;
+            new SanatciPaneliServisi(db).OylamaAcikliginiAyarla(_sanatciId, _loadedConcertId.Value, acik);
             Yenile(sessiz: true);
-            XtraMessageBox.Show(concert.OylamaAcikMi
+            XtraMessageBox.Show(acik
                 ? "Seyirci oylaması açıldı. Daha önce oy kullanan biletler tekrar kullanılamaz."
                 : "Seyirci oylaması kapatıldı. Yeni oylar kaydedilmeyecek.", "Oylama durumu güncellendi");
         }
@@ -358,8 +339,7 @@ public partial class FrmSanatciPaneli : XtraForm
         try
         {
             using var db = new KonserDbContext(_options);
-            var concert = db.Konserler.AsNoTracking().SingleOrDefault(x => x.Id == concertId && x.SanatciId == _sanatciId)
-                ?? throw new InvalidOperationException("Konser bulunamadı.");
+            var concert = new SanatciPaneliServisi(db).KonserGetir(_sanatciId, concertId);
             var (kokAdres, sorun, yerelAg) = OylamaQrBaglantisi.KokAdresiBul();
             if (kokAdres is null)
             {
@@ -469,17 +449,17 @@ public partial class FrmSanatciPaneli : XtraForm
             var focusedRowId = view.GetFocusedRowCellValue("Id") is object value ? Convert.ToInt32(value) : (int?)null;
             var previousTopRow = view.TopRowIndex;
             using var db = new KonserDbContext(_options);
-            var songs = db.Sarkilar.AsNoTracking().Where(s => s.SanatciId == _sanatciId).ToList();
+            var panelService = new SanatciPaneliServisi(db);
+            var songs = panelService.RepertuvarGetir(_sanatciId);
             RepertuvarGrid.DataSource = songs.Select(s => new { s.Id, s.Ad, s.Tur, Tip = s is CoverSarki ? "Cover" : "Orijinal", Sure = s.SureFormatliGetir() }).ToList();
             GridBasliklariniDuzenle(RepertuvarView, oySayisiVar: false);
             setlistSure.Text = "";
             var selectedConcertId = konserSec.EditValue is null ? (int?)null : Convert.ToInt32(konserSec.EditValue);
-            var concert = selectedConcertId is null ? null : db.Konserler
-                .SingleOrDefault(k => k.Id == selectedConcertId && k.SanatciId == _sanatciId);
+            var concert = selectedConcertId is null ? null : panelService.KonserBul(_sanatciId, selectedConcertId.Value);
 
             _settingControls = true;
             _loadedConcertId = concert?.Id;
-            _setlistFinalized = concert is not null && db.KesinlesmisSetlistSarkilari.Any(x => x.KonserId == concert.Id);
+            _setlistFinalized = concert is not null && panelService.SetlistKesinlestiMi(concert.Id);
             _limitDirty = false;
             _scheduleDirty = false;
             limit.Enabled = concert is not null && !_setlistFinalized;
@@ -524,9 +504,8 @@ public partial class FrmSanatciPaneli : XtraForm
             var candidates = setlistManager.SetlistAdaylariniGetir(concert);
             var setlist = setlistManager.DinamikSetlistGetir(concert);
             var stageSongs = _setlistFinalized
-                ? db.KesinlesmisSetlistSarkilari.AsNoTracking().Where(x => x.KonserId == concert.Id)
-                    .OrderBy(x => x.Sira).Select(x => new StageSongRow(x.SarkiId, x.CalindiMi, x.Sarki!.Ad)).ToList()
-                : new List<StageSongRow>();
+                ? panelService.KesinSetlistGetir(concert.Id)
+                : new List<SahneSarkisi>();
             var playedSongIds = stageSongs.Where(x => x.CalindiMi).Select(x => x.SarkiId).ToHashSet();
             toplamOyDegeri.Text = $"{candidates.Sum(x => x.Oy):N0}";
             setlistSayisiDegeri.Text = $"{setlist.Count} / {concert.MaxSetlistSarkiSayisi}";
@@ -594,19 +573,7 @@ public partial class FrmSanatciPaneli : XtraForm
 
             var concertId = Convert.ToInt32(biletKonserSec.EditValue);
             using var db = new KonserDbContext(_options);
-            var records = db.BiletIslemKayitlari.AsNoTracking()
-                .Where(record => record.SanatciId == _sanatciId && record.KonserId == concertId)
-                .OrderByDescending(record => record.IslemTarihiUtc)
-                .ThenByDescending(record => record.Id)
-                .Take(100)
-                .Select(record => new
-                {
-                    record.IslemTarihiUtc,
-                    record.IslemTuru,
-                    record.EslesenBiletSayisi,
-                    record.DegisenBiletSayisi
-                })
-                .ToList()
+            var records = new SanatciPaneliServisi(db).BiletIslemGecmisiGetir(_sanatciId, concertId)
                 .Select(record => new
                 {
                     IslemZamani = DateTime.SpecifyKind(record.IslemTarihiUtc, DateTimeKind.Utc).ToLocalTime().ToString("dd.MM.yyyy HH:mm"),
@@ -658,8 +625,7 @@ public partial class FrmSanatciPaneli : XtraForm
         {
             if (konserSec.EditValue is null) { XtraMessageBox.Show("Önce konser seçin."); return; }
             using var db = new KonserDbContext(_options);
-            var concert = db.Konserler.SingleOrDefault(x => x.Id == Convert.ToInt32(konserSec.EditValue) && x.SanatciId == _sanatciId)
-                ?? throw new InvalidOperationException("Seçili konser bulunamadı.");
+            var concert = new SanatciPaneliServisi(db).KonserGetir(_sanatciId, Convert.ToInt32(konserSec.EditValue));
             var songs = new SetlistYoneticisi(db).DinamikSetlistGetir(concert);
             if (_artistApiSession is null)
             {
@@ -776,35 +742,18 @@ public partial class FrmSanatciPaneli : XtraForm
 
             var isCover = XtraMessageBox.Show(
                 "Bu kayıt bir cover mı?", "Şarkı türü", MessageBoxButtons.YesNo) == DialogResult.Yes;
-            using var db = new KonserDbContext(_options);
-            var tur = db.Sanatcilar.Find(_sanatciId)?.Tur
-                ?? throw new InvalidOperationException("Sanatçı hesabı bulunamadı.");
             var sureSaniye = checked((int)sure.TotalSeconds);
-
+            string? orig = null, not = null;
             if (isCover)
             {
-                var orig = KonserGirdiKutusu.Show("Şarkının orijinal sanatçısını yaz.", "Cover bilgisi");
+                orig = KonserGirdiKutusu.Show("Şarkının orijinal sanatçısını yaz.", "Cover bilgisi");
                 if (orig is null) return;
-                var not = KonserGirdiKutusu.Show("Grubun düzenlemesini kısaca açıkla.", "Düzenleme notu");
+                not = KonserGirdiKutusu.Show("Grubun düzenlemesini kısaca açıkla.", "Düzenleme notu");
                 if (not is null) return;
-                if (string.IsNullOrWhiteSpace(orig) || string.IsNullOrWhiteSpace(not))
-                    throw new InvalidOperationException("Cover sanatçısı ve düzenleme notu zorunludur.");
-                db.Sarkilar.Add(new CoverSarki
-                {
-                    Ad = ad,
-                    Tur = tur,
-                    SanatciId = _sanatciId,
-                    SureSaniye = sureSaniye,
-                    OrijinalSanatci = orig,
-                    DuzenlemeNotu = not
-                });
-            }
-            else
-            {
-                db.Sarkilar.Add(new OrijinalSarki { Ad = ad, Tur = tur, SanatciId = _sanatciId, SureSaniye = sureSaniye });
             }
 
-            db.SaveChanges();
+            using var db = new KonserDbContext(_options);
+            new RepertuvarYonetimServisi(db).SarkiEkle(_sanatciId, ad, sureSaniye, orig, not);
             Yenile();
         }
         catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Kayıt eklenemedi"); }
@@ -817,7 +766,7 @@ public partial class FrmSanatciPaneli : XtraForm
             var row = RepertuvarView.GetFocusedRowCellValue("Id");
             if (row is null) return;
             using var db = new KonserDbContext(_options);
-            var song = db.Sarkilar.SingleOrDefault(x => x.Id == Convert.ToInt32(row) && x.SanatciId == _sanatciId);
+            var song = new SanatciPaneliServisi(db).SarkiBul(_sanatciId, Convert.ToInt32(row));
             if (song is null) return;
 
             var ad = KonserGirdiKutusu.Show("Şarkı adını yaz.", "Şarkıyı düzenle", song.Ad);
@@ -869,9 +818,7 @@ public partial class FrmSanatciPaneli : XtraForm
             if (new FileInfo(dialog.FileName).Length > BiletCsvAktarimServisi.EnFazlaCsvBoyutuBayt)
                 throw new InvalidOperationException("CSV dosyası en fazla 2 MB olabilir.");
             await using var db = new KonserDbContext(_options);
-            var concert = await db.Konserler.AsNoTracking()
-                .SingleOrDefaultAsync(x => x.Id == concertId && x.SanatciId == _sanatciId)
-                ?? throw new InvalidOperationException("Seçilen konser bu sanatçıya ait değil veya bulunamadı.");
+            var concert = await new SanatciPaneliServisi(db).KonserGetirAsync(_sanatciId, concertId);
             var csv = await File.ReadAllTextAsync(dialog.FileName);
             var importer = new BiletCsvAktarimServisi(db);
             var preview = await importer.CsvdenOnizleAsync(_sanatciId, concertId, csv);
@@ -928,9 +875,7 @@ public partial class FrmSanatciPaneli : XtraForm
 
             await using var db = new KonserDbContext(_options);
             var service = new BiletIptalCsvServisi(db);
-            var concert = await db.Konserler.AsNoTracking()
-                .SingleOrDefaultAsync(x => x.Id == concertId && x.SanatciId == _sanatciId)
-                ?? throw new InvalidOperationException("Seçilen konser bu sanatçıya ait değil veya bulunamadı.");
+            var concert = await new SanatciPaneliServisi(db).KonserGetirAsync(_sanatciId, concertId);
             var csv = await File.ReadAllTextAsync(dialog.FileName);
             var preview = await service.CsvdenOnizleAsync(_sanatciId, concertId, csv);
             var answer = XtraMessageBox.Show(
