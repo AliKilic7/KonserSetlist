@@ -4,6 +4,14 @@
 
 > **Dağıtım durumu:** Bu sürüm geliştirme ve sunum içindir. Oy, repertuvar ve bazı sanatçı işlemleri hâlâ masaüstü uygulamasındaki SQLite veritabanına bağlıdır. Çok bilgisayarlı canlı hizmete çıkmadan önce tüm veri işlemlerinin merkezi API'ye taşınması ve üretim altyapısının kurulması gerekir. Ayrıntılar için [canlıya geçiş notlarına](PRODUCT_REVIEW.md) ve [API belgelerine](Backend/README.md) bakın.
 
+## Proje raporu
+
+YMH219 Nesne Tabanlı Programlama dönem projesi raporu (kapak, plan, UML ve ER diyagramları, form ekranları, kurulum adımları, sonuç):
+
+- [Rapor (PDF)](rapor/Cal-Bakalim-Donem-Projesi-Raporu.pdf)
+- [Rapor (Word)](rapor/Cal-Bakalim-Donem-Projesi-Raporu.docx)
+- [Rapor (Markdown, GitHub'da okunur)](rapor/rapor.md)
+
 ## Özellikler
 
 - **Seyirci oylaması:** Bilet seri numarası konserle eşleştirilir; bilet başına tek oy kullanımı uygulanır. Konser limiti ve oylama saatleri hem ekranda hem iş kurallarında denetlenir.
