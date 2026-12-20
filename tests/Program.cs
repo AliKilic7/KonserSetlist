@@ -139,7 +139,8 @@ var checks = new (string Name, Func<Task> Run)[]
     ("Gemini ajan modeli araç çağrısını thoughtSignature ile geri gönderir, anahtar URL'de olmaz", GeminiAgentEchoesThoughtSignature),
     ("Gemini ajan modeli anahtar yokken ağ isteği göndermez", GeminiAgentMissingKeyDoesNotCallApi),
     ("moderasyon veri kaynağı yalnız bekleyen kayıtları verir ve e-posta taşımaz", ModerationDataSourceHidesPersonalData),
-    ("ajan önerileri admin ve sanatçı ekranında onaysız uygulanmaz", AgentProposalsNeedHumanConfirmation)
+    ("ajan önerileri admin ve sanatçı ekranında onaysız uygulanmaz", AgentProposalsNeedHumanConfirmation),
+    ("benzer şarkı önerisi aynı albüm ve birlikte seçilen şarkıları öne alır, seçilenleri önermez", SongSuggestionsRankBySimilarity)
 };
 
 var selectedChecks = args.Length == 0
@@ -2857,6 +2858,32 @@ static Task AgentProposalsNeedHumanConfirmation()
         body = body[..body.IndexOf("RequireRateLimiting", StringComparison.Ordinal)];
         Assert(!body.Contains("SaveChanges", StringComparison.Ordinal), $"{endpoint} ucu veri yazmamalıydı.");
     }
+    return Task.CompletedTask;
+}
+
+static Task SongSuggestionsRankBySimilarity()
+{
+    var secilen = new OrijinalSarki { Id = 1, Ad = "Y.O.K.", SureSaniye = 280, SanatciId = 1, AlbumAdi = "Y.O.K.", CikisYili = 2005 };
+    var ayniAlbum = new OrijinalSarki { Id = 2, Ad = "Sorma", SureSaniye = 279, SanatciId = 1, AlbumAdi = "Y.O.K.", CikisYili = 2005 };
+    var yakinDonem = new OrijinalSarki { Id = 3, Ad = "Hezarfen", SureSaniye = 250, SanatciId = 1, AlbumAdi = "Başka", CikisYili = 2007 };
+    var birlikte = new OrijinalSarki { Id = 4, Ad = "Akrep", SureSaniye = 200, SanatciId = 1, AlbumAdi = "Uzak", CikisYili = 2018 };
+    var alakasiz = new OrijinalSarki { Id = 5, Ad = "Uzun intro", SureSaniye = 900, SanatciId = 1, AlbumAdi = "Uzak", CikisYili = 2018 };
+    var ranked = SarkiOneriPuanlayici.Sirala([secilen], [secilen, ayniAlbum, yakinDonem, birlikte, alakasiz],
+        new Dictionary<int, int> { [4] = 3 }, new Dictionary<int, int> { [5] = 1 });
+    Assert(ranked.All(x => x.Id != 1), "Seçilmiş şarkı önerilmemeliydi.");
+    Assert(ranked[0].Id == 2 && ranked[0].Neden.Contains("aynı albümden", StringComparison.Ordinal), "Aynı albümden şarkı ilk sırada olmalıydı.");
+    Assert(ranked[1].Id == 4 && ranked[1].Neden.Contains("3 seyirci", StringComparison.Ordinal), "Birlikte seçilen şarkı ikinci olmalıydı.");
+    Assert(ranked[^1].Id == 5, "Hiçbir benzerliği olmayan şarkı sonda olmalıydı.");
+    Assert(ranked.All(x => x.Neden.Length > 0 && char.IsUpper(x.Neden[0])), "Her adayın okunur bir gerekçesi olmalıydı.");
+    var again = SarkiOneriPuanlayici.Sirala([secilen], [ayniAlbum, yakinDonem, birlikte, alakasiz],
+        new Dictionary<int, int> { [4] = 3 }, new Dictionary<int, int> { [5] = 1 });
+    Assert(again.Select(x => x.Id).SequenceEqual(ranked.Select(x => x.Id)), "Sıralama her çağrıda aynı olmalıydı.");
+    var backend = File.ReadAllText(Path.Combine(FindProjectRoot(), "Backend", "Program.cs")).Replace("\r\n", "\n");
+    var endpoint = backend[backend.IndexOf("/api/tickets/ai/song-suggestions", StringComparison.Ordinal)..];
+    endpoint = endpoint[..endpoint.IndexOf("RequireRateLimiting", StringComparison.Ordinal)];
+    Assert(endpoint.Contains("SarkiOneriPuanlayici.Sirala", StringComparison.Ordinal) && endpoint.Contains("safeSuggestions.Count == 0", StringComparison.Ordinal),
+        "Öneri ucu puanlamayı kullanmalı ve AI yanıt vermezse puanlamaya dönmeliydi.");
+    Assert(!endpoint.Contains("SaveChanges", StringComparison.Ordinal), "Öneri ucu veri yazmamalıydı.");
     return Task.CompletedTask;
 }
 
