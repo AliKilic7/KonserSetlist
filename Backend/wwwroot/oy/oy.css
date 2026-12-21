@@ -44,6 +44,7 @@ body {
   background: var(--kart);
 }
 
+.marka img { display: block; height: 32px; width: auto; border-radius: 4px; }
 .marka { display: inline-flex; align-items: center; min-height: 48px; text-decoration: none; font-weight: 700; letter-spacing: 0.08em; color: var(--kirmizi); }
 .ust-not { color: var(--ikincil); font-size: 14px; }
 

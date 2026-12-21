@@ -1,5 +1,5 @@
 // Çal Bakalım web uygulaması: masaüstü uygulamasının yanında, aynı API'yi kullanan tarayıcı sürümü.
-import { h, api, sayfayaYaz, tablolariEtiketle, bolum, tarihParcala, tarihYaz, geriSayim } from "./ortak.js";
+import { h, ikon, api, sayfayaYaz, tablolariEtiketle, bolum, tarihParcala, tarihYaz, geriSayim } from "./ortak.js";
 import { toplulukSayfasi, uyeGirisSayfasi } from "./topluluk.js";
 import { sanatciSayfasi } from "./sanatci.js";
 import { adminSayfasi } from "./admin.js";
@@ -10,7 +10,7 @@ const MASAUSTU_INDIRME_ADRESI = "https://github.com/AliKilic7/KonserSetlist/rele
 function temaUygula(tema) {
   document.documentElement.dataset.tema = tema;
   const dugme = document.getElementById("tema-dugmesi");
-  dugme.textContent = tema === "koyu" ? "☀" : "☾";
+  dugme.replaceChildren(ikon(tema === "koyu" ? "gunes" : "ay", 20));
   dugme.setAttribute("aria-label", tema === "koyu" ? "Açık temaya geç" : "Koyu temaya geç");
 }
 function kayitliTema() {
@@ -41,9 +41,9 @@ async function anaSayfa() {
           h("button", { type: "button", class: "dugme", onclick: konserlereKaydir }, "Oy vereceğim konseri seç"),
           h("a", { class: "dugme ikincil-dugme", href: "#/indir" }, "Masaüstü uygulamasını indir"))),
       h("div", { class: "kahraman-yan" },
-        secenek("♫", "Seyirci", "Bilet seri numaranla oy ver", "#/", konserlereKaydir),
-        secenek("▶", "Topluluk", "Konser videolarını izle ve paylaş", "#/topluluk"),
-        secenek("★", "Sanatçı", "Canlı oy sıralaması ve AI önerileri", "#/sanatci"))),
+        secenek("nota", "Seyirci", "Bilet seri numaranla oy ver", "#/", konserlereKaydir),
+        secenek("oynat", "Topluluk", "Konser videolarını izle ve paylaş", "#/topluluk"),
+        secenek("yildiz", "Sanatçı", "Canlı oy sıralaması ve AI önerileri", "#/sanatci"))),
     h("div", { id: "konserler" }, bolum("Yaklaşan konserler", null, konserListesi)),
     bolum("Geçmiş konserler", null, gecmisListesi)
   );
@@ -85,9 +85,9 @@ function konserlereKaydir(olay) {
   if (hedef) hedef.scrollIntoView({ behavior: "smooth" });
 }
 
-function secenek(ikon, baslik, aciklama, adres, tikla) {
+function secenek(simge, baslik, aciklama, adres, tikla) {
   return h("a", { class: "secenek", href: adres, onclick: tikla },
-    h("span", { class: "secenek-ikon", "aria-hidden": "true" }, ikon),
+    h("span", { class: "secenek-ikon", "aria-hidden": "true" }, ikon(simge)),
     h("span", {}, h("strong", {}, baslik), h("span", { class: "ikincil kucuk" }, aciklama)));
 }
 

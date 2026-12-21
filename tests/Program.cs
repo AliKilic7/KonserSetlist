@@ -1265,6 +1265,9 @@ static Task WebAppIsCspSafeAndScoped()
            html.Contains("viewport-fit=cover", StringComparison.Ordinal) && manifest.Contains("\"display\": \"standalone\"", StringComparison.Ordinal) &&
            File.Exists(Path.Combine(web, "app", "simge", "simge-512.png")) && File.Exists(Path.Combine(web, "app", "simge", "apple-touch-icon.png")),
         "Web sürümü iPhone ve Android'de ana ekrana eklenebilmeli: manifest, simgeler ve çentik uyumlu görünüm alanı olmalıydı.");
+    Assert(html.Contains("/app/simge/logo-yazi.png", StringComparison.Ordinal) && File.Exists(Path.Combine(web, "oy", "logo-yazi.png")) &&
+           !html.Contains("▶", StringComparison.Ordinal) && !html.Contains("⚙", StringComparison.Ordinal),
+        "Web sürümü masaüstündeki uygulama logosunu kullanmalı; simgeler emojiye dönen karakterler yerine SVG olmalıydı.");
     foreach (var file in Directory.GetFiles(Path.Combine(web, "app"), "*.js"))
     {
         var script = File.ReadAllText(file);

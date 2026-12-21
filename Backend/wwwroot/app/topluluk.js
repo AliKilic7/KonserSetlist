@@ -1,5 +1,5 @@
 // Topluluk: konser videoları akışı, beğeni / yorum / bildirim, üyelik, video yükleme, sanatçı başvurusu ve AI asistan.
-import { h, api, sayfayaYaz, bildir, oturum, tarihYaz, boyutYaz, mesgul, durumSatiri, sekmeler } from "./ortak.js";
+import { h, ikon, api, sayfayaYaz, bildir, oturum, tarihYaz, boyutYaz, mesgul, durumSatiri, sekmeler } from "./ortak.js";
 
 const ROL = "uye";
 
@@ -64,9 +64,10 @@ function videoKarti(v) {
   let begeni = v.likes || 0;
   const begenDugmesi = h("button", { type: "button", class: "ikincil-dugme kucuk-dugme begen" });
   const begeniCiz = () => {
-    begenDugmesi.textContent = `${begenildi ? "♥" : "♡"} ${begeni}`;
+    begenDugmesi.replaceChildren(ikon(begenildi ? "kalp" : "kalpBos", 20), String(begeni));
     begenDugmesi.classList.toggle("aktif", begenildi);
     begenDugmesi.setAttribute("aria-pressed", String(begenildi));
+    begenDugmesi.setAttribute("aria-label", `${begenildi ? "Beğeniyi geri al" : "Beğen"} (${begeni})`);
   };
   begeniCiz();
   begenDugmesi.addEventListener("click", async () => {
