@@ -77,10 +77,14 @@ public sealed class GeminiAiServisi(HttpClient http, string? apiKey, string mode
         if (secilenlerJson.Length > 8_000 || katalogJson.Length > 20_000)
             return Task.FromResult("Öneri için gönderilen şarkı listesi çok uzun.");
         return SorAsync(
-            "Seyircinin seçtiği parçalara müzikal olarak benzeyen, aynı sanatçının sağlanan repertuvarından en fazla beş " +
-            "alternatif öner. Yalnız JSON döndür: {\"songs\":[{\"id\":123,\"reason\":\"Türkçe kısa açıklama\"}]}. " +
-            "Yalnız katalogdaki id değerlerini kullan; seçilmiş parçaları tekrarlama ve yeni şarkı uydurma. " +
-            $"Sanatçı: {Sinirla(sanatci, 120)}, tür: {Sinirla(tur, 100)}. Seçimler: {secilenlerJson}. Katalog: {katalogJson}");
+            "Konser seyircisi oylamada bazı şarkıları seçti. Aşağıdaki aday listesi aynı sanatçının repertuvarından, seçimlere benzerliğe göre " +
+            "puanlanıp sıralanmıştır. Alanlar: album/yil (aynı albüm veya dönem), ayniAlbumdenSecilen, birlikteSecilme (bu şarkıları seçen " +
+            "diğer seyircilerden kaçının bu adayı da seçtiği), tip (orijinal/cover), sure, oy ve puan. En fazla beş aday seç. Yüksek puanlı " +
+            "adayları tercih et; puanı düşük bir adayı yalnız şarkıyı tanıdığın için daha uygun olduğundan eminsen seç. Gerekçeyi bu " +
+            "sinyallere dayandır (aynı albüm, aynı dönem, birlikte seçilme, cover) ve seçilen şarkıların adını an; tempo, ruh hali gibi " +
+            "veride olmayan bilgileri uydurma. Yalnız JSON döndür: {\"songs\":[{\"id\":123,\"reason\":\"Türkçe tek cümle\"}]}. " +
+            "Yalnız adaylardaki id değerlerini kullan. " +
+            $"Sanatçı: {Sinirla(sanatci, 120)}, tür: {Sinirla(tur, 100)}. Seçimler: {secilenlerJson}. Adaylar: {katalogJson}");
     }
 
     public Task<string> OySupheleriniOzetleAsync(string ozetJson)
