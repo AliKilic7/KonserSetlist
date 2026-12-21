@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!--
+    Çal Bakalım'ın macOS sürümünün yerel sunucusu.
+    Windows masaüstü uygulamasına dokunmaz: Backend/ ve katman kaynaklarını (Business, DataAccess,
+    Entities, Interfaces) olduğu gibi derler, yalnızca hedef çerçeveyi platformdan bağımsız
+    net10.0 yapar. Mac penceresi (Mac/Uygulama) bu sunucuyu 127.0.0.1 üzerinde başlatıp web
+    arayüzünü (Backend/wwwroot) yerel bir pencerede gösterir.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>KonserSetlist</RootNamespace>
+    <AssemblyName>CalBakalimSunucu</AssemblyName>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <SatelliteResourceLanguages>tr;en</SatelliteResourceLanguages>
+    <!-- Backend kaynaklarındaki Windows'a özgü kodlar OperatingSystem.IsWindows() ile korunur. -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <EnableDefaultContentItems>false</EnableDefaultContentItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Proxies" Version="10.0.16" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\Backend\*.cs" Link="Backend\%(Filename)%(Extension)" />
+    <Compile Include="..\..\Business\**\*.cs" Link="Business\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\..\DataAccess\**\*.cs" Link="DataAccess\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\..\Entities\**\*.cs" Link="Entities\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\..\Interfaces\**\*.cs" Link="Interfaces\%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\DataAccess\SarkiSureleri.json" Link="DataAccess\SarkiSureleri.json" LogicalName="KonserSetlist.DataAccess.SarkiSureleri.json" />
+    <!-- Web arayüzü: Windows API'sinin sunduğu dosyaların aynısı. -->
+    <Content Include="..\..\Backend\wwwroot\**\*" Link="wwwroot\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

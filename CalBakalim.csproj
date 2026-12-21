@@ -11,7 +11,7 @@
     <None Update="Assets\brand-emblem.png" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\brand-emblem.ico" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="DataAccess\SarkiSureleri.json" />
-    <Compile Remove="tests\**\*.cs;tools\**\*.cs;Core\**\*.cs;Backend\**\*.cs" />
+    <Compile Remove="Mac\**\*.cs;tests\**\*.cs;tools\**\*.cs;Core\**\*.cs;Backend\**\*.cs" />
     <InternalsVisibleTo Include="EkranTuru" />
   </ItemGroup>
   <Target Name="BuildAndBundleLocalBackend" AfterTargets="Build">

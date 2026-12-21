@@ -1,0 +1,105 @@
+name: Mac sürümü
+
+# macOS paketini (Çal Bakalım.app) Apple Silicon ve Intel için derler, gerçek bir macOS
+# makinesinde açıp yerel sunucunun ayağa kalktığını doğrular ve zip'leri çalıştırma
+# çıktısına (artifact) ekler. Windows masaüstü uygulamasının CI'ına dokunmaz.
+on:
+  push:
+    paths: ['Mac/**', 'Backend/**', 'Business/**', 'DataAccess/**', 'Entities/**', 'Interfaces/**', '.github/workflows/mac.yml']
+  pull_request:
+    paths: ['Mac/**', 'Backend/**', 'Business/**', 'DataAccess/**', 'Entities/**', 'Interfaces/**', '.github/workflows/mac.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  paket:
+    name: Mac paketi (${{ matrix.mimari }})
+    runs-on: ${{ matrix.makine }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mimari: arm64
+            makine: macos-latest
+          - mimari: x64
+            makine: macos-15-intel
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Paketle
+        run: Mac/paketle.sh ${{ matrix.mimari }} "1.0.${{ github.run_number }}"
+
+      - name: Duman testi (uygulamayı aç, sunucuyu ve arayüzü doğrula)
+        run: |
+          set -euo pipefail
+          APP="Mac/cikti/${{ matrix.mimari }}/Çal Bakalım.app"
+          VERI="$HOME/Library/Application Support/Cal Bakalim"
+          rm -rf "$VERI"
+          "$APP/Contents/MacOS/CalBakalim" > pencere.log 2>&1 &
+          PID=$!
+          for i in $(seq 1 90); do
+            curl -fsS http://127.0.0.1:5147/health >/dev/null 2>&1 && break
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:5147/health
+          curl -fsS http://127.0.0.1:5147/ | grep -q '<title>'
+          curl -fsS http://127.0.0.1:5147/api/community/concerts | head -c 300; echo
+          test -s "$VERI/giris-bilgileri.html"
+          test "$(stat -f %Lp "$VERI/mac-ilk-sifreler.json")" = "600"
+          # Yönetici ve grup girişi, ilk açılışta üretilen bilgilerle çalışmalı.
+          python3 - "$VERI" <<'PY'
+          import json, re, sys, urllib.request
+          veri = sys.argv[1]
+          k = json.load(open(f"{veri}/mac-ilk-sifreler.json"))
+          h = open(f"{veri}/giris-bilgileri.html").read()
+          def post(yol, govde):
+              r = urllib.request.Request("http://127.0.0.1:5147" + yol, json.dumps(govde).encode(), {"Content-Type": "application/json"})
+              return urllib.request.urlopen(r).status
+          assert post("/api/admin/login", {"email": k["AdminEposta"], "password": k["AdminSifre"]}) == 200
+          satir = re.findall(r"<tr><td>[^<]*</td><td><code>([^<]*)</code></td><td><code>([^<]*)</code>", h)[0]
+          assert post("/api/artists/login-by-email", {"email": satir[0], "password": satir[1]}) == 200
+          seri = re.findall(r"<details><summary>[^<]*</summary><p><code>([A-Z0-9-]+)", h)[0]
+          assert post("/api/tickets/validate", {"serial": seri}) == 200
+          print("Yönetici, grup ve bilet girişleri çalışıyor.")
+          PY
+          sleep 4
+          screencapture -x ekran-${{ matrix.mimari }}.png || true
+          # Pencere kapanınca sunucu da kapanmalı.
+          kill -TERM $PID
+          for i in $(seq 1 20); do kill -0 $PID 2>/dev/null || break; sleep 0.5; done
+          sleep 1
+          if pgrep -f CalBakalimSunucu; then echo "Sunucu kapanmadı" >&2; exit 1; fi
+          echo "Uygulama kapandı, sunucu da kapandı."
+
+      - name: Günlükler
+        if: always()
+        run: |
+          cat pencere.log 2>/dev/null || true
+          tail -50 "$HOME/Library/Logs/Cal Bakalim/sunucu.log" 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CalBakalim-mac-${{ matrix.mimari }}
+          path: Mac/cikti/${{ matrix.mimari }}/*.zip
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ekran-${{ matrix.mimari }}
+          path: ekran-${{ matrix.mimari }}.png
+          if-no-files-found: ignore
