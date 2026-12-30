@@ -41,34 +41,20 @@ permissions:
   pull-requests: read
 
 jobs:
-  paketle:
-    name: Zip paketini üret
-    runs-on: windows-latest
-    timeout-minutes: 40
+  surum:
+    name: Sürümü belirle
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       surum: ${{ steps.surum.outputs.surum }}
+      artis: ${{ steps.surum.outputs.artis }}
+      neden: ${{ steps.surum.outputs.neden }}
     env:
-      DOTNET_NOLOGO: true
-      DOTNET_CLI_TELEMETRY_OPTOUT: true
-      NUGET_PACKAGES: ${{ github.workspace }}\.nuget\packages
-      DevExpress_License: ${{ secrets.DEVEXPRESS_LICENSE_KEY }}
       GH_TOKEN: ${{ github.token }}
-
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: 10.0.x
-
-      - name: NuGet önbelleği
-        uses: actions/cache@v6
-        with:
-          path: ${{ github.workspace }}\.nuget\packages
-          key: nuget-zip-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
-          restore-keys: nuget-zip-${{ runner.os }}-
 
       - name: Sürümü belirle
         id: surum
@@ -124,11 +110,39 @@ jobs:
           "artis=$artis" >> $env:GITHUB_OUTPUT
           "neden=$neden" >> $env:GITHUB_OUTPUT
 
+  paketle:
+    name: Zip paketini üret
+    runs-on: windows-latest
+    timeout-minutes: 40
+    needs: surum
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      NUGET_PACKAGES: ${{ github.workspace }}\.nuget\packages
+      DevExpress_License: ${{ secrets.DEVEXPRESS_LICENSE_KEY }}
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: NuGet önbelleği
+        uses: actions/cache@v6
+        with:
+          path: ${{ github.workspace }}\.nuget\packages
+          key: nuget-zip-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: nuget-zip-${{ runner.os }}-
+
       - name: Zip paketini üret ve dene
         id: paket
         shell: pwsh
         run: |
-          $surum = '${{ steps.surum.outputs.surum }}'
+          $surum = '${{ needs.surum.outputs.surum }}'
           & ./tools/paketle.ps1 -Surum $surum -DumanTesti | Out-Host
           $zip = Join-Path $PWD "release/CalBakalim-$surum-win-x64.zip"
           if (-not (Test-Path $zip)) { throw "Zip oluşmadı: $zip" }
@@ -144,7 +158,7 @@ jobs:
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         shell: pwsh
         env:
-          SURUM: ${{ steps.surum.outputs.surum }}
+          SURUM: ${{ needs.surum.outputs.surum }}
         run: |
           $etiket = "v$env:SURUM"
           if (git tag --list $etiket) { Write-Output "$etiket zaten var."; exit 0 }
@@ -158,9 +172,9 @@ jobs:
         shell: pwsh
         env:
           ZIP_YAYINLA: ${{ vars.ZIP_YAYINLA }}
-          SURUM: ${{ steps.surum.outputs.surum }}
-          ARTIS: ${{ steps.surum.outputs.artis }}
-          NEDEN: ${{ steps.surum.outputs.neden }}
+          SURUM: ${{ needs.surum.outputs.surum }}
+          ARTIS: ${{ needs.surum.outputs.artis }}
+          NEDEN: ${{ needs.surum.outputs.neden }}
           ZIP: ${{ steps.paket.outputs.zip }}
         run: |
           if ([string]::IsNullOrWhiteSpace($env:DevExpress_License) -or $env:ZIP_YAYINLA -ne 'true') {
@@ -193,15 +207,15 @@ jobs:
   # Bu işte DevExpress lisans anahtarı bilerek tanımlanmaz; lisansı olmayan bilgisayar denenmiş olur.
   kucuk-kurulum:
     name: Küçük kurulum (${{ matrix.sdk }})
-    needs: paketle
-    runs-on: windows-latest
+    needs: surum
+    runs-on: windows-2022
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         sdk: [kurulu-sdk, gecici-sdk]
     env:
-      SURUM: ${{ needs.paketle.outputs.surum }}
+      SURUM: ${{ needs.surum.outputs.surum }}
     steps:
       - uses: actions/checkout@v7
 
@@ -235,13 +249,13 @@ jobs:
 
   yayimla:
     name: Kurulum dosyasını Releases'e koy
-    needs: [paketle, kucuk-kurulum]
+    needs: [surum, paketle, kucuk-kurulum]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      ETIKET: v${{ needs.paketle.outputs.surum }}
+      ETIKET: v${{ needs.surum.outputs.surum }}
     steps:
       - uses: actions/download-artifact@v4
         with:
