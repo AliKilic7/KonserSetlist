@@ -487,7 +487,7 @@ public partial class FrmSanatciPaneli : XtraForm
 
             if (concert is null)
             {
-                grid.DataSource = Array.Empty<object>();
+                grid.DataSource = new List<SetlistGridRow>();
                 _latestSetlistRows = [];
                 setlistKesinlestir.Enabled = false;
                 biletDurumu.Text = "";
@@ -523,6 +523,8 @@ public partial class FrmSanatciPaneli : XtraForm
                 playedSongIds.Contains(x.Sarki.Id))).ToList();
             _latestSetlistRows = rows.Where(x => x.SetlistSirasi.HasValue).OrderBy(x => x.SetlistSirasi).ToList();
             grid.DataSource = rows;
+            // Grid daha önce konsersiz açıldıysa sütunları ilk konserle birlikte oluşturulur.
+            if (view.Columns[nameof(SetlistGridRow.Dahil)] is null) view.PopulateColumns();
             GridBasliklariniDuzenle(view, oySayisiVar: true);
             view.Columns[nameof(SetlistGridRow.GecmisOy)].Caption = "Geçmiş oy";
             view.Columns[nameof(SetlistGridRow.SetlistSirasi)].Caption = "Setlist sırası";
@@ -567,7 +569,7 @@ public partial class FrmSanatciPaneli : XtraForm
         {
             if (biletKonserSec.EditValue is null)
             {
-                biletIslemGrid.DataSource = Array.Empty<object>();
+                biletIslemGrid.DataSource = null;
                 return;
             }
 
@@ -583,6 +585,7 @@ public partial class FrmSanatciPaneli : XtraForm
                 })
                 .ToList();
             biletIslemGrid.DataSource = records;
+            if (biletIslemView.Columns["IslemZamani"] is null) biletIslemView.PopulateColumns();
             if (biletIslemView.Columns["IslemZamani"] is { } timestamp) timestamp.Caption = "İşlem zamanı";
             if (biletIslemView.Columns["Islem"] is { } action) action.Caption = "İşlem";
             if (biletIslemView.Columns["EslesenBiletSayisi"] is { } matched) matched.Caption = "Eşleşen";

@@ -542,7 +542,17 @@ internal sealed class GrupBasvuruDialog : XtraForm
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        if (DialogResult == DialogResult.OK && (GroupName.Length < 2 || Message.Length < 10)) DialogResult = DialogResult.Cancel;
+        if (DialogResult == DialogResult.OK && (GroupName.Length < 2 || Message.Length < 10))
+        {
+            // Pencere açık kalır; yazılanlar kaybolmaz ve eksik alan söylenir.
+            e.Cancel = true;
+            DialogResult = DialogResult.None;
+            var adEksik = GroupName.Length < 2;
+            KonserMesajKutusu.Show(adEksik
+                ? "Sanatçı veya grup adı en az 2 karakter olmalı."
+                : "Yöneticiye not en az 10 karakter olmalı.", "Başvuru eksik");
+            if (adEksik) _name.Focus(); else _message.Focus();
+        }
         base.OnFormClosing(e);
     }
 }

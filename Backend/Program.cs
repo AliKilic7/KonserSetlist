@@ -696,7 +696,7 @@ admin.MapPost("/groups", async (CreateGroupRequest request, CancellationToken ca
         return Results.BadRequest(new { message = "Grup hesabı için geçerli bir e-posta adresi zorunlu." });
     using var db = new KonserDbContext(dbOptions);
     var name = request.Name.Trim();
-    if (db.Sanatcilar.Any(x => x.Ad.ToLower() == name.ToLower()))
+    if (await GrupAdiKarsilastirici.KayitliMiAsync(db, name, cancellationToken))
         return Results.Conflict(new { message = "Bu grup adı zaten kayıtlı." });
     var normalizedEmail = AdminHesabiGuvenligi.EpostayiNormallestir(email);
     if (db.Sanatcilar.Any(x => x.EpostaNorm == normalizedEmail && x.EpostaNorm != ""))
