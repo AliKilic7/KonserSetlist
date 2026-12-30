@@ -142,7 +142,8 @@ var checks = new (string Name, Func<Task> Run)[]
     ("Gemini ajan modeli anahtar yokken ağ isteği göndermez", GeminiAgentMissingKeyDoesNotCallApi),
     ("moderasyon veri kaynağı yalnız bekleyen kayıtları verir ve e-posta taşımaz", ModerationDataSourceHidesPersonalData),
     ("ajan önerileri admin ve sanatçı ekranında onaysız uygulanmaz", AgentProposalsNeedHumanConfirmation),
-    ("benzer şarkı önerisi aynı albüm ve birlikte seçilen şarkıları öne alır, seçilenleri önermez", SongSuggestionsRankBySimilarity)
+    ("benzer şarkı önerisi aynı albüm ve birlikte seçilen şarkıları öne alır, seçilenleri önermez", SongSuggestionsRankBySimilarity),
+    ("konser tablosunda tek sanatçı ilişkisi vardır ve fazladan SanatciId1 sütunlu eski veritabanı çalışır", ConcertHasSingleArtistRelation)
 };
 
 var selectedChecks = args.Length == 0
@@ -2946,6 +2947,30 @@ static Task SongSuggestionsRankBySimilarity()
         "Öneri ucu puanlamayı kullanmalı ve AI yanıt vermezse puanlamaya dönmeliydi.");
     Assert(!endpoint.Contains("SaveChanges", StringComparison.Ordinal), "Öneri ucu veri yazmamalıydı.");
     return Task.CompletedTask;
+}
+
+static async Task ConcertHasSingleArtistRelation()
+{
+    await using var fixture = await Fixture.CreateAsync();
+    await using (var db = fixture.NewContext())
+    {
+        var columns = await db.Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('Konserler')").ToListAsync();
+        Assert(columns.Contains("SanatciId") && !columns.Contains("SanatciId1"), "Konserler tablosu tek SanatciId sütunuyla kurulmalıydı.");
+        // Önceki sürümlerin kurduğu veritabanlarında kalan boş sütun.
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE Konserler ADD COLUMN SanatciId1 INTEGER NULL REFERENCES Sanatcilar (Id)");
+        await db.Database.ExecuteSqlRawAsync("CREATE INDEX IX_Konserler_SanatciId1 ON Konserler (SanatciId1)");
+    }
+    await using (var db = fixture.NewContext())
+    {
+        db.EnsureSchemaUpdates();
+        db.Konserler.Add(new Konser { KonserAdi = "Eski dosyadaki konser", Mekan = "Test", KonserTarihi = DateTime.Today.AddDays(5), SanatciId = fixture.ArtistId });
+        await db.SaveChangesAsync();
+        var artist = await db.Sanatcilar.Include(x => x.Konserler).SingleAsync(x => x.Id == fixture.ArtistId);
+        Assert(artist.Konserler.Count == 2, "Sanatçının konserleri tek ilişki üzerinden okunmalıydı.");
+        db.Konserler.Remove(artist.Konserler.Single(x => x.Id != fixture.ConcertId));
+        await db.SaveChangesAsync();
+        Assert(await db.Konserler.CountAsync(x => x.SanatciId == fixture.ArtistId) == 1, "Eski dosyada konser silinebilmeliydi.");
+    }
 }
 
 static HttpResponseMessage JsonResponse(HttpStatusCode statusCode, string json) =>
