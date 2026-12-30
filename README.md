@@ -67,11 +67,21 @@ Veri klasörünü yalnız geçerli PowerShell oturumu için değiştirmek isters
 $env:KONSER_SETLIST_DATA_DIR = "$env:LOCALAPPDATA\KonserSetlist-Demo"
 ```
 
+## Kolay kurulum (setup.exe)
+
+[**CalBakalim-Kurulum.exe** dosyasını indirin](https://github.com/AliKilic7/KonserSetlist/releases/latest/download/CalBakalim-Kurulum.exe), çift tıklayın ve sihirbazı izleyin. Windows "Bilgisayarınız korundu" derse **Ek bilgi → Yine de çalıştır** deyin (dosya imzalı değildir).
+
+- Windows 10/11 (64 bit), internet bağlantısı ve kurulum sırasında geçici olarak 5 GB boş alan gerekir. Yönetici izni gerekmez.
+- Dosyada DevExpress dosyası yoktur; yalnız kaynak kod vardır. Sihirbaz DevExpress paketlerini nuget.org'dan, gerekiyorsa .NET 10 SDK'yı Microsoft'tan indirir, uygulamayı o bilgisayarda derler ve geçici dosyaları siler.
+- DevExpress paketleri [DevExpress'in lisans koşullarına](https://www.devexpress.com/Support/EULAs/) tabidir. Bilgisayarda DevExpress lisans anahtarı varsa derleme onu kullanır; yoksa uygulama DevExpress deneme uyarısı gösterir.
+
+Dosyayı `tools/kucuk-kurulum-olustur.ps1` üretir. `main`'e her birleştirmede temiz bir Windows'ta kurulup açılarak denenir ve [Releases](https://github.com/AliKilic7/KonserSetlist/releases) sayfasına konur.
+
 ## DevExpress lisansı olanlar için tek tıkla açma
 
 Bilgisayarında DevExpress lisansı olan biri (ör. ders hocası) depoyu indirip (**Code → Download ZIP** ya da `git clone`) klasördeki `Baslat.cmd` dosyasına çift tıklayabilir. Betik .NET 10 SDK'yı kontrol eder (yoksa winget ile kurmayı önerir), DevExpress lisans anahtarının yerini kontrol eder, uygulamayı derler ve açar. DevExpress paketleri NuGet'ten iner ve kişinin kendi lisansıyla derlenir; depo DevExpress dosyası içermez.
 
-## Kurulum dosyası (setup.exe)
+## Tam kurulum dosyası (DevExpress DLL'leri içinde, yalnız elden verilir)
 
 `CalBakalim-<sürüm>-Kurulum.exe` Türkçe bir kurulum sihirbazıdır: yönetici izni istemez, uygulamayı kullanıcının kendi klasörüne (`%LOCALAPPDATA%\Programs\Cal Bakalim`) kurar, Başlat menüsüne ve isteğe bağlı olarak masaüstüne kısayol ekler, Windows "Uygulamalar" listesinden kaldırılabilir. Veriler `%LOCALAPPDATA%\KonserSetlist` içinde kalır, kaldırmada silinmez.
 

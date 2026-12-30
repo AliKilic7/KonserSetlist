@@ -21,6 +21,8 @@ on:
       - 'Backend/KonserSetlist.Api.csproj'
       - 'Properties/PublishProfiles/**'
       - 'tools/paketle.ps1'
+      - 'tools/kucuk-kurulum-olustur.ps1'
+      - 'tools/kurulum/kaynaktan/**'
       - '.github/workflows/paket.yml'
   workflow_dispatch:
     inputs:
@@ -43,6 +45,8 @@ jobs:
     name: Zip paketini üret
     runs-on: windows-latest
     timeout-minutes: 40
+    outputs:
+      surum: ${{ steps.surum.outputs.surum }}
     env:
       DOTNET_NOLOGO: true
       DOTNET_CLI_TELEMETRY_OPTOUT: true
@@ -183,3 +187,84 @@ jobs:
           "@
           gh release create "v$env:SURUM" $env:ZIP "$env:ZIP.sha256" --target '${{ github.sha }}' --title "Çal Bakalım $env:SURUM" --notes $notlar
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  # DevExpress dosyası içermeyen küçük kurulum dosyası: uygulamayı kurulan bilgisayarda derler,
+  # bu yüzden herkese açık Releases sayfasına konabilir. Her seferinde gerçekten kurulup açılarak denenir.
+  # Bu işte DevExpress lisans anahtarı bilerek tanımlanmaz; lisansı olmayan bilgisayar denenmiş olur.
+  kucuk-kurulum:
+    name: Küçük kurulum (${{ matrix.sdk }})
+    needs: paketle
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        sdk: [kurulu-sdk, gecici-sdk]
+    env:
+      SURUM: ${{ needs.paketle.outputs.surum }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        if: matrix.sdk == 'kurulu-sdk'
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Inno Setup'ı kur
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Kurulum dosyasını üret
+        shell: pwsh
+        run: ./tools/kucuk-kurulum-olustur.ps1 -Surum $env:SURUM
+
+      - name: Kur, aç, ekran görüntüsü al, kaldır
+        shell: pwsh
+        run: ./tools/kurulum/kaynaktan/kurulum-testi.ps1 -GeciciSdk:$${{ matrix.sdk == 'gecici-sdk' }}
+
+      - name: Kurulum dosyasını ve test çıktısını sakla
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kucuk-kurulum-${{ matrix.sdk }}
+          path: |
+            release/CalBakalim-Kurulum.exe*
+            kurulum-testi/
+
+  yayimla:
+    name: Kurulum dosyasını Releases'e koy
+    needs: [paketle, kucuk-kurulum]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ETIKET: v${{ needs.paketle.outputs.surum }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: kucuk-kurulum-kurulu-sdk
+      - name: Yayımla
+        run: |
+          cd release
+          sha256sum -c <(tr -d '\r' < CalBakalim-Kurulum.exe.sha256)
+          OZET=$(cut -d' ' -f1 CalBakalim-Kurulum.exe.sha256)
+          cat > ../notlar.md <<NOTLAR
+          ## Nasıl kurulur?
+          1. Aşağıdaki **CalBakalim-Kurulum.exe** dosyasını indirip çift tıklayın.
+          2. Windows "Bilgisayarınız korundu" derse **Ek bilgi → Yine de çalıştır** deyin (dosya imzalı değildir).
+          3. Sihirbazı izleyin. Uygulama bilgisayarınızda derlendiği için kurulum birkaç dakika sürer.
+
+          Windows 10/11 (64 bit), internet bağlantısı ve kurulum sırasında geçici olarak 5 GB boş alan gerekir. Yönetici izni ya da önceden kurulmuş bir program gerekmez.
+
+          Kurulum dosyasında DevExpress dosyası yoktur; paketler kurulum sırasında nuget.org'dan DevExpress'in kendi lisans koşullarıyla iner. Bilgisayarda DevExpress lisansı yoksa uygulama DevExpress deneme uyarısı gösterir.
+
+          SHA-256: \`$OZET\`
+          NOTLAR
+          if gh release view "$ETIKET" >/dev/null 2>&1; then
+            gh release upload "$ETIKET" CalBakalim-Kurulum.exe CalBakalim-Kurulum.exe.sha256 --clobber
+          else
+            gh release create "$ETIKET" CalBakalim-Kurulum.exe CalBakalim-Kurulum.exe.sha256 --verify-tag --title "Çal Bakalım ${ETIKET#v}" --notes-file ../notlar.md
+          fi
