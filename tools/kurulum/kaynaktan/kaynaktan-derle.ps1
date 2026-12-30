@@ -19,6 +19,10 @@ param(
     [Parameter(Mandatory)][string]$Surum
 )
 
+# Kurulum PowerShell 7 penceresinden başlatılırsa onun modül yolu miras kalır ve bu 5.1 oturumunda
+# Get-AuthenticodeSignature yüklenemez; Windows PowerShell'in kendi modüllerini kullan.
+if ($env:windir) { $env:PSModulePath = "$env:windir\System32\WindowsPowerShell\v1.0\Modules" }
+
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
