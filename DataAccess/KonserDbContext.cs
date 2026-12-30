@@ -494,7 +494,7 @@ public class KonserDbContext(DbContextOptions<KonserDbContext> options) : DbCont
         b.Entity<VideoSikayeti>().HasIndex(x => new { x.VideoId, x.KullaniciId }).IsUnique();
         b.Entity<GrupBasvurusu>().HasIndex(x => new { x.Durum, x.OlusturulduUtc });
         b.Entity<Sanatci>().HasMany(x => x.Sarkilar).WithOne(x => x.Sanatci).HasForeignKey(x => x.SanatciId).OnDelete(DeleteBehavior.Cascade);
-        b.Entity<Sanatci>().HasMany<Konser>().WithOne(x => x.Sanatci).HasForeignKey(x => x.SanatciId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<Sanatci>().HasMany(x => x.Konserler).WithOne(x => x.Sanatci).HasForeignKey(x => x.SanatciId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<Sarki>().Property(x => x.Ad).HasMaxLength(160); b.Entity<Bilet>().Property(x => x.SeriNo).HasMaxLength(40).IsRequired();
         base.OnModelCreating(b);
     }

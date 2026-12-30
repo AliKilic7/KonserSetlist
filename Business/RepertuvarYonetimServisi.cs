@@ -1,4 +1,5 @@
 using KonserSetlist.DataAccess;
+using KonserSetlist.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace KonserSetlist.Business;
@@ -6,6 +7,38 @@ namespace KonserSetlist.Business;
 /// <summary>Protects voting history when artists manage repertoire entries.</summary>
 public sealed class RepertuvarYonetimServisi(KonserDbContext db)
 {
+    /// <summary>
+    /// Repertuvara yeni şarkı ekler. Orijinal sanatçı verilirse kayıt <see cref="CoverSarki"/>,
+    /// verilmezse <see cref="OrijinalSarki"/> olarak oluşturulur (kalıtım + çok biçimlilik).
+    /// </summary>
+    public Sarki SarkiEkle(int sanatciId, string ad, int sureSaniye, string? orijinalSanatci = null, string? duzenlemeNotu = null)
+    {
+        if (string.IsNullOrWhiteSpace(ad))
+            throw new InvalidOperationException("Şarkı adı boş bırakılamaz.");
+        if (sureSaniye <= 0)
+            throw new InvalidOperationException("Şarkı süresi sıfırdan büyük olmalı.");
+        var tur = new SanatciPaneliServisi(db).SanatciTuruGetir(sanatciId);
+
+        Sarki song;
+        if (orijinalSanatci is not null || duzenlemeNotu is not null)
+        {
+            if (string.IsNullOrWhiteSpace(orijinalSanatci) || string.IsNullOrWhiteSpace(duzenlemeNotu))
+                throw new InvalidOperationException("Cover sanatçısı ve düzenleme notu zorunludur.");
+            song = new CoverSarki { OrijinalSanatci = orijinalSanatci.Trim(), DuzenlemeNotu = duzenlemeNotu.Trim() };
+        }
+        else
+        {
+            song = new OrijinalSarki();
+        }
+
+        song.Ad = ad;
+        song.Tur = tur;
+        song.SanatciId = sanatciId;
+        song.SureSaniye = sureSaniye;
+        new GenericRepository<Sarki>(db).Add(song);
+        return song;
+    }
+
     public async Task SarkiBilgisiGuncelleAsync(int sanatciId, int sarkiId, string ad, int sureSaniye, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(ad))
