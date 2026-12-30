@@ -280,7 +280,7 @@ internal static class CommunityApi
             var applicant = await db.ToplulukHesaplari.SingleOrDefaultAsync(x => x.Id == application.KullaniciId && x.EtkinMi, ct);
             if (applicant is null) return Results.Conflict(new { message = "Başvuran kullanıcı hesabı bulunamadı veya devre dışı." });
             if (applicant.SanatciId.HasValue || applicant.Rol == "Sanatci") return Results.Conflict(new { message = "Bu hesap zaten bir gruba atanmış." });
-            if (await db.Sanatcilar.AnyAsync(x => x.Ad.ToLower() == application.GrupAdi.ToLower(), ct))
+            if (await GrupAdiKarsilastirici.KayitliMiAsync(db, application.GrupAdi, ct))
                 return Results.Conflict(new { message = "Bu sanatçı / grup adı zaten kayıtlı; başvuruyu düzenleyin veya reddedin." });
             if (await db.Sanatcilar.AnyAsync(x => x.EpostaNorm == applicant.EpostaNorm && x.EpostaNorm != "", ct))
                 return Results.Conflict(new { message = "Bu e-posta zaten başka bir grup hesabına bağlı." });

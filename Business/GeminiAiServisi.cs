@@ -27,7 +27,7 @@ public sealed class GeminiAiServisi(HttpClient http, string? apiKey, string mode
             "Verilen her şarkı kimliğini tam bir kez kullan; yeni kimlik veya şarkı ekleme. " +
             "İlk açıklama açılış etkisini, diğer açıklamalar önceki parçadan geçişi ve son açıklama kapanışı anlatsın. " +
             "Şarkı adlarını ve kimliklerini değiştirme.\n" + liste;
-        return SorAsync(prompt);
+        return SorAsync(prompt, null, SahneSirasiSemasi);
     }
 
     public Task<string> CoverOnerisiGetirAsync(Sanatci sanatci)
@@ -121,7 +121,27 @@ public sealed class GeminiAiServisi(HttpClient http, string? apiKey, string mode
 
     private Task<string> SorAsync(string prompt) => SorAsync(prompt, null);
 
-    private async Task<string> SorAsync(string prompt, object? mediaPart)
+    /// <summary>Gemini'nin sahne sırasını serbest metin yerine bu JSON biçiminde döndürmesini sağlar.</summary>
+    private static readonly object SahneSirasiSemasi = new
+    {
+        type = "OBJECT",
+        properties = new
+        {
+            songs = new
+            {
+                type = "ARRAY",
+                items = new
+                {
+                    type = "OBJECT",
+                    properties = new { id = new { type = "INTEGER" }, reason = new { type = "STRING" } },
+                    required = new[] { "id", "reason" }
+                }
+            }
+        },
+        required = new[] { "songs" }
+    };
+
+    private async Task<string> SorAsync(string prompt, object? mediaPart, object? jsonSemasi = null)
     {
         if (string.IsNullOrWhiteSpace(apiKey))
             return "Gemini API anahtarı bulunamadı. GEMINI_API_KEY ortam değişkenini tanımlayın.";
@@ -135,7 +155,13 @@ public sealed class GeminiAiServisi(HttpClient http, string? apiKey, string mode
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             object[] requestParts = mediaPart is null ? [new { text = prompt }] : [mediaPart, new { text = prompt }];
             request.Content = new StringContent(
-                JsonSerializer.Serialize(new { contents = new[] { new { parts = requestParts } } }),
+                jsonSemasi is null
+                    ? JsonSerializer.Serialize(new { contents = new[] { new { parts = requestParts } } })
+                    : JsonSerializer.Serialize(new
+                    {
+                        contents = new[] { new { parts = requestParts } },
+                        generationConfig = new { responseMimeType = "application/json", responseSchema = jsonSemasi }
+                    }),
                 Encoding.UTF8,
                 "application/json");
 
@@ -158,8 +184,10 @@ public sealed class GeminiAiServisi(HttpClient http, string? apiKey, string mode
             if (!candidates[0].TryGetProperty("content", out var content) ||
                 !content.TryGetProperty("parts", out var parts) || parts.ValueKind != JsonValueKind.Array)
                 return "Gemini yanıtında okunabilir metin bulunamadı.";
-            var answer = string.Join("\n", parts.EnumerateArray()
-                .Where(part => part.TryGetProperty("text", out _))
+            // JSON yanıt parçalara bölünürse araya satır sonu eklemek metni bozar.
+            var answer = string.Join(jsonSemasi is null ? "\n" : "", parts.EnumerateArray()
+                .Where(part => part.TryGetProperty("text", out _) &&
+                    !(part.TryGetProperty("thought", out var thought) && thought.ValueKind == JsonValueKind.True))
                 .Select(part => part.GetProperty("text").GetString())
                 .Where(text => !string.IsNullOrWhiteSpace(text)));
             return string.IsNullOrWhiteSpace(answer) ? "Gemini boş yanıt döndürdü." : answer;

@@ -144,7 +144,10 @@ var checks = new (string Name, Func<Task> Run)[]
     ("ajan önerileri admin ve sanatçı ekranında onaysız uygulanmaz", AgentProposalsNeedHumanConfirmation),
     ("benzer şarkı önerisi aynı albüm ve birlikte seçilen şarkıları öne alır, seçilenleri önermez", SongSuggestionsRankBySimilarity),
     ("konser tablosunda tek sanatçı ilişkisi vardır ve fazladan SanatciId1 sütunlu eski veritabanı çalışır", ConcertHasSingleArtistRelation),
-    ("şifre yazılan her ekranda şifreyi göster butonu vardır", PasswordFieldsCanBeRevealed)
+    ("şifre yazılan her ekranda şifreyi göster butonu vardır", PasswordFieldsCanBeRevealed),
+    ("grup adı Türkçe büyük/küçük harf farkıyla ikinci kez açılamaz", GroupNamesCompareWithTurkishCasing),
+    ("AI sahne sırası JSON biçiminde istenir ve bölünmüş yanıt bozulmadan birleşir", AiSetlistOrderRequestsJson),
+    ("yeni grubun ilk konserinde setlist sütunları oluşur ve kısa başvuru notu uyarı verir", FirstConcertGridAndShortNoteAreHandled)
 };
 
 var selectedChecks = args.Length == 0
@@ -2985,6 +2988,45 @@ static Task PasswordFieldsCanBeRevealed()
     var direct = Directory.GetFiles(ui, "*.cs").Where(path => Path.GetFileName(path) != "SifreAlani.cs" &&
         File.ReadAllText(path).Contains("UseSystemPasswordChar", StringComparison.Ordinal)).Select(Path.GetFileName).ToArray();
     Assert(direct.Length == 0, $"Göster butonu olmayan şifre alanı kalmamalıydı: {string.Join(", ", direct)}");
+    return Task.CompletedTask;
+}
+
+static async Task GroupNamesCompareWithTurkishCasing()
+{
+    Assert(GrupAdiKarsilastirici.AyniMi("Çilekeş", " ÇİLEKEŞ ") && GrupAdiKarsilastirici.AyniMi("Işık", "ışık") && GrupAdiKarsilastirici.AyniMi("Rain", "RAIN"),
+        "Harf büyüklüğü farkı aynı ad sayılmalıydı.");
+    Assert(!GrupAdiKarsilastirici.AyniMi("Çilekeş", "Çilek"), "Farklı adlar aynı sayılmamalıydı.");
+    await using var fixture = await Fixture.CreateAsync();
+    await using var db = fixture.NewContext();
+    db.Sanatcilar.Add(new Sanatci { Ad = "Çilekeş", Tur = "Rock" });
+    await db.SaveChangesAsync();
+    Assert(await GrupAdiKarsilastirici.KayitliMiAsync(db, "Çilekeş") && await GrupAdiKarsilastirici.KayitliMiAsync(db, "çilekeş"), "Kayıtlı Türkçe grup adı bulunmalıydı.");
+    Assert(!await GrupAdiKarsilastirici.KayitliMiAsync(db, "Yepyeni grup"), "Yeni ad kayıtlı görünmemeliydi.");
+    var root = FindProjectRoot();
+    foreach (var file in new[] { "Program.cs", "CommunityApi.cs" })
+        Assert(File.ReadAllText(Path.Combine(root, "Backend", file)).Contains("GrupAdiKarsilastirici.KayitliMiAsync", StringComparison.Ordinal), $"{file} ortak ad karşılaştırmasını kullanmalıydı.");
+}
+
+static async Task AiSetlistOrderRequestsJson()
+{
+    string? body = null;
+    using var http = new HttpClient(new StubHandler(request =>
+    {
+        body = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+        return JsonResponse(HttpStatusCode.OK, """{"candidates":[{"content":{"parts":[{"text":"düşünce {","thought":true},{"text":"{\"songs\":[{\"id\":7,\"reason\":\"Güçlü "},{"text":"açılış\"}]}"}]}}]}""");
+    }));
+    var song = new OrijinalSarki { Id = 7, Ad = "Açılış", SureSaniye = 180, SanatciId = 1 };
+    var answer = await new GeminiAiServisi(http, "test-key", "gemini-test").SetlistOptimizeEtAsync(new Konser { KonserAdi = "Test", Mekan = "Test" }, [song]);
+    Assert(SetlistSahneSiraCozumleyici.Coz(answer, [song]).Single().GecisNedeni == "Güçlü açılış", "Parçalara bölünen JSON yanıtı okunabilmeliydi.");
+    using var sent = JsonDocument.Parse(body!);
+    Assert(sent.RootElement.GetProperty("generationConfig").GetProperty("responseMimeType").GetString() == "application/json", "Sahne sırası JSON biçiminde istenmeliydi.");
+}
+
+static Task FirstConcertGridAndShortNoteAreHandled()
+{
+    var ui = Path.Combine(FindProjectRoot(), "UI");
+    Assert(File.ReadAllText(Path.Combine(ui, "FrmSanatciPaneli.cs")).Contains("is null) view.PopulateColumns();", StringComparison.Ordinal), "İlk konserde eksik setlist sütunları oluşturulmalıydı.");
+    Assert(File.ReadAllText(Path.Combine(ui, "FrmTopluluk.cs")).Contains("Yöneticiye not en az 10 karakter olmalı.", StringComparison.Ordinal), "Kısa başvuru notu sessizce kapanmamalıydı.");
     return Task.CompletedTask;
 }
 
