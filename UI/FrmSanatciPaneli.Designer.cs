@@ -345,6 +345,7 @@ partial class FrmSanatciPaneli
         edit.Properties.Mask.UseMaskAsDisplayFormat = true;
         edit.Properties.DisplayFormat.FormatString = "dd.MM.yyyy HH:mm";
         edit.Properties.EditFormat.FormatString = "dd.MM.yyyy HH:mm";
+        edit.EditValue = null; // İsteğe bağlı alan: bugünün tarihiyle değil boş açılır.
         return edit;
     }
 

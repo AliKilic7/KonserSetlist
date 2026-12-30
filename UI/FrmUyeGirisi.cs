@@ -5,8 +5,8 @@ namespace KonserSetlist.UI;
 internal sealed class FrmUyeGirisi : XtraForm
 {
     private readonly TextEdit _email = new();
-    private readonly TextEdit _password = new();
-    private readonly TextEdit _confirm = new();
+    private readonly TextEdit _password = new SifreAlani();
+    private readonly TextEdit _confirm = new SifreAlani();
     private readonly LabelControl _title = new();
     private readonly LabelControl _description = new();
     private readonly LabelControl _notice = new();
@@ -58,9 +58,7 @@ internal sealed class FrmUyeGirisi : XtraForm
         _email.Properties.MaxLength = 254;
         _email.Properties.NullValuePrompt = "ornek@eposta.com";
         _email.Properties.NullValuePromptShowForEmptyValue = true;
-        _password.Properties.UseSystemPasswordChar = true;
         _password.Properties.MaxLength = 128;
-        _confirm.Properties.UseSystemPasswordChar = true;
         _confirm.Properties.MaxLength = 128;
         _confirmLabel = SayfaDuzeni.AlanEtiketi("Parolayı tekrar yaz");
 

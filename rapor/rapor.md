@@ -345,7 +345,7 @@ Uygulama iki PDF çıktısı üretir:
 ### 4.1. Planlanıp Eksik Kalan Modüller
 
 - **İmzalı kurulum ve güncelleme:** Kurulum sihirbazı hazır ancak dijital olarak imzalı değil; Windows ilk çalıştırmada “bilinmeyen yayımcı” uyarısı gösterebilir. Otomatik güncelleme de yok.
-- **Katmanların tam ayrılması:** `GenericRepository<T>` tanımlı olsa da formların bir kısmı (özellikle sanatçı paneli ve giriş ekranları) okuma sorgularını hâlâ doğrudan `KonserDbContext` üzerinden yapıyor. Bu sorguların servis katmanına taşınması planlanmıştı.
+- **Katmanların tam ayrılması:** `GenericRepository<T>` sanatçı panelinde kullanılıyor. Giriş ekranlarındaki birkaç okuma sorgusu ise hâlâ doğrudan `KonserDbContext` üzerinden yapılıyor. Bu sorgular da servis katmanına taşınacak.
 - **Birim test çatısı:** Kontroller özel bir konsol çalıştırıcısıyla yazıldı; xUnit veya NUnit gibi standart bir test çatısına geçilmedi.
 
 ### 4.2. İçeriği Zenginleştirecek Modüller

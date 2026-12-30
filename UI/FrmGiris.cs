@@ -471,16 +471,14 @@ public partial class FrmGiris : XtraForm
 
 internal sealed class YedekSifreDialog : XtraForm
 {
-    private readonly TextEdit _password = new();
-    private readonly TextEdit _confirmation = new();
+    private readonly TextEdit _password = new SifreAlani();
+    private readonly TextEdit _confirmation = new SifreAlani();
     public string Password => _password.Text;
 
     public YedekSifreDialog()
     {
-        _password.Properties.UseSystemPasswordChar = true;
         _password.Properties.NullValuePrompt = "En az 12 karakter";
         _password.Properties.NullValuePromptShowForEmptyValue = true;
-        _confirmation.Properties.UseSystemPasswordChar = true;
         _confirmation.Properties.NullValuePrompt = "Parolayı tekrar yazın";
         _confirmation.Properties.NullValuePromptShowForEmptyValue = true;
         var cancel = SayfaDuzeni.Ikincil(new SimpleButton { Text = "Vazgeç", Width = 112, DialogResult = DialogResult.Cancel });
