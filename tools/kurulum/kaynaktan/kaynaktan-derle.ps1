@@ -37,6 +37,9 @@ try {
     $env:MSBUILDDISABLENODEREUSE = '1'
     $env:UseSharedCompilation = 'false'
     $env:NUGET_PACKAGES = Join-Path $Calisma 'p'
+    # Paketler bilgisayarda zaten varsa (DevExpress ile geliştirme yapılıyorsa) yeniden indirilmez; o klasör yalnız okunur.
+    $hazir = Join-Path $env:USERPROFILE '.nuget\packages'
+    if (Test-Path $hazir) { $env:NUGET_FALLBACK_PACKAGES = $hazir }
 
     Write-Output 'ADIM:1'
     $kaynak = Join-Path $Calisma 'k'
