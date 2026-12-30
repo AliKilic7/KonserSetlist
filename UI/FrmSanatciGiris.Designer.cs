@@ -38,8 +38,7 @@ partial class FrmSanatciGiris
         sanatciSec.Properties.DisplayMember = "Ad";
         sanatciSec.Properties.ValueMember = "Id";
         sanatciSec.Properties.NullText = "Listeden grup seçin";
-        sifre = new TextEdit();
-        sifre.Properties.UseSystemPasswordChar = true;
+        sifre = new SifreAlani();
         girisBtn = SayfaDuzeni.Birincil(new SimpleButton { Text = "Yönetim paneline gir" });
         UiTheme.SetSvgIcon(girisBtn, "svgimages/arrows/next.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleRight);
         var accountNotice = SayfaDuzeni.Not("Sanatçı / grup hesapları yönetici tarafından oluşturulur.");

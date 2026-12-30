@@ -43,8 +43,7 @@ public sealed class FrmAdminGiris : XtraForm
         _email = new TextEdit();
         _email.Properties.NullValuePrompt = "admin@local";
         _email.Properties.NullValuePromptShowForEmptyValue = true;
-        _password = new TextEdit();
-        _password.Properties.UseSystemPasswordChar = true;
+        _password = new SifreAlani();
         _login = SayfaDuzeni.Birincil(new SimpleButton { Text = "Admin paneline gir" });
         UiTheme.SetSvgIcon(_login, "svgimages/arrows/next.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleRight);
         new DikeyYigin(card)

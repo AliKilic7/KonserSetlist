@@ -143,7 +143,8 @@ var checks = new (string Name, Func<Task> Run)[]
     ("moderasyon veri kaynağı yalnız bekleyen kayıtları verir ve e-posta taşımaz", ModerationDataSourceHidesPersonalData),
     ("ajan önerileri admin ve sanatçı ekranında onaysız uygulanmaz", AgentProposalsNeedHumanConfirmation),
     ("benzer şarkı önerisi aynı albüm ve birlikte seçilen şarkıları öne alır, seçilenleri önermez", SongSuggestionsRankBySimilarity),
-    ("konser tablosunda tek sanatçı ilişkisi vardır ve fazladan SanatciId1 sütunlu eski veritabanı çalışır", ConcertHasSingleArtistRelation)
+    ("konser tablosunda tek sanatçı ilişkisi vardır ve fazladan SanatciId1 sütunlu eski veritabanı çalışır", ConcertHasSingleArtistRelation),
+    ("şifre yazılan her ekranda şifreyi göster butonu vardır", PasswordFieldsCanBeRevealed)
 };
 
 var selectedChecks = args.Length == 0
@@ -2971,6 +2972,20 @@ static async Task ConcertHasSingleArtistRelation()
         await db.SaveChangesAsync();
         Assert(await db.Konserler.CountAsync(x => x.SanatciId == fixture.ArtistId) == 1, "Eski dosyada konser silinebilmeliydi.");
     }
+}
+
+static Task PasswordFieldsCanBeRevealed()
+{
+    var ui = Path.Combine(FindProjectRoot(), "UI");
+    var field = File.ReadAllText(Path.Combine(ui, "SifreAlani.cs"));
+    Assert(field.Contains("ButtonClick +=", StringComparison.Ordinal) && field.Contains("string.IsNullOrEmpty(Text)", StringComparison.Ordinal),
+        "Göz butonu şifreyi açıp kapatmalı ve alan boşalınca yeniden gizlenmeliydi.");
+    foreach (var name in new[] { "FrmAdminGiris.cs", "FrmSanatciGiris.Designer.cs", "FrmUyeGirisi.cs", "AdminHesabiDialog.cs", "FrmSanatciPaneli.cs", "FrmGiris.cs" })
+        Assert(File.ReadAllText(Path.Combine(ui, name)).Contains("new SifreAlani()", StringComparison.Ordinal), $"{name} ortak şifre alanını kullanmalıydı.");
+    var direct = Directory.GetFiles(ui, "*.cs").Where(path => Path.GetFileName(path) != "SifreAlani.cs" &&
+        File.ReadAllText(path).Contains("UseSystemPasswordChar", StringComparison.Ordinal)).Select(Path.GetFileName).ToArray();
+    Assert(direct.Length == 0, $"Göster butonu olmayan şifre alanı kalmamalıydı: {string.Join(", ", direct)}");
+    return Task.CompletedTask;
 }
 
 static HttpResponseMessage JsonResponse(HttpStatusCode statusCode, string json) =>

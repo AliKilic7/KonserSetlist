@@ -5,8 +5,8 @@ namespace KonserSetlist.UI;
 internal sealed class AdminHesabiDialog : XtraForm
 {
     private readonly TextEdit _email = new();
-    private readonly TextEdit _password = new();
-    private readonly TextEdit _confirmation = new();
+    private readonly TextEdit _password = new SifreAlani();
+    private readonly TextEdit _confirmation = new SifreAlani();
     public string Eposta => _email.Text.Trim();
     public string Sifre => _password.Text;
 
@@ -14,8 +14,6 @@ internal sealed class AdminHesabiDialog : XtraForm
     {
         _email.Properties.NullValuePrompt = "ornek@alanadi.com";
         _email.Properties.NullValuePromptShowForEmptyValue = true;
-        _password.Properties.UseSystemPasswordChar = true;
-        _confirmation.Properties.UseSystemPasswordChar = true;
         var cancel = SayfaDuzeni.Ikincil(new SimpleButton { Text = "Vazgeç", Width = 112, DialogResult = DialogResult.Cancel });
         var save = SayfaDuzeni.Birincil(new SimpleButton { Text = "Admini ekle", Width = 144 });
         KucukDialog.Kur(this, "Admin hesabı ekle", 520)

@@ -905,14 +905,13 @@ public partial class FrmSanatciPaneli : XtraForm
 
 internal sealed class SifreDegistirmeDialog : XtraForm
 {
-    private readonly TextEdit eski = new(), yeni = new(), tekrar = new();
+    private readonly TextEdit eski = new SifreAlani(), yeni = new SifreAlani(), tekrar = new SifreAlani();
     public string EskiSifre => eski.Text;
     public string YeniSifre => yeni.Text;
     public string TekrarSifre => tekrar.Text;
 
     public SifreDegistirmeDialog(bool ilkGiris = false)
     {
-        foreach (var editor in new[] { eski, yeni, tekrar }) editor.Properties.UseSystemPasswordChar = true;
         var cancel = SayfaDuzeni.Ikincil(new SimpleButton { Text = "Vazgeç", Width = 112, DialogResult = DialogResult.Cancel });
         var ok = SayfaDuzeni.Birincil(new SimpleButton { Text = "Şifreyi kaydet", Width = 160, DialogResult = DialogResult.OK });
         // Shared small-dialog layout: secondary action first, primary (red) rightmost.
