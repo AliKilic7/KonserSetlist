@@ -73,7 +73,7 @@ $env:KONSER_SETLIST_DATA_DIR = "$env:LOCALAPPDATA\KonserSetlist-Demo"
 
 - Windows 10/11 (64 bit), internet bağlantısı ve kurulum sırasında geçici olarak 5 GB boş alan gerekir. Yönetici izni gerekmez.
 - Dosyada DevExpress dosyası yoktur; yalnız kaynak kod vardır. Sihirbaz DevExpress paketlerini nuget.org'dan, gerekiyorsa .NET 10 SDK'yı Microsoft'tan indirir, uygulamayı o bilgisayarda derler ve geçici dosyaları siler.
-- DevExpress paketleri [DevExpress'in lisans koşullarına](https://www.devexpress.com/Support/EULAs/) tabidir. Bilgisayarda DevExpress lisans anahtarı varsa derleme onu kullanır; yoksa uygulama DevExpress deneme uyarısı gösterir.
+- DevExpress paketleri [DevExpress'in lisans koşullarına](https://www.devexpress.com/Support/EULAs/) tabidir. Bilgisayarda DevExpress lisans anahtarı varsa derleme onu kullanır; yoksa uygulama açılırken DevExpress deneme penceresi çıkar ve kullanım, pencerede yazan tarihle (yaklaşık bir hafta) sınırlı olur.
 
 Dosyayı `tools/kucuk-kurulum-olustur.ps1` üretir. `main`'e her birleştirmede temiz bir Windows'ta kurulup açılarak denenir ve [Releases](https://github.com/AliKilic7/KonserSetlist/releases) sayfasına konur.
 

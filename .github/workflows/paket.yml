@@ -273,7 +273,7 @@ jobs:
 
           Windows 10/11 (64 bit), internet bağlantısı ve kurulum sırasında geçici olarak 5 GB boş alan gerekir. Yönetici izni ya da önceden kurulmuş bir program gerekmez.
 
-          Kurulum dosyasında DevExpress dosyası yoktur; paketler kurulum sırasında nuget.org'dan DevExpress'in kendi lisans koşullarıyla iner. Bilgisayarda DevExpress lisansı yoksa uygulama DevExpress deneme uyarısı gösterir.
+          Kurulum dosyasında DevExpress dosyası yoktur; paketler kurulum sırasında nuget.org'dan DevExpress'in kendi lisans koşullarıyla iner. Bilgisayarda DevExpress lisansı yoksa açılışta DevExpress deneme penceresi çıkar (çarpıyla kapatın) ve kullanım, pencerede yazan tarihle (yaklaşık bir hafta) sınırlı olur.
 
           SHA-256: \`$OZET\`
           NOTLAR
