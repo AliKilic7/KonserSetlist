@@ -30,7 +30,7 @@ $iscc = @(
 if (-not $iscc) { throw 'Inno Setup 6 bulunamadı. Kurmak için: winget install --id JRSoftware.InnoSetup -e' }
 
 $zip = Join-Path $cikti 'kaynak.zip'
-git -C $kok archive --format=zip -o $zip HEAD -- . ':(exclude)rapor' ':(exclude)docs' ':(exclude)tests' ':(exclude)tools' ':(exclude).github' ':(exclude).codex'
+git -C $kok archive --format=zip -o $zip HEAD -- . ':(exclude)rapor' ':(exclude)docs' ':(exclude)kurulum' ':(exclude)tests' ':(exclude)tools' ':(exclude).github' ':(exclude).codex'
 if ($LASTEXITCODE -ne 0) { throw 'git archive başarısız oldu.' }
 
 # Güvence: herkese açık dosyaya derlenmiş kitaplık, yerel ayar ya da anahtar girmesin.
