@@ -1,0 +1,35 @@
+name: Gecici ekran turu
+on:
+  push:
+    branches: [claude/project-thread-m3fx3i]
+permissions:
+  contents: read
+jobs:
+  tur:
+    strategy:
+      fail-fast: false
+      matrix:
+        set: [acik-1280x800, koyu-1280x800, acik-960x640, acik-1600x1000]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      NUGET_PACKAGES: ${{ github.workspace }}\.nuget\packages
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with: { dotnet-version: 10.0.x }
+      - uses: actions/cache/restore@v6
+        with:
+          path: ${{ github.workspace }}\.nuget\packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - shell: powershell
+        continue-on-error: true
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - run: dotnet build CalBakalim.csproj
+      - run: dotnet build tools/EkranTuru/EkranTuru.csproj
+      - run: dotnet run --no-build --project tools/EkranTuru -- --cikti tur --yalniz ${{ matrix.set }} --sayfa videolar
+        timeout-minutes: 5
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "tur-${{ matrix.set }}", path: tur, retention-days: 1 }
