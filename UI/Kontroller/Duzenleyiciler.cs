@@ -159,7 +159,7 @@ public abstract class BaseEdit : Control
         var focused = ContainsFocus && Enabled && !ReadOnly;
         var thickness = focused ? S(2) : 1;
         g.SmoothingMode = SmoothingMode.Default;
-        using var bottom = new SolidBrush(focused ? Palet.Vurgu : Palet.AlanAltKenari);
+        using var bottom = new SolidBrush(focused ? Palet.Vurgu : this is MemoEdit ? Palet.AlanKenari : Palet.AlanAltKenari);
         g.FillRectangle(bottom, S(2), Height - thickness, Width - 2 * S(2), thickness);
     }
 
@@ -335,7 +335,7 @@ public class MemoEdit : TextEdit
     {
         if (Kutu is null || _bar is null) return;
         var bar = DikeyCubuk.Genislik(this);
-        Kutu.SetBounds(S(7), S(6), Math.Max(1, Width - S(7) - S(6) - (_bar.Visible ? bar : 0)), Math.Max(1, Height - S(12)));
+        Kutu.SetBounds(S(5), S(7), Math.Max(1, Width - S(5) - S(6) - (_bar.Visible ? bar : 0)), Math.Max(1, Height - S(13)));
         _bar.SetBounds(Width - bar - 1, 1, bar, Math.Max(1, Height - 3));
         CubuguYenile();
     }
@@ -548,7 +548,7 @@ public abstract class SecimAlani : AcilirAlan
         var text = Gosterilen;
         var empty = SeciliSira < 0;
         Cizim.Yaz(e.Graphics, empty ? Properties.NullText.Length > 0 ? Properties.NullText : Properties.NullValuePrompt : text, Yazi,
-            new Rectangle(S(7), 0, Math.Max(1, Width - S(7) - SagPay), Height - 1), empty && Enabled ? Palet.Ipucu : AlanMetni,
+            new Rectangle(S(7), 0, Math.Max(1, Width - S(7) - SagPay), Height - 1), empty && Enabled && Properties.NullText.Length == 0 ? Palet.Ipucu : AlanMetni,
             TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
     }
 }

@@ -10,6 +10,13 @@ public class KonserForm : Form
         DoubleBuffered = true;
         Font = AppearanceObject.VarsayilanYazi;
     }
+
+    /// <summary>Ana pencerenin içine yerleşen sayfa kendi en küçük boyutunu dayatmaz; yoksa küçük pencerede altı kesilirdi.</summary>
+    protected override void OnParentChanged(EventArgs e)
+    {
+        base.OnParentChanged(e);
+        if (!TopLevel && Parent is not null) MinimumSize = MaximumSize = Size.Empty;
+    }
 }
 
 /// <summary>Zemin rengi ve ince çerçevesi tema tarafından yönetilen düz panel.</summary>
@@ -87,7 +94,7 @@ public class LabelControl : Control
         BackColor = Color.Transparent;
         TabStop = false;
         AccessibleRole = AccessibleRole.StaticText;
-        ImageOptions = new LabelImageOptions(Invalidate);
+        ImageOptions = new LabelImageOptions(() => { BoyutuAyarla(); Invalidate(); });
         Appearance.Changed += () => { BoyutuAyarla(); Invalidate(); };
     }
 
@@ -105,7 +112,7 @@ public class LabelControl : Control
             if (_autoSizeMode == value) return;
             _autoSizeMode = value;
             // Boyut, otomatik boyut kapatılmadan önce verilmiş olabilir; o boyut geçerli olur.
-            if (value == LabelAutoSizeMode.None && _istenen is { } size) Size = size;
+            if (value == LabelAutoSizeMode.None && _istenen is { } size && Dock == DockStyle.None) Size = size;
             else BoyutuAyarla();
         }
     }
@@ -117,7 +124,7 @@ public class LabelControl : Control
 
     private void BoyutuAyarla()
     {
-        if (_autoSizeMode == LabelAutoSizeMode.None || Dock != DockStyle.None || ImageOptions?.SvgImage is not null) return;
+        if (_autoSizeMode == LabelAutoSizeMode.None || Dock != DockStyle.None) return;
         var requested = _istenen;
         SetBounds(0, 0, 0, 0, BoundsSpecified.Size);
         _istenen = requested;
@@ -125,10 +132,10 @@ public class LabelControl : Control
 
     protected override void SetBoundsCore(int x, int y, int width, int height, BoundsSpecified specified)
     {
-        if (specified.HasFlag(BoundsSpecified.Size)) _istenen = new Size(width, height);
-        if (_autoSizeMode != LabelAutoSizeMode.None && ImageOptions?.SvgImage is null && Dock is DockStyle.None)
+        if (specified.HasFlag(BoundsSpecified.Width) || specified.HasFlag(BoundsSpecified.Height)) _istenen = new Size(width, height);
+        if (_autoSizeMode != LabelAutoSizeMode.None && Dock is DockStyle.None)
         {
-            var size = Cizim.Olc(string.IsNullOrEmpty(Text) ? " " : Text, Yazi);
+            var size = ImageOptions?.SvgImage is not null ? new Size(Cizim.Olcek(this, ImageOptions.SvgImageSize.Width), Cizim.Olcek(this, ImageOptions.SvgImageSize.Height)) : Cizim.Olc(string.IsNullOrEmpty(Text) ? " " : Text, Yazi);
             if (_autoSizeMode != LabelAutoSizeMode.Vertical) width = size.Width;
             if (_autoSizeMode != LabelAutoSizeMode.Horizontal) height = size.Height;
             specified |= BoundsSpecified.Size;

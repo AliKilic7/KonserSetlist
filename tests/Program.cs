@@ -35,14 +35,14 @@ var checks = new (string Name, Func<Task> Run)[]
     ("sanatçı mevcut konserin oylama saatlerini düzenleyip kaldırabilir", ArtistCanUpdateVotingWindow),
     ("konser planlama geçersiz alanları ve başka sanatçıyı reddeder", ConcertCreationValidatesInputs),
     ("seyirci seçimi yalnızca 1 ile konser limiti arasındaysa gönderilebilir", VotingSelectionIsBounded),
-    ("UI kaynakları standart WinForms görsel kontrollerine veya eski layout panellerine dönmez", UiUsesDevExpressControls),
+    ("UI kaynakları DevExpress'e, standart WinForms görsel kontrollerine veya eski layout panellerine dönmez", UiUsesOwnControls),
     ("giriş ekranları yeniden boyutlandırıldığında iki sütunlu kompozisyonu ortalar", AuthScreensUseResponsiveCenteredLayouts),
     ("seyirci girişi açık konser seçtirir ve bilet eşleşmesini doğrular", AudienceLoginRequiresMatchingConcert),
     ("yerel oy kanalı bileti seçili konsere göre doğrular ve oyu bir kez kaydeder", LocalVoteChannelValidatesAndVotes),
     ("API oy kanalı konseri doğrulama isteğine ekler, oturum belirtecini kullanır ve süresi dolan oturumu bildirir", ApiVoteChannelUsesVoteToken),
     ("API'ye ulaşılamazsa oy kanalı yerel veritabanına geçer, API reddederse geçmez", VoteChannelFallsBackOnlyWhenApiUnreachable),
     ("backend bilet doğrulaması seçili konseri ve oylama saatini kontrol eder", BackendTicketValidationChecksConcertAndWindow),
-    ("UI editörleri net odak çerçevesi ve tutarlı DevExpress SVG ikonları kullanır", UiThemeAndSvgIconsAreConsistent),
+    ("UI editörleri net odak çerçevesi ve tutarlı SVG ikonları kullanır", UiThemeAndSvgIconsAreConsistent),
     ("açık ve antrasit-kırmızı koyu tema seçimi saklanır", ThemeSupportsLightAndDarkModes),
     ("Gemini anahtarı masaüstü istemcisinde tutulmaz", AiKeyStaysOnServer),
     ("sanatçı hesaplarını self-service kayıt yerine yönetici oluşturur", ArtistSignupIsRemoved),
@@ -50,7 +50,7 @@ var checks = new (string Name, Func<Task> Run)[]
     ("backend admin rotalarını kimlik doğrular ve istekleri hız / boyut sınırlar", BackendAppliesRequestProtection),
     ("sanatçı paneli bilet aktarım ve iptal geçmişini seri numarası saklamadan gösterir", ArtistPanelShowsTicketAudit),
     ("sanatçı paneli mevcut konserin oylama planını düzenleyip geri alabilir", ArtistPanelSupportsVotingWindowEdits),
-    ("uygulama başlangıcı DirectX çizimini ve WXI vektör temasını etkinleştirir", UiStartupUsesModernRendering),
+    ("uygulama yüksek DPI ayarıyla ve ortak temayla başlar", UiStartupUsesModernRendering),
     ("ikinci uygulama açılışı mevcut pencereye döner ve PDF bakım komutu çalışır", ApplicationEnforcesSingleInstance),
     ("zip paketi .NET kurulu olmayan bilgisayarda çalışır ve gizli dosya taşımaz", ZipPackageIsSelfContainedAndClean),
     ("yarı saydam kartlar yüksek DPI ekranlarda köşe ölçüsünü ve çizgi kalınlığını ölçekler", GlassCardsScaleWithDpi),
@@ -152,7 +152,15 @@ var checks = new (string Name, Func<Task> Run)[]
     ("AI sahne sırası JSON biçiminde istenir ve bölünmüş yanıt bozulmadan birleşir", AiSetlistOrderRequestsJson),
     ("yeni grubun ilk konserinde setlist sütunları oluşur ve kısa başvuru notu uyarı verir", FirstConcertGridAndShortNoteAreHandled),
     ("başka hesapla girilince önceki admin oturumu kapanır", SwitchingAccountEndsAdminSession),
-    ("üye girişi üst çubukta görünür ve bağlı grubun paneli tek girişle açılır", MemberSessionOpensOwnGroup)
+    ("üye girişi üst çubukta görünür ve bağlı grubun paneli tek girişle açılır", MemberSessionOpensOwnGroup),
+    ("tablo Türkçe sıralar, süzer ve değerleri biçimler", KontrolDenetimleri.TabloSiralarSuzerVeBicimler),
+    ("tabloda kutuyla seçim ve işaretli sütun fare ve klavyeyle çalışır", KontrolDenetimleri.TabloSecimiVeIsaretleriCalisir),
+    ("tablo uzun listede klavye ve tekerlekle kayar", KontrolDenetimleri.TabloUzunListedeKayar),
+    ("metin, sayı, tarih ve işaret alanları değerleri doğrular", KontrolDenetimleri.AlanlarDegerleriDogrular),
+    ("takvim ve açılır listeden seçim yapılır", KontrolDenetimleri.TakvimVeListedenSecilir),
+    ("sekmeler ve kaydırılan alan küçük pencerede de çalışır", KontrolDenetimleri.SekmelerVeKaydirmaCalisir),
+    ("setlist PDF ve Excel dosyaları Türkçe karakterleri korur", KontrolDenetimleri.SetlistPdfVeExcelTurkceYazar),
+    ("QR kodu ve bütün simgeler çizilir", KontrolDenetimleri.QrVeSimgelerUretilir)
 };
 
 var selectedChecks = args.Length == 0
@@ -674,11 +682,19 @@ static Task VotingSelectionIsBounded()
     return Task.CompletedTask;
 }
 
-static Task UiUsesDevExpressControls()
+static Task UiUsesOwnControls()
 {
     var uiDirectory = Path.Combine(FindProjectRoot(), "UI");
-    var sources = Directory.GetFiles(uiDirectory, "*.cs", SearchOption.AllDirectories);
+    // UI/Kontroller kendi kontrollerimizi WinForms üzerine kurar; kural ekran kodu içindir.
+    var controls = Path.Combine(uiDirectory, "Kontroller") + Path.DirectorySeparatorChar;
+    var allSources = Directory.GetFiles(uiDirectory, "*.cs", SearchOption.AllDirectories);
+    var sources = allSources.Where(path => !path.StartsWith(controls, StringComparison.OrdinalIgnoreCase)).ToArray();
     var combinedSource = string.Join(Environment.NewLine, sources.Select(File.ReadAllText));
+    foreach (var path in allSources.Append(Path.Combine(FindProjectRoot(), "Program.cs")).Append(Path.Combine(FindProjectRoot(), "CalBakalim.csproj")))
+        Assert(!File.ReadAllText(path).Contains("DevExpress", StringComparison.OrdinalIgnoreCase), $"{Path.GetFileName(path)} DevExpress'e bağlı kalmamalıydı.");
+    var icons = Directory.GetFiles(Path.Combine(controls, "Simgeler"), "*.svg").Select(Path.GetFileName).ToHashSet(StringComparer.Ordinal);
+    foreach (Match icon in Regex.Matches(combinedSource, "\"([\\w/%-]+\\.svg)\"", RegexOptions.CultureInvariant))
+        Assert(icons.Contains(icon.Groups[1].Value), $"Ekranda kullanılan simge dosyası yok: {icon.Groups[1].Value}");
     var standardControlCreation = new Regex(
         @"\bnew\s+(?:Button|TextBox|DataGridView|Panel|ComboBox|Form)\b",
         RegexOptions.CultureInvariant);
@@ -686,12 +702,12 @@ static Task UiUsesDevExpressControls()
     Assert(!standardControlCreation.IsMatch(combinedSource), "UI kaynaklarında standart WinForms görsel kontrolü oluşturulmamalıydı.");
     Assert(!combinedSource.Contains("TableLayoutPanel", StringComparison.Ordinal) &&
            !combinedSource.Contains("FlowLayoutPanel", StringComparison.Ordinal),
-        "UI layout'ları DevExpress kontrolleri veya dock edilmiş DevExpress panelleriyle kurulmalıydı.");
+        "UI layout'ları projenin kendi panelleriyle kurulmalıydı.");
     Assert(sources.Where(path => !path.EndsWith(".Designer.cs", StringComparison.OrdinalIgnoreCase))
             .Select(File.ReadAllText)
             .Where(source => Regex.IsMatch(source, @"\bpartial\s+class\s+Frm", RegexOptions.CultureInvariant))
-            .All(source => Regex.IsMatch(source, @"partial\s+class\s+Frm\w*\s*:\s*XtraForm\b", RegexOptions.CultureInvariant)),
-        "Her ekran DevExpress XtraForm tabanlı olmalıydı.");
+            .All(source => Regex.IsMatch(source, @"partial\s+class\s+Frm\w*\s*:\s*KonserForm\b", RegexOptions.CultureInvariant)),
+        "Her ekran KonserForm tabanlı olmalıydı.");
     return Task.CompletedTask;
 }
 
@@ -870,7 +886,7 @@ static Task UiThemeAndSvgIconsAreConsistent()
     Assert(theme.Contains("BorderStyles.Simple", StringComparison.Ordinal) &&
            theme.Contains("editor.Properties.Appearance.BorderColor = Hairline", StringComparison.Ordinal) &&
            theme.Contains("AppearanceFocused.BorderColor = Primary", StringComparison.Ordinal) &&
-           theme.Contains("AppearancePage.HeaderActive.Font = new Font(\"Segoe UI\", 10F, FontStyle.Bold", StringComparison.Ordinal),
+           File.ReadAllText(Path.Combine(uiDirectory, "Kontroller", "SekmeControl.cs")).Contains("new(\"Segoe UI\", 10F, FontStyle.Bold)", StringComparison.Ordinal),
         "Editör çerçeveleri ve sekme başlıkları ortak temaya uymalıydı.");
     Assert(artist.Contains("CreateMetricCard(\"OY KULLANAN BİLET\"", StringComparison.Ordinal) &&
            artist.Contains("new Font(\"Segoe UI\", 18F, FontStyle.Bold)", StringComparison.Ordinal) &&
@@ -889,7 +905,7 @@ static Task UiThemeAndSvgIconsAreConsistent()
            artist.Contains("UiTheme.SetSvgIcon(biletCsvSablon", StringComparison.Ordinal) &&
            artist.Contains("UiTheme.SetSvgIcon(biletCsvAktar", StringComparison.Ordinal) &&
            artist.Contains("UiTheme.SetSvgIcon(biletIptalCsv", StringComparison.Ordinal),
-        "İstenen giriş ve sanatçı eylemleri için DevExpress SVG ikonları atanmalıydı.");
+        "İstenen giriş ve sanatçı eylemleri için SVG ikonları atanmalıydı.");
     return Task.CompletedTask;
 }
 
@@ -960,7 +976,7 @@ static Task ArtistPanelShowsTicketAudit()
     var service = File.ReadAllText(Path.Combine(root, "Business", "SanatciPaneliServisi.cs"));
     Assert(designer.Contains("Bilet işlem geçmişi", StringComparison.Ordinal) &&
            designer.Contains("biletIslemGrid = new GridControl", StringComparison.Ordinal),
-        "Sanatçı paneli ayrı ve DevExpress tabanlı işlem geçmişi göstermeliydi.");
+        "Sanatçı paneli ayrı bir işlem geçmişi göstermeliydi.");
     Assert(form.Contains("BiletIslemGecmisiGetir(_sanatciId, concertId)", StringComparison.Ordinal) &&
            service.Contains("BiletIslemGecmisiSiniri = 100", StringComparison.Ordinal) &&
            service.Contains("Take(BiletIslemGecmisiSiniri)", StringComparison.Ordinal) &&
@@ -978,11 +994,8 @@ static Task UiStartupUsesModernRendering()
     var program = File.ReadAllText(Path.Combine(FindProjectRoot(), "Program.cs"));
     var project = File.ReadAllText(Path.Combine(FindProjectRoot(), "CalBakalim.csproj"));
     var theme = File.ReadAllText(Path.Combine(FindProjectRoot(), "UI", "UiTheme.cs"));
-    var directX = program.IndexOf("WindowsFormsSettings.ForceDirectXPaint()", StringComparison.Ordinal);
-    var skin = program.IndexOf("UserLookAndFeel.Default.SetSkinStyle(\"WXI\")", StringComparison.Ordinal);
-    var initialization = program.IndexOf("ApplicationConfiguration.Initialize()", StringComparison.Ordinal);
-    Assert(directX >= 0 && skin >= 0 && initialization >= 0 && directX < initialization && skin < initialization,
-        "DirectX ve WXI ayarları WinForms başlatılmadan önce uygulanmalıydı.");
+    Assert(program.Contains("ApplicationConfiguration.Initialize()", StringComparison.Ordinal),
+        "Proje dosyasındaki DPI ayarı başlangıçta uygulanmalıydı.");
     Assert(project.Contains("<ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>", StringComparison.Ordinal),
         "Farklı ölçekli ekranlarda net görüntü için PerMonitorV2 DPI modu etkin olmalıydı.");
     Assert(theme.Contains("new(\"Segoe UI\", 10F", StringComparison.Ordinal) &&

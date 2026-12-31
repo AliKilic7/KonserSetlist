@@ -50,6 +50,7 @@ public sealed class SekmeControl : Control
             var page = TabPages[value];
             page.Visible = true;
             page.BringToFront();
+            SeciliyiGoster();
             if (old >= 0) TabPages[old].Visible = false;
             Invalidate();
             if (old >= 0) SelectedPageChanged?.Invoke(this, EventArgs.Empty);
@@ -67,23 +68,37 @@ public sealed class SekmeControl : Control
     public override Rectangle DisplayRectangle => new(0, S(26), Width, Math.Max(0, Height - S(26)));
     private static readonly Font Yazi = new("Segoe UI", 10F, FontStyle.Bold);
 
+    private int _ilk; // Başlıklar sığmayınca soldan gizlenen sekme sayısı
+    private int Genislik(int index) => TabPages[index].BaslikGenisligi > 0 ? S(TabPages[index].BaslikGenisligi + 9) : Cizim.Olc(TabPages[index].Text, Yazi).Width + S(48);
+    private bool Tasiyor => Enumerable.Range(0, TabPages.Count).Sum(Genislik) + S(1) > Width;
+    private int BaslikAlani => Tasiyor ? Width - S(48) : Width;
+    private Rectangle OncekiOku => new(Width - S(44), S(3), S(20), S(21));
+    private Rectangle SonrakiOku => new(Width - S(22), S(3), S(20), S(21));
+
     private Rectangle Baslik(int index)
     {
-        var x = S(1);
-        for (var i = 0; ; i++)
-        {
-            var width = S(TabPages[i].BaslikGenisligi > 0 ? TabPages[i].BaslikGenisligi : 0) + S(9);
-            if (TabPages[i].BaslikGenisligi == 0) width = Cizim.Olc(TabPages[i].Text, Yazi).Width + S(48);
-            if (i == index) return new Rectangle(x, S(3), width, S(21));
-            x += width;
-        }
+        var x = S(1) - Enumerable.Range(0, Math.Min(_ilk, TabPages.Count)).Sum(Genislik);
+        for (var i = 0; i < index; i++) x += Genislik(i);
+        return new Rectangle(x, S(3), Genislik(index), S(21));
     }
+
+    private bool SonGorunur => Baslik(TabPages.Count - 1).Right <= BaslikAlani;
+
+    private void SeciliyiGoster()
+    {
+        if (!Tasiyor || _selected < 0) { _ilk = 0; return; }
+        _ilk = Math.Min(_ilk, _selected);
+        while (_ilk < _selected && Baslik(_selected).Right > BaslikAlani) _ilk++;
+    }
+
+    protected override void OnResize(EventArgs e) { base.OnResize(e); if (TabPages is not null) SeciliyiGoster(); }
 
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
         g.Clear(UiTheme.Background);
-        for (var i = 0; i < TabPages.Count; i++)
+        g.SetClip(new Rectangle(0, 0, BaslikAlani, Height));
+        for (var i = _ilk; i < TabPages.Count; i++)
         {
             var bounds = Baslik(i);
             var active = i == _selected;
@@ -101,17 +116,36 @@ public sealed class SekmeControl : Control
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
             if (active && Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(bounds, -S(4), -S(2)));
         }
+        g.ResetClip();
+        if (!Tasiyor) return;
+        OkCiz(g, OncekiOku, sola: true, _ilk > 0);
+        OkCiz(g, SonrakiOku, sola: false, !SonGorunur);
+    }
+
+    private void OkCiz(Graphics g, Rectangle area, bool sola, bool etkin)
+    {
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        float x = area.X + area.Width / 2f, y = area.Y + area.Height / 2f, s = S(4), d = sola ? s / 2 : -s / 2;
+        using var pen = new Pen(etkin ? UiTheme.TextColor : Palet.SekmeAyraci, 1.5f * DeviceDpi / 96);
+        g.DrawLines(pen, [new PointF(x + d, y - s), new PointF(x - d, y), new PointF(x + d, y + s)]);
     }
 
     // Başlıklar 21 px yüksek ama tıklama alanı bütün başlık şerididir.
     private int BaslikBul(Point location)
     {
-        if (location.Y < S(26))
-            for (var i = 0; i < TabPages.Count; i++) { var b = Baslik(i); if (location.X >= b.X && location.X < b.Right) return i; }
+        if (location.Y < S(26) && location.X < BaslikAlani)
+            for (var i = _ilk; i < TabPages.Count; i++) { var b = Baslik(i); if (location.X >= b.X && location.X < b.Right) return i; }
         return -1;
     }
 
-    protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); if (e.Button == MouseButtons.Left && BaslikBul(e.Location) is >= 0 and var i) { Focus(); SelectedTabPageIndex = i; } }
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        if (e.Button != MouseButtons.Left) return;
+        if (Tasiyor && OncekiOku.Contains(e.Location)) { if (_ilk > 0) _ilk--; Invalidate(); }
+        else if (Tasiyor && SonrakiOku.Contains(e.Location)) { if (!SonGorunur) _ilk++; Invalidate(); }
+        else if (BaslikBul(e.Location) is >= 0 and var i) { Focus(); SelectedTabPageIndex = i; }
+    }
     protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); var i = BaslikBul(e.Location); if (i == _hovered) return; _hovered = i; Cursor = i >= 0 ? Cursors.Hand : Cursors.Default; Invalidate(); }
     protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hovered = -1; Invalidate(); }
     protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }

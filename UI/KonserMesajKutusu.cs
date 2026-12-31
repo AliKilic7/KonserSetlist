@@ -234,7 +234,7 @@ internal sealed class TemaliMesajDialog : KonserForm
         protected override void OnPaintBackground(PaintEventArgs e)
         {
             if (ClientSize.Width <= 0 || ClientSize.Height <= 0) return;
-            using var surface = new SolidBrush(UiTheme.Background);
+            using var surface = new SolidBrush(UiTheme.Surface);
             e.Graphics.FillRectangle(surface, ClientRectangle);
         }
     }

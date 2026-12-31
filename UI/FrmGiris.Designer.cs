@@ -26,7 +26,7 @@ partial class FrmGiris
 
         contentHost = new PanelControl { Dock = DockStyle.Fill, BorderStyle = BorderStyles.NoBorder };
         homePage = new KonserArkaPlanPanel { Dock = DockStyle.Fill, AutoScroll = false };
-        homeLayout = new PanelControl { Location = Point.Empty, Size = new Size(1160, 1080), BorderStyle = BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
+        homeLayout = new PanelControl { Name = "homeLayout", Location = Point.Empty, Size = new Size(1160, 1080), BorderStyle = BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
         homeLayout.Appearance.Options.UseBackColor = true;
         homeScrollBar = new TemaKaydirmaCubugu { Dock = DockStyle.Right, Visible = false };
         homePage.Controls.Add(homeLayout);
