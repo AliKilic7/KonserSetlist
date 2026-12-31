@@ -59,7 +59,7 @@ internal sealed class FrmUyeProfili : XtraForm
         UiTheme.ModeChanged += OnModeChanged;
         Disposed += (_, _) => UiTheme.ModeChanged -= OnModeChanged;
 
-        // Second card: members apply here to get an artist / band account.
+        // First card on the page: members apply here to get an artist / band account.
         var applicationCard = new GlassCardPanel { Size = new Size(480, 200) };
         var application = SayfaDuzeni.Birincil(new SimpleButton { Text = session.SanatciAdi is null ? "Sanatçı / grup hesabı için başvur" : "Sanatçı paneline git" });
         UiTheme.SetSvgIcon(application, "svgimages/business%20objects/bo_user.svg", new Size(16, 16), ImageLocation.MiddleLeft);
@@ -95,23 +95,25 @@ internal sealed class FrmUyeProfili : XtraForm
             }
         };
 
-        body.Controls.Add(card);
+        applicationCard.TabIndex = 0;
+        card.TabIndex = 1;
         body.Controls.Add(applicationCard);
+        body.Controls.Add(card);
         void LayoutCards()
         {
             var margin = SayfaDuzeni.Olcekle(body, SayfaDuzeni.SayfaKenari);
             var width = Math.Min(SayfaDuzeni.Olcekle(body, 560), body.ClientSize.Width - 2 * margin);
             // The card column sits in the middle of the page, like the sign-in screens.
             var left = Math.Max(margin, (body.ClientSize.Width - width) / 2);
-            card.Width = width;
-            card.Location = new Point(left, SayfaDuzeni.Olcekle(body, SayfaDuzeni.Bosluk4));
             applicationCard.Width = width;
-            applicationCard.Location = new Point(left, card.Bottom + SayfaDuzeni.Olcekle(body, SayfaDuzeni.Bosluk3));
+            applicationCard.Location = new Point(left, SayfaDuzeni.Olcekle(body, SayfaDuzeni.Bosluk4));
+            card.Width = width;
+            card.Location = new Point(left, applicationCard.Bottom + SayfaDuzeni.Olcekle(body, SayfaDuzeni.Bosluk3));
         }
         body.Resize += (_, _) => LayoutCards();
-        card.SizeChanged += (_, _) => LayoutCards();
+        applicationCard.SizeChanged += (_, _) => LayoutCards();
         // Scrolls on short windows so the application button stays reachable
-        // (32 top + theme card + 24 gap + application card + 32 bottom).
+        // (32 top + application card + 24 gap + theme card + 32 bottom).
         Controls.Add(SayfaDuzeni.KaydirilabilirGovde(body, 480));
         Controls.Add(header);
         MarkSelection();

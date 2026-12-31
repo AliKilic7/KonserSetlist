@@ -47,7 +47,7 @@ public sealed class FrmAdminPaneli : XtraForm
         _accounts = CreateButton("Hesaplar ve başvurular", 208, "svgimages/business%20objects/bo_user.svg", primary: false);
         _backup = CreateButton("Şifreli yedek", 160, "svgimages/export/export.svg", primary: false);
         _logout = CreateButton("Çıkış", 104, "svgimages/outlook%20inspired/close.svg", primary: false);
-        var header = SayfaDuzeni.BaslikBandi("Yönetim", "Admin merkezi", $"{session.Eposta} · Sanatçı / grup hesapları, video incelemesi ve AI yardımcı", _accounts, _backup, _logout);
+        var header = SayfaDuzeni.BaslikBandi("Yönetim", "Admin merkezi", $"{session.Eposta} · Sanatçı / grup hesapları, başvurular ve AI yardımcı", _accounts, _backup, _logout);
 
         var body = new KonserArkaPlanPanel { Dock = DockStyle.Fill, Padding = new Padding(48, 16, 48, 24) };
         var tabs = new DevExpress.XtraTab.XtraTabControl { Dock = DockStyle.Fill };
@@ -85,14 +85,14 @@ public sealed class FrmAdminPaneli : XtraForm
 
         // AI tab: review shortcuts, status summary and the assistant chat.
         var aiToolbar = new PanelControl { Dock = DockStyle.Top, Height = 56, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
-        _review = CreateButton("AI ve video inceleme", 216, "svgimages/miscellaneous/ai.svg", primary: true);
+        _review = CreateButton("AI ve başvuru inceleme", 232, "svgimages/miscellaneous/ai.svg", primary: true);
         _review.Click += (_, _) => NavigateToPage?.Invoke(new FrmAdminAiInceleme(_session));
         _ai = CreateButton("AI durum özeti", 176, "svgimages/miscellaneous/ai.svg", primary: false);
         aiToolbar.Controls.AddRange([_review, _ai]);
         aiToolbar.Resize += (_, _) =>
         {
             int S(int value) => SayfaDuzeni.Olcekle(aiToolbar, value);
-            _review.SetBounds(0, 0, S(216), S(40));
+            _review.SetBounds(0, 0, S(232), S(40));
             _ai.SetBounds(_review.Right + S(8), 0, S(176), S(40));
         };
         _aiOutput = new MemoEdit
@@ -108,11 +108,11 @@ public sealed class FrmAdminPaneli : XtraForm
 
         var assistant = new GlassCardPanel { Dock = DockStyle.Fill, Padding = new Padding(24) };
         var assistantTitle = SayfaDuzeni.Baslik("AI yardımcı", SayfaDuzeni.BolumBasligiYazisi);
-        var assistantHint = SayfaDuzeni.Aciklama("Setlist önerisi, şarkı sırası ve içerik kontrolü için sor. Öneriler danışma niteliğindedir; kararı admin verir.");
+        var assistantHint = SayfaDuzeni.Aciklama("Setlist önerisi, şarkı sırası ve bekleyen başvurular için sor. Öneriler danışma niteliğindedir; kararı admin verir.");
         var quickPrompts = new[]
         {
             "Duman konseri için 12 şarkılık setlist öner", "Oylamaya göre bis şarkısı öner",
-            "maNga Zorlu PSM için konser açıklaması yaz", "Riskli veya inceleme bekleyen videoları listele"
+            "maNga Zorlu PSM için konser açıklaması yaz", "Karar bekleyen grup başvurularını özetle"
         };
         var promptButtons = quickPrompts.Select(prompt =>
         {

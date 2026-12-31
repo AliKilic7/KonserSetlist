@@ -2,7 +2,7 @@ using DevExpress.XtraEditors;
 
 namespace KonserSetlist.UI;
 
-/// <summary>Concert assistant in its own window, so the videos page stays about videos.</summary>
+/// <summary>Concert assistant in its own window, opened from the home page.</summary>
 internal sealed class KonserAsistaniDialog : XtraForm
 {
     private static readonly string[] HazirSorular =

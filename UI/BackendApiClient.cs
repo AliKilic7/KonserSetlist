@@ -86,19 +86,6 @@ internal static class BackendApiClient
         return result.Suggestions;
     }
 
-    public static async Task<IReadOnlyList<string>> VideoBaslikOnerileriAsync(string serial, string description, CancellationToken cancellationToken = default)
-    {
-        using var response = await Http.PostAsJsonAsync(new Uri(BaseUrl(), "api/tickets/ai/video-titles"), new { serial, description }, cancellationToken);
-        await EnsureSuccess(response, cancellationToken);
-        var payload = await response.Content.ReadFromJsonAsync<TitleSuggestionsResponse>(cancellationToken: cancellationToken)
-            ?? throw new InvalidOperationException("AI başlık önerisi yanıtı alınamadı.");
-        return payload.Suggestions.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(line => System.Text.RegularExpressions.Regex.Replace(line, @"^\s*(?:\d+[.)-]?|[-•])\s*", "").Trim())
-            .Where(line => line.Length > 0)
-            .Take(3)
-            .ToArray();
-    }
-
     public static async Task<IReadOnlyList<SongSuggestionItem>> SarkiOnerileriAsync(string serial, IReadOnlyList<int> selectedSongIds, CancellationToken cancellationToken = default)
     {
         using var response = await Http.PostAsJsonAsync(new Uri(BaseUrl(), "api/tickets/ai/song-suggestions"), new { serial, selectedSongIds }, cancellationToken);
@@ -106,22 +93,6 @@ internal static class BackendApiClient
         var payload = await response.Content.ReadFromJsonAsync<SongSuggestionsResponse>(cancellationToken: cancellationToken)
             ?? throw new InvalidOperationException("AI şarkı önerisi yanıtı alınamadı.");
         return payload.Suggestions;
-    }
-
-    public static async Task<string> VideoYukleAsync(string serial, string title, string filePath, bool aiConsent, CancellationToken cancellationToken = default)
-    {
-        using var content = new MultipartFormDataContent();
-        content.Add(new StringContent(serial), "serial");
-        content.Add(new StringContent(title), "title");
-        content.Add(new StringContent(aiConsent.ToString()), "aiConsent");
-        await using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
-        using var fileContent = new StreamContent(stream);
-        content.Add(fileContent, "file", Path.GetFileName(filePath));
-        using var response = await Http.PostAsync(new Uri(BaseUrl(), "api/tickets/videos"), content, cancellationToken);
-        await EnsureSuccess(response, cancellationToken);
-        var payload = await response.Content.ReadFromJsonAsync<VideoUploadResponse>(cancellationToken: cancellationToken)
-            ?? throw new InvalidOperationException("Video yükleme yanıtı alınamadı.");
-        return $"AI ön inceleme: {payload.AiRisk}. {payload.AiReason}\nSon karar admin incelemesinden sonra verilir.";
     }
 
     public static async Task<AdminOturumu> YoneticiGirisiAsync(string email, string password, CancellationToken cancellationToken = default)
@@ -153,30 +124,6 @@ internal static class BackendApiClient
         await EnsureSuccess(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<AdminOyRiskYanit>(cancellationToken: cancellationToken)
             ?? throw new InvalidOperationException("AI oy inceleme yanıtı alınamadı.");
-    }
-
-    public static async Task<IReadOnlyList<VideoIncelemeSatiri>> BekleyenVideolariGetirAsync(AdminOturumu session, CancellationToken cancellationToken = default)
-    {
-        using var request = Authenticated(HttpMethod.Get, "api/admin/videos/pending", session);
-        using var response = await Http.SendAsync(request, cancellationToken);
-        await EnsureSuccess(response, cancellationToken);
-        return await response.Content.ReadFromJsonAsync<List<VideoIncelemeSatiri>>(cancellationToken: cancellationToken) ?? [];
-    }
-
-    public static async Task<IReadOnlyList<VideoSikayetSatiri>> BekleyenSikayetleriGetirAsync(AdminOturumu session, CancellationToken cancellationToken = default)
-    {
-        using var request = Authenticated(HttpMethod.Get, "api/admin/community/reports", session);
-        using var response = await Http.SendAsync(request, cancellationToken);
-        await EnsureSuccess(response, cancellationToken);
-        return await response.Content.ReadFromJsonAsync<List<VideoSikayetSatiri>>(cancellationToken: cancellationToken) ?? [];
-    }
-
-    public static async Task SikayetKarariVerAsync(AdminOturumu session, int reportId, bool removeVideo, CancellationToken cancellationToken = default)
-    {
-        using var request = Authenticated(HttpMethod.Post, $"api/admin/community/reports/{reportId}/decision", session);
-        request.Content = JsonContent.Create(new { removeVideo });
-        using var response = await Http.SendAsync(request, cancellationToken);
-        await EnsureSuccess(response, cancellationToken);
     }
 
     public static async Task<IReadOnlyList<AdminHesabiSatiri>> AdminlariGetirAsync(AdminOturumu session, CancellationToken cancellationToken = default)
@@ -224,28 +171,6 @@ internal static class BackendApiClient
     {
         using var request = Authenticated(HttpMethod.Post, $"api/admin/community/group-requests/{requestId}/decision", session);
         request.Content = JsonContent.Create(new { approve });
-        using var response = await Http.SendAsync(request, cancellationToken);
-        await EnsureSuccess(response, cancellationToken);
-    }
-
-    public static async Task<string> VideoyuIndirAsync(AdminOturumu session, VideoIncelemeSatiri video, CancellationToken cancellationToken = default)
-    {
-        using var request = Authenticated(HttpMethod.Get, $"api/admin/videos/{video.Id}/content", session);
-        using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        await EnsureSuccess(response, cancellationToken);
-        var extension = video.IcerikTuru switch { "video/quicktime" => ".mov", "video/webm" => ".webm", _ => ".mp4" };
-        var path = Path.Combine(Path.GetTempPath(), $"cal-bakalim-video-{Guid.NewGuid():N}{extension}");
-        await using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
-        await using var destination = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
-        await source.CopyToAsync(destination, cancellationToken);
-        return path;
-    }
-
-    public static async Task VideoKarariVerAsync(AdminOturumu session, int videoId, string decision, string note, CancellationToken cancellationToken = default)
-    {
-        using var request = Authenticated(HttpMethod.Post, $"api/admin/videos/{videoId}/decision", session);
-        var apiDecision = decision == "Onaylandi" ? "approve" : "reject";
-        request.Content = JsonContent.Create(new { decision = apiDecision, note });
         using var response = await Http.SendAsync(request, cancellationToken);
         await EnsureSuccess(response, cancellationToken);
     }
@@ -360,9 +285,7 @@ internal static class BackendApiClient
     private sealed record ArtistLoginResponse(string AccessToken, int ExpiresInSeconds, int ArtistId, string ArtistName, bool MustChangePassword);
     private sealed record SummaryResponse(string Summary);
     private sealed record AdminChatResponse(string Reply, bool AdvisoryOnly);
-    private sealed record TitleSuggestionsResponse(string Suggestions);
     private sealed record SongSuggestionsResponse(List<SongSuggestionItem> Suggestions);
-    private sealed record VideoUploadResponse(int Id, string Baslik, string AiRisk, string AiReason, string ReviewStatus);
     private sealed record ArtistSetlistAdviceResponse(string Advice, bool AdvisoryOnly);
     private sealed record ArtistCoverSuggestionsResponse(string Suggestions);
 }
@@ -375,12 +298,10 @@ internal sealed record AdminHesabiSatiri(int Id, string Eposta, DateTime Olustur
 internal sealed record ToplulukUyesiSatiri(int Id, string Eposta, DateTime OlusturulduUtc, string Rol, int? SanatciId, string? SanatciAdi, bool EtkinMi);
 internal sealed record AdminOyRiskYanit(string Summary, IReadOnlyList<AdminOyRiskOlcusu> Metrics);
 internal sealed record AdminOyRiskOlcusu(string Concert, int VoteCount, int VoterCount, int BusiestMinuteVoteCount, int LargestRepeatedSelectionGroup, int RepeatedSelectionGroups);
-internal sealed record VideoIncelemeSatiri(int Id, int KonserId, string? Concert, string? Artist, string Baslik, string IcerikTuru, long BoyutBayt, DateTime YuklenmeUtc, string AiRisk, string AiGerekce);
-internal sealed record VideoSikayetSatiri(int Id, int VideoId, string? Title, string Reason, string? Reporter, DateTime CreatedAtUtc);
 internal sealed record GrupBasvuruSatiri(int Id, string GrupAdi, string Tur, string Mesaj, string Durum, DateTime OlusturulduUtc, string? Eposta);
 internal sealed record SongSuggestionItem(int Id, string Reason);
 internal sealed record ModerasyonAjaniYaniti(string Report, bool Completed, IReadOnlyList<string> Steps, IReadOnlyList<ModerasyonOneriYaniti> Proposals);
-internal sealed record ModerasyonOneriYaniti(string Queue, int TargetId, string Target, string Action, string Priority, string Reason);
+internal sealed record ModerasyonOneriYaniti(int TargetId, string Target, string Action, string Priority, string Reason);
 internal sealed record SetlistAjaniYaniti(string Report, bool Completed, IReadOnlyList<string> Steps, SetlistTaslakYaniti? Draft);
 internal sealed record SetlistTaslakYaniti(string Summary, string TotalDuration, IReadOnlyList<SetlistTaslakSarkiYaniti> Songs);
 internal sealed record SetlistTaslakSarkiYaniti(int Id, string Name, string Duration, int Votes, string Reason);

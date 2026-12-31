@@ -597,10 +597,8 @@ internal static class UiTheme
     {
         ["Ad"] = "Sanatçı / grup", ["Tur"] = "Tür", ["KonserSayisi"] = "Konser sayısı", ["SarkiSayisi"] = "Şarkı sayısı",
         ["BiletSayisi"] = "Bilet sayısı", ["OySayisi"] = "Oy sayısı",
-        ["Concert"] = "Konser", ["Artist"] = "Sanatçı / grup", ["Baslik"] = "Başlık", ["Title"] = "Video başlığı",
-        ["BoyutBayt"] = "Dosya boyutu (bayt)", ["YuklenmeUtc"] = "Yüklenme tarihi", ["AiRisk"] = "Yapay zekâ risk işareti",
-        ["AiGerekce"] = "Ön inceleme notu", ["Reason"] = "Bildirim nedeni", ["Reporter"] = "Bildiren e-posta",
-        ["CreatedAtUtc"] = "Bildirim tarihi", ["GrupAdi"] = "Sanatçı / grup", ["Mesaj"] = "Başvuru notu", ["Durum"] = "Durum",
+        ["Concert"] = "Konser",
+        ["GrupAdi"] = "Sanatçı / grup", ["Mesaj"] = "Başvuru notu", ["Durum"] = "Durum",
         ["OlusturulduUtc"] = "Başvuru tarihi", ["Eposta"] = "E-posta", ["VoteCount"] = "Oy sayısı",
         ["VoterCount"] = "Oy kullanan kişi sayısı", ["BusiestMinuteVoteCount"] = "En yoğun dakikadaki oy",
         ["LargestRepeatedSelectionGroup"] = "En büyük tekrar grubu", ["RepeatedSelectionGroups"] = "Tekrarlanan seçim grubu",
@@ -609,14 +607,14 @@ internal static class UiTheme
 
     /// <summary>
     /// Gives API/record columns readable Turkish captions and hides technical
-    /// identifier columns (Id, VideoId, KonserId, IcerikTuru).
+    /// identifier columns (Id, KonserId, SanatciId).
     /// </summary>
     private static readonly ConditionalWeakTable<GridView, object> LocalTimeViews = new();
 
     public static void ApplyTurkishCaptions(GridView view)
     {
         // Columns stored in UTC ("…Utc") are shown in local time, matching the
-        // rest of the app (comments, feed).
+        // rest of the app (applications, accounts).
         if (!LocalTimeViews.TryGetValue(view, out _))
         {
             LocalTimeViews.Add(view, new object());
@@ -628,7 +626,7 @@ internal static class UiTheme
         }
         foreach (DevExpress.XtraGrid.Columns.GridColumn column in view.Columns)
         {
-            if (column.FieldName is "Id" or "VideoId" or "KonserId" or "IcerikTuru" or "SanatciId") { column.Visible = false; continue; }
+            if (column.FieldName is "Id" or "KonserId" or "SanatciId") { column.Visible = false; continue; }
             if (ColumnCaptions.TryGetValue(column.FieldName, out var caption)) column.Caption = caption;
             if (column.ColumnType == typeof(DateTime) || column.ColumnType == typeof(DateTime?))
             {

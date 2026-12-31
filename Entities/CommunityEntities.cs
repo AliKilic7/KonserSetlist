@@ -16,33 +16,6 @@ public class ToplulukHesabi : IGirisKilitliHesap
     public DateTime? GirisKilidiBitisUtc { get; set; }
 }
 
-public class VideoYorumu : IEntity
-{
-    public int Id { get; set; }
-    public int VideoId { get; set; }
-    public int KullaniciId { get; set; }
-    public string Icerik { get; set; } = "";
-    public DateTime OlusturulduUtc { get; set; } = DateTime.UtcNow;
-}
-
-public class VideoBegenisi : IEntity
-{
-    public int Id { get; set; }
-    public int VideoId { get; set; }
-    public int KullaniciId { get; set; }
-    public DateTime OlusturulduUtc { get; set; } = DateTime.UtcNow;
-}
-
-public class VideoSikayeti : IEntity
-{
-    public int Id { get; set; }
-    public int VideoId { get; set; }
-    public int KullaniciId { get; set; }
-    public string Neden { get; set; } = "";
-    public DateTime OlusturulduUtc { get; set; } = DateTime.UtcNow;
-    public bool IncelendiMi { get; set; }
-}
-
 public class GrupBasvurusu : IEntity
 {
     public int Id { get; set; }

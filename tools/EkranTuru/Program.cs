@@ -16,7 +16,7 @@ namespace KonserSetlist.EkranTuru;
 
 /// <summary>
 /// Opens every screen of Çal Bakalım against a throw-away database filled with
-/// sample members, e-mails, videos, comments and tickets, captures each screen in
+/// sample members, e-mails, applications and tickets, captures each screen in
 /// light and dark mode and writes a layout/contrast report. Nothing touches the
 /// user's real data: the desktop app and the local API both use a temp folder.
 /// </summary>
@@ -28,7 +28,7 @@ internal static class Program
     private static string _outputRoot = "";
     private static string _currentSet = "";
     private static int _issueCount;
-    // --sayfa videolar: yalnız adı bu metni içeren ekranları açar.
+    // --sayfa asistan: yalnız adı bu metni içeren ekranları açar.
     private static string? _pageFilter;
     private static bool Atla(string name) => _pageFilter is not null && !name.Contains(_pageFilter, StringComparison.OrdinalIgnoreCase);
 
@@ -72,7 +72,7 @@ internal static class Program
             Log($"Geçici veri klasörü: {dataDirectory}");
 
             api = StartApi(dataDirectory, adminEmail, adminPassword);
-            var sample = SampleData.Create(options, dataDirectory, adminEmail, adminPassword, Log);
+            var sample = SampleData.Create(options, adminEmail, adminPassword, Log);
 
             foreach (var (setName, dark, size) in new[]
                      {
@@ -142,6 +142,21 @@ internal static class Program
             }
         }
 
+        // Oturum açıkken üst çubuk ve ana sayfa düğmeleri "giriş" yazmamalı.
+        void OturumluAnaSayfa(string name, MemberSession session)
+        {
+            if (Atla(name)) return;
+            var setMember = typeof(FrmGiris).GetMethod("SetMemberSession", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            setMember.Invoke(shell, [session]);
+            Wait(400);
+            Capture(shell, name);
+            foreach (var button in Descendants(shell).OfType<SimpleButton>().Where(button => button.Visible))
+                if (button.Text.Contains("giriş", StringComparison.OrdinalIgnoreCase) || button.Text.Contains("Giriş", StringComparison.Ordinal))
+                    Failures.Add($"{_currentSet}/{name}: oturum açıkken \"{button.Text}\" düğmesi görünüyor");
+            setMember.Invoke(shell, [null]);
+            Wait(200);
+        }
+
         Page("02-seyirci-giris", () => new FrmSeyirciGiris(options));
         Page("03-seyirci-giris-konser-secili", () => new FrmSeyirciGiris(options, sample.ConcertId));
         Page("04-seyirci-oylama", () => new FrmSeyirciOylama(options, new KonserSetlist.Business.YerelOyKanali(options), OrnekOyOturumu(options, sample.TicketId, sample.TicketSerial)));
@@ -162,26 +177,25 @@ internal static class Program
         });
         Page("07-uye-girisi", () => new FrmUyeGirisi());
         Page("08-uye-profili", () => new FrmUyeProfili(sample.Member));
-        Page("09-videolar-misafir", () => new FrmTopluluk(null), _ => Wait(1500));
-        Page("10-videolar-uye", () => new FrmTopluluk(sample.Member), _ => Wait(1500));
+        Page("09-uye-girisi-asistan-icin", () => new FrmUyeGirisi(asistanIcin: true));
+        OturumluAnaSayfa("10-ana-sayfa-uye", sample.Member);
+        OturumluAnaSayfa("10-ana-sayfa-gruba-bagli-uye", sample.Member with { SanatciId = sample.ArtistId, SanatciAdi = "Çok Uzun İsimli Örnek Senfonik Rock Topluluğu" });
+        Page("08-uye-profili-gruba-bagli", () => new FrmUyeProfili(sample.Member with { SanatciId = sample.ArtistId, SanatciAdi = "Örnek Grup" }));
         Page("11-admin-giris", () => new FrmAdminGiris(options));
         if (sample.Admin is not null)
         {
             Page("12-admin-paneli", () => new FrmAdminPaneli(sample.Admin, options), _ => Wait(1500));
-            Page("13-admin-ai-video-inceleme", () => new FrmAdminAiInceleme(sample.Admin), _ => Wait(1500));
+            Page("13-admin-ai-basvuru-inceleme", () => new FrmAdminAiInceleme(sample.Admin), _ => Wait(1500));
             Page("14-admin-hesaplar", () => new FrmAdminHesapYonetimi(sample.Admin), _ => Wait(1500));
         }
 
         Dialog(shell, "20-mesaj-bilgi", () => new TemaliMesajDialog("Oyların kaydedildi. Setlist açıklandığında bu ekranda göreceksin.", "Oy gönderildi", MessageBoxButtons.OK, MessageBoxIcon.Information));
-        Dialog(shell, "21-mesaj-onay", () => new TemaliMesajDialog("Bu video topluluktan kaldırılsın mı? Bu işlem geri alınamaz.", "Videoyu kaldır", MessageBoxButtons.YesNo, MessageBoxIcon.Warning));
+        Dialog(shell, "21-mesaj-onay", () => new TemaliMesajDialog("Bu şarkı repertuvardan silinsin mi? Bu işlem geri alınamaz.", "Şarkıyı sil", MessageBoxButtons.YesNo, MessageBoxIcon.Warning));
         Dialog(shell, "22-mesaj-hata", () => new TemaliMesajDialog("Bu bilet seri numarası bu konser için geçerli değil.", "Bilet doğrulanamadı", MessageBoxButtons.OK, MessageBoxIcon.Error));
         Dialog(shell, "23-girdi-kutusu", () => new TemaliGirdiDialog("Yeni repertuvar şarkısının adı", "Şarkı ekle", "Kendimden Geriye"));
         Dialog(shell, "24-sarki-onerisi", () => new SarkiOneriDialog(sample.Suggestions, sample.SongNames, 2));
-        Dialog(shell, "25-video-yorumlari", () => new VideoYorumlariDialog(sample.CommentVideoTitle, sample.Comments, signedIn: true));
-        Dialog(shell, "26-video-sikayet", () => new VideoSikayetDialog());
         Dialog(shell, "27-grup-basvurusu", () => new GrupBasvuruDialog());
-        Dialog(shell, "32-videolar-paylas", () => new VideoPaylasDialog(sample.Member, []));
-        Dialog(shell, "33-videolar-asistan", () => new KonserAsistaniDialog(sample.Member));
+        Dialog(shell, "33-konser-asistani", () => new KonserAsistaniDialog(sample.Member));
         Dialog(shell, "28-admin-hesabi", () => new AdminHesabiDialog());
         Dialog(shell, "29-sifre-degistir", () => new SifreDegistirmeDialog());
         Dialog(shell, "30-sifre-degistir-ilk-giris", () => new SifreDegistirmeDialog(ilkGiris: true));
@@ -263,7 +277,6 @@ internal static class Program
         start.ArgumentList.Add($"http://127.0.0.1:{ApiPort}/");
         start.Environment["ASPNETCORE_ENVIRONMENT"] = "Development";
         start.Environment["KONSERSETLIST_DATA_DIRECTORY"] = dataDirectory;
-        start.Environment["KONSERSETLIST_VIDEO_DIRECTORY"] = Path.Combine(dataDirectory, "videos");
         start.Environment["KONSERSETLIST_ADMIN_EMAIL"] = adminEmail;
         start.Environment["KONSERSETLIST_ADMIN_PASSWORD"] = adminPassword;
         // Gemini anahtarı verilmez: AI uçları kendi yedek/uyarı yanıtlarını gösterir.
@@ -273,7 +286,7 @@ internal static class Program
         var deadline = DateTime.UtcNow.AddSeconds(40);
         while (DateTime.UtcNow < deadline && !process.HasExited)
         {
-            try { client.GetAsync($"http://127.0.0.1:{ApiPort}/api/community/concerts").GetAwaiter().GetResult().Dispose(); Log("Yerel API hazır."); return process; }
+            try { client.GetAsync($"http://127.0.0.1:{ApiPort}/health").GetAwaiter().GetResult().Dispose(); Log("Yerel API hazır."); return process; }
             catch (Exception) { Thread.Sleep(400); }
         }
         throw new InvalidOperationException("Yerel API 40 saniyede hazır olmadı.");

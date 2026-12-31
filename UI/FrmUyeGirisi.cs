@@ -16,7 +16,7 @@ internal sealed class FrmUyeGirisi : XtraForm
     private DikeyYigin _stack = null!;
     private bool _registerMode;
     private bool _busy;
-    private readonly bool _videolaraDon;
+    private readonly bool _asistanIcin;
 
     [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Action<XtraForm>? NavigateToPage { get; set; }
@@ -27,10 +27,10 @@ internal sealed class FrmUyeGirisi : XtraForm
     [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Action<MemberSession, bool>? MemberAuthenticated { get; set; }
 
-    /// <param name="videolaraDon">Beğeni, yorum veya paylaşım için açıldıysa girişten sonra videolara dönülür.</param>
-    public FrmUyeGirisi(bool videolaraDon = false)
+    /// <param name="asistanIcin">Konser asistanı için açıldıysa girişten sonra asistan penceresi açılır.</param>
+    public FrmUyeGirisi(bool asistanIcin = false)
     {
-        _videolaraDon = videolaraDon;
+        _asistanIcin = asistanIcin;
         Text = "Çal Bakalım · Giriş";
         ClientSize = new Size(960, 640);
         MinimumSize = new Size(720, 560);
@@ -39,9 +39,11 @@ internal sealed class FrmUyeGirisi : XtraForm
         KeyPreview = true;
 
         // Same sign-in composition as the audience and artist screens.
-        var eyebrow = SayfaDuzeni.UstEtiket("Topluluk hesabı");
-        var heroTitle = SayfaDuzeni.Baslik("Konser anlarını paylaş", SayfaDuzeni.GorunumYazisi);
-        var heroInfo = SayfaDuzeni.Aciklama("Videolarını yükle, diğer dinleyicilerin kayıtlarını beğen ve yorumla. Yönetici hesapları da buradan giriş yapar.", SayfaDuzeni.GirisYazisi);
+        var eyebrow = SayfaDuzeni.UstEtiket(_asistanIcin ? "Konser asistanı" : "Üye hesabı");
+        var heroTitle = SayfaDuzeni.Baslik(_asistanIcin ? "Asistana sormak için giriş yap" : "Hesabınla devam et", SayfaDuzeni.GorunumYazisi);
+        var heroInfo = SayfaDuzeni.Aciklama(_asistanIcin
+            ? "Giriş yapınca konser asistanı kendiliğinden açılır. Konserler ve şarkılar hakkında soru sorabilirsin."
+            : "Konser asistanına soru sor, sanatçı veya grup hesabı için başvur. Yönetici hesapları da buradan giriş yapar.", SayfaDuzeni.GirisYazisi);
         var card = new GlassCardPanel { UseAccentFrame = true, Size = new Size(SayfaDuzeni.KimlikKartGenisligi, 480) };
 
         _title.Appearance.Font = SayfaDuzeni.KartBasligiYazisi;
@@ -105,7 +107,7 @@ internal sealed class FrmUyeGirisi : XtraForm
         _registerMode = register;
         _title.Text = register ? "Hesap oluştur" : "Giriş yap";
         _description.Text = register
-            ? "Video paylaşmak ve topluluğa katılmak için e-posta adresinle bir hesap oluştur."
+            ? "Konser asistanını kullanmak ve grup başvurusu yapmak için e-posta adresinle bir hesap oluştur."
             : "Üye veya yönetici hesabınla giriş yap.";
         _submit.Text = register ? "Üye ol" : "Giriş yap";
         _toggle.Text = register ? "Zaten hesabın var mı? Giriş yap" : "Hesabın yok mu? Üye ol";
@@ -171,7 +173,7 @@ internal sealed class FrmUyeGirisi : XtraForm
                 : await CommunityApiClient.LoginAsync(email, password);
             // Geri tuşuyla dönülünce parola ekranda kalmasın.
             _password.Text = _confirm.Text = "";
-            MemberAuthenticated?.Invoke(session, _videolaraDon);
+            MemberAuthenticated?.Invoke(session, _asistanIcin);
         }
         catch (Exception ex)
         {

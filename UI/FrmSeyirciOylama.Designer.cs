@@ -12,12 +12,7 @@ partial class FrmSeyirciOylama
     private LabelControl konserBaslik = null!;
     private LabelControl konserDetay = null!;
     private LabelControl secimBilgisi = null!;
-    private GlassCardPanel aiPanel = null!;
-    private TextEdit _videoTitle = null!;
-    private CheckEdit _videoConsent = null!;
-    private SimpleButton _titleAi = null!;
     private SimpleButton _songAi = null!;
-    private SimpleButton _uploadVideo = null!;
 
     private void InitializeComponent()
     {
@@ -33,8 +28,7 @@ partial class FrmSeyirciOylama
         var header = SayfaDuzeni.BaslikBandi("Seyirci · Adım 2 / 2", "Konser yükleniyor…", "Şarkılar hazırlanıyor.", out konserBaslik, out var detail);
         konserDetay = detail!;
 
-        // Page body: the song card fills what is left, the optional video card
-        // sits below it. On short windows the body scrolls rather than squeezing
+        // Page body: the song card fills it. On short windows the body scrolls rather than squeezing
         // the grid; the vote bar below stays pinned to the bottom edge.
         var body = new KonserArkaPlanPanel { Padding = new Padding(48, 24, 48, 24) };
         var card = new GlassCardPanel { Dock = DockStyle.Fill, Padding = new Padding(24, 16, 24, 16) };
@@ -88,45 +82,9 @@ partial class FrmSeyirciOylama
         footer.Controls.Add(gonder);
         footer.Controls.Add(footerRule);
 
-        // Optional video sharing stays visually secondary: its own card under the
-        // voting card, with the buttons on paper so they read as buttons.
-        aiPanel = new GlassCardPanel
-        {
-            Dock = DockStyle.Bottom,
-            Height = 136,
-            Padding = new Padding(24, 16, 24, 16)
-        };
-        var videoGap = new PanelControl { Dock = DockStyle.Bottom, Height = 16, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
-        var titleLabel = SayfaDuzeni.Etiket("İSTEĞE BAĞLI · KONSER VİDEONU PAYLAŞ", SayfaDuzeni.UstEtiketYazisi, Color.FromArgb(104, 104, 104), 20);
-        _videoTitle = new TextEdit { Properties = { AutoHeight = false, NullValuePrompt = "Konser anını kısaca anlat", NullValuePromptShowForEmptyValue = true } };
-        _titleAi = SayfaDuzeni.Ikincil(new SimpleButton { Text = "AI başlık öner", Width = 152 });
-        UiTheme.SetSvgIcon(_titleAi, "svgimages/miscellaneous/ai.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
-        _uploadVideo = SayfaDuzeni.Ikincil(new SimpleButton { Text = "Video yükle", Width = 144 });
-        UiTheme.SetSvgIcon(_uploadVideo, "svgimages/outlook%20inspired/glyph_video.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
-        _videoConsent = new CheckEdit { Text = "Videomun güvenlik ön incelemesi için AI'a gönderilmesini onaylıyorum (en fazla 25 MB)." };
-        aiPanel.Controls.AddRange([titleLabel, _videoTitle, _titleAi, _uploadVideo, _videoConsent]);
-        void LayoutVideoStrip()
-        {
-            int S(int value) => SayfaDuzeni.Olcekle(aiPanel, value);
-            var left = aiPanel.Padding.Left;
-            var right = aiPanel.ClientSize.Width - aiPanel.Padding.Right;
-            titleLabel.SetBounds(left, aiPanel.Padding.Top, right - left, S(20));
-            var row = titleLabel.Bottom + S(8);
-            _uploadVideo.SetBounds(right - S(144), row, S(144), S(40));
-            _titleAi.SetBounds(_uploadVideo.Left - S(8) - S(152), row, S(152), S(40));
-            _videoTitle.SetBounds(left, row, Math.Max(S(160), _titleAi.Left - S(8) - left), S(40));
-            // Below the whole row (buttons included), so the checkbox never slides under them.
-            _videoConsent.SetBounds(left, row + S(40) + S(8), right - left, S(24));
-        }
-        aiPanel.Resize += (_, _) => LayoutVideoStrip();
-        aiPanel.DpiChangedAfterParent += (_, _) => LayoutVideoStrip();
-        LayoutVideoStrip();
-
         card.Controls.Add(grid);
         card.Controls.Add(listTitle);
         body.Controls.Add(card);
-        body.Controls.Add(videoGap);
-        body.Controls.Add(aiPanel);
         // Song card keeps at least 32 (padding) + 40 (title) + 160 (grid) px.
         Controls.Add(SayfaDuzeni.KaydirilabilirGovde(body, 232));
         Controls.Add(footer);
