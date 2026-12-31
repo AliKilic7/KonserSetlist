@@ -56,6 +56,7 @@ var checks = new (string Name, Func<Task> Run)[]
     ("yarı saydam kartlar yüksek DPI ekranlarda köşe ölçüsünü ve çizgi kalınlığını ölçekler", GlassCardsScaleWithDpi),
     ("setlist AI açıklama alanı kullanılmadığında grid için yer bırakır", AiSetlistOutputStartsCollapsed),
     ("sanatçı paneli ana pencerenin içerik alanına sığacak minimum ölçü kullanır", ArtistPanelFitsMainWindow),
+    ("videolar sayfası tam genişlikte kart düzeni, arama ve sıralama kullanır", VideoPageUsesFullWidthGrid),
     ("seyirci oylama ekranında konser adı ve detayları ayrı okunaklı hiyerarşide gösterilir", AudienceVoteScreenHasClearHierarchy),
     ("arayüzde okunmayan renkler ve tekrarlanan gezinme butonları kalmaz", UiAvoidsUnreadableColorsAndDuplicateButtons),
     ("demo seed her gruba 3 konser ve konser başına 100 bilet verir, tekrar çalışınca çoğaltmaz", DemoSeedIsCompleteAndIdempotent),
@@ -1087,6 +1088,28 @@ static Task UiAvoidsUnreadableColorsAndDuplicateButtons()
         "Üst gezinme çubuğundaki geri/videolar butonları sayfa içinde tekrarlanmamalıydı.");
     Assert(Read("FrmTopluluk.cs").Contains("await GrupBasvurusuAsync()", StringComparison.Ordinal),
         "Grup başvurusu akışı üyelere bir butonla açılmalıydı.");
+    return Task.CompletedTask;
+}
+
+static Task VideoPageUsesFullWidthGrid()
+{
+    var now = new DateTime(2026, 12, 31, 12, 0, 0, DateTimeKind.Utc);
+    KonserSetlist.UI.CommunityVideo Video(int id, string title, int? concertId, string? artist, int age, int likes, int comments) =>
+        new(id, title, concertId, artist is null ? null : artist + " Gecesi", artist, "video/mp4", 1, now.AddHours(-age), likes, comments, false);
+    var videos = new[] { Video(1, "İlk şarkı", 10, "Duman", 3, 5, 0), Video(2, "Işık şovu", 20, "maNga", 1, 5, 4), Video(3, "Bis", null, null, 2, 9, 1) };
+    string Ids(string? search, int? concert, KonserSetlist.UI.VideoSiralamasi sort) => string.Join(",", KonserSetlist.UI.VideoAkisi.Suz(videos, search, concert, sort).Select(video => video.Id));
+    Assert(Ids(null, null, KonserSetlist.UI.VideoSiralamasi.EnYeni) == "2,3,1", "Varsayılan sıralama en yeni videodan başlamalıydı.");
+    Assert(Ids("", null, KonserSetlist.UI.VideoSiralamasi.EnCokBegenilen) == "3,2,1", "Eşit beğenide yeni video önde olmalıydı.");
+    Assert(Ids(" ", null, KonserSetlist.UI.VideoSiralamasi.EnCokYorumlanan) == "2,3,1", "Yorum sıralaması uygulanmalıydı.");
+    Assert(Ids("ilk DUMAN", null, KonserSetlist.UI.VideoSiralamasi.EnYeni) == "1" && Ids("ışık", null, KonserSetlist.UI.VideoSiralamasi.EnYeni) == "2",
+        "Arama başlık ve sanatçıda Türkçe harflerle büyük/küçük ayırmadan çalışmalıydı.");
+    Assert(Ids(null, 10, KonserSetlist.UI.VideoSiralamasi.EnYeni) == "1" && Ids("bis", 10, KonserSetlist.UI.VideoSiralamasi.EnYeni) == "", "Konser süzgeci aramayla birlikte uygulanmalıydı.");
+    Assert(KonserSetlist.UI.VideoAkisi.SutunSayisi(200, 24, 280) == 1 && KonserSetlist.UI.VideoAkisi.SutunSayisi(864, 24, 280) == 2 &&
+           KonserSetlist.UI.VideoAkisi.SutunSayisi(1184, 24, 280) == 3 && KonserSetlist.UI.VideoAkisi.SutunSayisi(3000, 24, 280) == 4,
+        "Sütun sayısı sayfa genişliğine uymalıydı.");
+    var page = File.ReadAllText(Path.Combine(FindProjectRoot(), "UI", "FrmTopluluk.cs"));
+    Assert(!page.Contains("BuildSidebar", StringComparison.Ordinal) && page.Contains("new VideoPaylasDialog(", StringComparison.Ordinal) && page.Contains("new KonserAsistaniDialog(", StringComparison.Ordinal),
+        "Paylaşım ve asistan yan sütun yerine kendi pencerelerinde açılmalıydı.");
     return Task.CompletedTask;
 }
 

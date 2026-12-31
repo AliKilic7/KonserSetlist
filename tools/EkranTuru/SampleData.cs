@@ -25,6 +25,7 @@ internal sealed class SampleData
         "Kendimden Geriye · ön sıradan",
         "Y.O.K. bis performansı",
         "Konser girişi ve ışık şovu",
+        "Açılış şarkısında bütün salonun birlikte söylediği o unutulmaz an",
         "Seyirci koro anı",
     ];
 
@@ -75,7 +76,7 @@ internal sealed class SampleData
             var path = Path.Combine(videoDirectory, $"ornek-video-{index + 1}.mp4");
             File.WriteAllBytes(path, MinimalMp4());
             var uploader = members[index % members.Count];
-            uploaded.Add(Run(CommunityApiClient.UploadVideoAsync(uploader, VideoTitles[index], concerts.FirstOrDefault()?.Id, path, aiConsent: false)));
+            uploaded.Add(Run(CommunityApiClient.UploadVideoAsync(uploader, VideoTitles[index], concerts.Count == 0 || index == 3 ? null : concerts[index % concerts.Count].Id, path, aiConsent: false)));
         }
         log($"{uploaded.Count} örnek video yüklendi.");
 
