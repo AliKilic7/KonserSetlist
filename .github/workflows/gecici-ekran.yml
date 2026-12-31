@@ -29,8 +29,21 @@ jobs:
       - run: dotnet restore Backend/KonserSetlist.Api.csproj
       - run: dotnet build CalBakalim.csproj
       - run: dotnet build tools/EkranTuru/EkranTuru.csproj
-      - run: dotnet run --no-build --project tools/EkranTuru -- --cikti tur --yalniz ${{ matrix.set }} --sayfa videolar
-        timeout-minutes: 5
+      - shell: powershell
+        timeout-minutes: 4
+        run: |
+          New-Item -ItemType Directory -Force tur | Out-Null
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $exe = (Get-ChildItem tools/EkranTuru/bin -Recurse -Filter EkranTuru.exe | Select-Object -First 1).FullName
+          $p = Start-Process $exe -ArgumentList '--cikti','tur','--yalniz','${{ matrix.set }}','--sayfa','videolar' -PassThru -RedirectStandardOutput tur/log.txt -RedirectStandardError tur/err.txt
+          for ($i = 0; $i -lt 60 -and -not $p.HasExited; $i++) {
+            Start-Sleep 2; $p.Refresh()
+            if ($i -in 5,20,50) { $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $m = New-Object System.Drawing.Bitmap $b.Width,$b.Height; $g = [System.Drawing.Graphics]::FromImage($m); $g.CopyFromScreen(0,0,0,0,$m.Size); $m.Save("$pwd/tur/masaustu-$i.png") }
+            if ($p.MainWindowTitle) { Add-Content tur/pencere.txt $p.MainWindowTitle }
+            if ($p.MainWindowTitle -match 'Trial|DevExpress') { $p.CloseMainWindow() | Out-Null }
+          }
+          if (-not $p.HasExited) { $p.Kill() }
+          Get-Content tur/log.txt, tur/err.txt
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "tur-${{ matrix.set }}", path: tur, retention-days: 1 }
