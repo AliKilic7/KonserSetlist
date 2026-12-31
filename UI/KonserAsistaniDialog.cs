@@ -32,8 +32,6 @@ internal sealed class KonserAsistaniDialog : XtraForm
         foreach (var text in HazirSorular)
         {
             var button = SayfaDuzeni.Ikincil(new SimpleButton { Text = text });
-            button.Appearance.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Near;
-            button.Appearance.Options.UseTextOptions = true;
             button.Click += async (_, _) => await SorAsync(text);
             _ready.Add(button);
             stack.Ekle(button, SayfaDuzeni.Bosluk1, SayfaDuzeni.IkincilButonYuksekligi);

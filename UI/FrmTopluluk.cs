@@ -46,14 +46,13 @@ internal sealed class FrmTopluluk : XtraForm
         AutoScaleMode = AutoScaleMode.Font;
         BackColor = Color.White;
 
-        var share = SayfaDuzeni.Birincil(new SimpleButton { Text = "Video paylaş", Width = 160 });
+        var share = SayfaDuzeni.Birincil(new SimpleButton { Text = "Video paylaş", Width = 144 });
         UiTheme.SetSvgIcon(share, "svgimages/outlook%20inspired/glyph_video.svg", new Size(16, 16), ImageLocation.MiddleLeft);
         share.Click += async (_, _) => await VideoPaylasAsync();
-        var assistant = SayfaDuzeni.Ikincil(new SimpleButton { Text = "Konser asistanı", Width = 176 });
-        UiTheme.SetSvgIcon(assistant, "svgimages/icon%20builder/actions_comment.svg", new Size(16, 16), ImageLocation.MiddleLeft);
+        var assistant = SayfaDuzeni.Ikincil(new SimpleButton { Text = "Konser asistanı", Width = 144 });
         assistant.Click += (_, _) => AsistaniAc();
         // Members whose group was approved go to its panel; everyone else can apply.
-        var group = SayfaDuzeni.Ikincil(new SimpleButton { Text = "Grup başvurusu", Width = 176, ToolTip = "Sanatçı veya grubunu Çal Bakalım'a eklemek için başvur" });
+        var group = SayfaDuzeni.Ikincil(new SimpleButton { Text = "Grup başvurusu", Width = 144, ToolTip = "Sanatçı veya grubunu Çal Bakalım'a eklemek için başvur" });
         if (_session is { IsExpired: false, SanatciAdi: { } groupName })
         {
             group.Text = $"Grubum: {(groupName.Length > 20 ? groupName[..19] + "…" : groupName)}";
@@ -62,7 +61,6 @@ internal sealed class FrmTopluluk : XtraForm
             group.Click += (_, _) => GrupPaneliIstendi?.Invoke();
         }
         else group.Click += async (_, _) => await GrupBasvurusuAsync();
-        UiTheme.SetSvgIcon(group, "svgimages/business%20objects/bo_user.svg", new Size(16, 16), ImageLocation.MiddleLeft);
         var top = SayfaDuzeni.BaslikBandi("Topluluk", "Konser videoları",
             "Sahneden anları izle, beğen ve kendi videonu paylaş.", group, assistant, share);
 
@@ -267,7 +265,8 @@ internal sealed class FrmTopluluk : XtraForm
     }
 
     private int KartYuksekligi(int width) => AfisYuksekligi(width) + SayfaDuzeni.Olcekle(_feed, 16 + 20 + 4 + 56 + 4 + 20 + 16 + 40 + 16);
-    private static int AfisYuksekligi(int width) => width * 9 / 16;
+    /// <summary>16:9, but flatter in short windows so the title and buttons of the first row stay visible.</summary>
+    private int AfisYuksekligi(int width) => Math.Min(width * 9 / 16, Math.Max(SayfaDuzeni.Olcekle(_feed, 144), _feed.Height * 42 / 100));
 
     private GlassCardPanel KartOlustur(CommunityVideo video)
     {

@@ -5,7 +5,7 @@ using DevExpress.XtraEditors;
 namespace KonserSetlist.UI;
 
 /// <summary>
-/// 16:9 cover of a video card: a crop of the app's concert photo, the artist's
+/// Cover of a video card: a crop of the app's concert photo, the artist's
 /// name and a play badge. Clicking it plays the video.
 /// </summary>
 internal sealed class VideoAfisi : PanelControl
@@ -43,7 +43,13 @@ internal sealed class VideoAfisi : PanelControl
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.InterpolationMode = InterpolationMode.HighQualityBilinear;
         using (var background = new SolidBrush(Color.FromArgb(28, 28, 28))) g.FillRectangle(background, bounds);
-        if (_kapak is not null) g.DrawImage(_kapak, bounds);
+        if (_kapak is not null)
+        {
+            // Fill the cover without stretching: short windows use a flatter cover than 16:9.
+            var zoom = Math.Max(bounds.Width / (float)_kapak.Width, bounds.Height / (float)_kapak.Height);
+            float width = bounds.Width / zoom, height = bounds.Height / zoom;
+            g.DrawImage(_kapak, bounds, (_kapak.Width - width) / 2, (_kapak.Height - height) / 2, width, height, GraphicsUnit.Pixel);
+        }
 
         // The scrim keeps the white name readable on the bright stage crops.
         var scrim = new Rectangle(0, bounds.Height / 2, bounds.Width, bounds.Height - bounds.Height / 2);
