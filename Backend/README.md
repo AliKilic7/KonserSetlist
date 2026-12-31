@@ -41,6 +41,9 @@ Grup hesabı açılırken API sunucusu geçici ilk giriş parolasını SMTP ile 
 - `POST /api/artists/login-by-email`
 - `GET /api/artist/me`, `POST /api/artist/password`, `GET /api/artist/dashboard`, `POST /api/artist/ai/setlist-order`, `POST /api/artist/ai/cover-suggestions`
 - `POST /api/tickets/validate` (isteğe bağlı `concertId`: QR'daki konserle eşleşmeyen bilet reddedilir), `POST /api/votes`
+- `GET /`: web sürümü (`wwwroot/index.html`, `wwwroot/app`). Ana sayfa, topluluk, sanatçı ve admin panellerini mevcut uçlarla sunar; satır içi betik/stil kullanmaz.
+- `GET /api/community/concerts`: herkese açık konser listesi (mekan, setlist limiti ve oylamanın açık olup olmadığı dahil).
+- `GET /api/artist/concerts/{id}/ranking`: oturumdaki sanatçının konseri için canlı oy sıralaması (salt okunur; masaüstündeki `SetlistYoneticisi` kurallarıyla).
 - `GET /oy/?konser={id}`: telefon tarayıcısı için seyirci oylama sayfası (`wwwroot/oy`). Satır içi betik/stil kullanmaz, katı CSP ile sunulur ve seri numarasını tarayıcıda saklamaz.
 - `POST /api/tickets/ai/video-titles`, `POST /api/tickets/ai/song-suggestions`, `POST /api/tickets/videos`
 - `POST /api/members/register`, `POST /api/members/login`, `POST /api/members/logout`

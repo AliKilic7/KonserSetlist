@@ -195,7 +195,7 @@ app.UseStaticFiles(new StaticFileOptions
         headers.XContentTypeOptions = "nosniff";
         headers["Referrer-Policy"] = "no-referrer";
         headers["X-Frame-Options"] = "DENY";
-        headers.ContentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+        headers.ContentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
     }
 });
 
@@ -455,6 +455,41 @@ artistApi.MapGet("/dashboard", async (HttpContext context, CancellationToken can
             OySayisi = db.Oylar.Count(vote => vote.KonserId == x.Id)
         }).ToListAsync(cancellationToken);
     return Results.Ok(new { concerts });
+});
+
+// Web sanatçı paneli için salt okunur canlı oy sıralaması; masaüstündeki SetlistYoneticisi kurallarını (eşitlik bozma, hariç tutulan şarkılar, kesinleşmiş liste) aynen kullanır.
+artistApi.MapGet("/concerts/{id:int}/ranking", async (int id, HttpContext context, CancellationToken cancellationToken) =>
+{
+    var artistId = (int)context.Items["artist-id"]!;
+    await using var db = new KonserDbContext(dbOptions);
+    var concert = await db.Konserler.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.SanatciId == artistId, cancellationToken);
+    if (concert is null) return Results.NotFound(new { message = "Konser bulunamadı." });
+    var setlist = new SetlistYoneticisi(db);
+    var candidates = setlist.SetlistAdaylariniGetir(concert);
+    var setlistIds = setlist.DinamikSetlistGetir(concert).Select(song => song.Id).ToList();
+    var finalized = await db.KesinlesmisSetlistSarkilari.AsNoTracking().AnyAsync(x => x.KonserId == concert.Id, cancellationToken);
+    return Results.Ok(new
+    {
+        concert.Id,
+        concert.KonserAdi,
+        concert.Mekan,
+        concert.KonserTarihi,
+        concert.MaxSetlistSarkiSayisi,
+        votingStatus = OylamaZamanPenceresi.DurumOzetGetir(concert, DateTime.UtcNow),
+        finalized,
+        setlist = setlistIds,
+        songs = candidates.Select(item => new
+        {
+            item.Sarki.Id,
+            item.Sarki.Ad,
+            item.Sarki.Tur,
+            item.Sarki.SureSaniye,
+            votes = item.Oy,
+            pastVotes = item.GecmisOy,
+            included = item.Dahil,
+            inSetlist = setlistIds.Contains(item.Sarki.Id)
+        })
+    });
 });
 
 // Oturum geçerli olsa bile hesap pasifleştirilmişse ya da silinmişse erişim hemen kesilir.
