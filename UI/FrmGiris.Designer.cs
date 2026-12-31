@@ -1,4 +1,3 @@
-using DevExpress.XtraEditors;
 
 namespace KonserSetlist.UI;
 
@@ -9,7 +8,7 @@ partial class FrmGiris
     private LabelControl liveConcertSummary = null!;
     private PanelControl contentHost = null!, navBar = null!;
     private SimpleButton backBtn = null!, forwardBtn = null!, adminBtn = null!, memberBtn = null!, themeBtn = null!;
-    private DevExpress.XtraEditors.PictureEdit brandLogo = null!;
+    private PictureEdit brandLogo = null!;
     private KonserArkaPlanPanel homePage = null!;
     private PanelControl homeLayout = null!;
     private TemaKaydirmaCubugu homeScrollBar = null!;
@@ -25,9 +24,9 @@ partial class FrmGiris
         Font = new Font("Segoe UI", 10F);
         BackColor = Color.FromArgb(9, 12, 27);
 
-        contentHost = new PanelControl { Dock = DockStyle.Fill, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
+        contentHost = new PanelControl { Dock = DockStyle.Fill, BorderStyle = BorderStyles.NoBorder };
         homePage = new KonserArkaPlanPanel { Dock = DockStyle.Fill, AutoScroll = false };
-        homeLayout = new PanelControl { Location = Point.Empty, Size = new Size(1160, 1080), BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
+        homeLayout = new PanelControl { Location = Point.Empty, Size = new Size(1160, 1080), BorderStyle = BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
         homeLayout.Appearance.Options.UseBackColor = true;
         homeScrollBar = new TemaKaydirmaCubugu { Dock = DockStyle.Right, Visible = false };
         homePage.Controls.Add(homeLayout);
@@ -39,7 +38,7 @@ partial class FrmGiris
         {
             Dock = DockStyle.Top,
             Height = 56,
-            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+            BorderStyle = BorderStyles.NoBorder,
             Appearance = { BackColor = UiTheme.Background }
         };
         navBar.Appearance.Options.UseBackColor = true;
@@ -50,7 +49,7 @@ partial class FrmGiris
             Enabled = false,
             Appearance = { BackColor = Color.FromArgb(45, 40, 68), ForeColor = Color.White }
         };
-        UiTheme.SetSvgIcon(backBtn, "svgimages/arrows/prev.svg", new Size(20, 20));
+        UiTheme.SetSvgIcon(backBtn, "prev.svg", new Size(20, 20));
         backBtn.Appearance.Options.UseBackColor = true;
         backBtn.Appearance.Options.UseForeColor = true;
         backBtn.Padding = Padding.Empty;
@@ -61,18 +60,18 @@ partial class FrmGiris
             Enabled = false,
             Appearance = { BackColor = Color.FromArgb(45, 40, 68), ForeColor = Color.White }
         };
-        UiTheme.SetSvgIcon(forwardBtn, "svgimages/arrows/next.svg", new Size(20, 20));
+        UiTheme.SetSvgIcon(forwardBtn, "next.svg", new Size(20, 20));
         forwardBtn.Appearance.Options.UseBackColor = true;
         forwardBtn.Appearance.Options.UseForeColor = true;
         forwardBtn.Padding = Padding.Empty;
-        brandLogo = new DevExpress.XtraEditors.PictureEdit
+        brandLogo = new PictureEdit
         {
             Location = new Point(120, 12),
             Size = new Size(114, 32),
             BackColor = UiTheme.Background,
             Padding = Padding.Empty,
             Image = Image.FromFile(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "brand-wordmark.png")),
-            Properties = { SizeMode = DevExpress.XtraEditors.Controls.PictureSizeMode.Zoom, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder }
+            Properties = { SizeMode = PictureSizeMode.Zoom, BorderStyle = BorderStyles.NoBorder }
         };
         brandLogo.Cursor = Cursors.Hand;
         brandLogo.TabStop = true;
@@ -196,7 +195,7 @@ partial class FrmGiris
         {
             Location = new Point(32, 140),
             Size = new Size(376, 136),
-            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+            BorderStyle = BorderStyles.NoBorder,
             Appearance = { BackColor = Color.Transparent }
         };
         liveConcerts.Appearance.Options.UseBackColor = true;
@@ -232,7 +231,7 @@ partial class FrmGiris
         asistanBtn.Appearance.Options.UseBackColor = true;
         asistanBtn.Appearance.Options.UseForeColor = true;
         asistanBtn.Appearance.Options.UseFont = true;
-        UiTheme.SetSvgIcon(asistanBtn, "svgimages/miscellaneous/ai.svg", new Size(16, 16), ImageLocation.MiddleLeft);
+        UiTheme.SetSvgIcon(asistanBtn, "ai.svg", new Size(16, 16), ImageLocation.MiddleLeft);
         var footnote = new LabelControl
         {
             Text = "BİLETİNLE KATIL  ·  HER BİLETLE TEK OY",
@@ -268,7 +267,7 @@ partial class FrmGiris
             Name = "upcomingConcerts",
             Location = new Point(48, 784),
             Size = new Size(1064, 240),
-            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+            BorderStyle = BorderStyles.NoBorder,
             Appearance = { BackColor = Color.Transparent }
         };
         upcomingConcerts.Appearance.Options.UseBackColor = true;

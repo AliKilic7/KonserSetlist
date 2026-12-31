@@ -1,5 +1,4 @@
 using System.Drawing.Drawing2D;
-using DevExpress.XtraEditors;
 
 namespace KonserSetlist.UI;
 
@@ -20,9 +19,7 @@ internal sealed class TemaKaydirmaCubugu : PanelControl
     public TemaKaydirmaCubugu()
     {
         Width = 16;
-        BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
-        LookAndFeel.UseDefaultLookAndFeel = false;
-        LookAndFeel.Style = DevExpress.LookAndFeel.LookAndFeelStyle.Flat;
+        BorderStyle = BorderStyles.NoBorder;
         Appearance.Options.UseBackColor = true;
         TabStop = true;
         Cursor = Cursors.Hand;

@@ -1,8 +1,7 @@
-using DevExpress.XtraEditors;
 
 namespace KonserSetlist.UI;
 
-internal sealed class FrmUyeGirisi : XtraForm
+internal sealed class FrmUyeGirisi : KonserForm
 {
     private readonly TextEdit _email = new();
     private readonly TextEdit _password = new SifreAlani();
@@ -19,7 +18,7 @@ internal sealed class FrmUyeGirisi : XtraForm
     private readonly bool _asistanIcin;
 
     [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-    public Action<XtraForm>? NavigateToPage { get; set; }
+    public Action<KonserForm>? NavigateToPage { get; set; }
     [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Action? BackRequested { get; set; }
     [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -58,13 +57,12 @@ internal sealed class FrmUyeGirisi : XtraForm
             text.Appearance.ForeColor = Color.FromArgb(104, 104, 104);
             text.Appearance.Options.UseFont = true;
             text.Appearance.Options.UseForeColor = true;
-            text.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
+            text.Appearance.TextOptions.WordWrap = WordWrap.Wrap;
             text.Appearance.Options.UseTextOptions = true;
         }
 
         _email.Properties.MaxLength = 254;
         _email.Properties.NullValuePrompt = "ornek@eposta.com";
-        _email.Properties.NullValuePromptShowForEmptyValue = true;
         _password.Properties.MaxLength = 128;
         _confirm.Properties.MaxLength = 128;
         _confirmLabel = SayfaDuzeni.AlanEtiketi("Parolayı tekrar yaz");
@@ -84,7 +82,7 @@ internal sealed class FrmUyeGirisi : XtraForm
             .Ekle(_toggle, SayfaDuzeni.Bosluk1, SayfaDuzeni.IkincilButonYuksekligi);
 
         var canvas = new KonserArkaPlanPanel { Dock = DockStyle.Fill };
-        var host = new PanelControl { Dock = DockStyle.Fill, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
+        var host = new PanelControl { Dock = DockStyle.Fill, BorderStyle = BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
         canvas.Controls.Add(host);
         Controls.Add(canvas);
         SetMode(false);

@@ -1,8 +1,7 @@
-using DevExpress.XtraEditors;
 
 namespace KonserSetlist.UI;
 
-internal sealed class FrmUyeProfili : XtraForm
+internal sealed class FrmUyeProfili : KonserForm
 {
     [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Action? BackRequested { get; set; }
@@ -29,9 +28,9 @@ internal sealed class FrmUyeProfili : XtraForm
         var card = new GlassCardPanel { Size = new Size(480, 200) };
         var light = new SimpleButton { Text = "Açık tema" };
         var dark = new SimpleButton { Text = "Koyu tema" };
-        UiTheme.SetSvgIcon(light, "svgimages/icon%20builder/weather_sunny.svg", new Size(16, 16), ImageLocation.MiddleLeft);
-        UiTheme.SetSvgIcon(dark, "svgimages/icon%20builder/weather_moon.svg", new Size(16, 16), ImageLocation.MiddleLeft);
-        var choices = new PanelControl { BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
+        UiTheme.SetSvgIcon(light, "weather_sunny.svg", new Size(16, 16), ImageLocation.MiddleLeft);
+        UiTheme.SetSvgIcon(dark, "weather_moon.svg", new Size(16, 16), ImageLocation.MiddleLeft);
+        var choices = new PanelControl { BorderStyle = BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
         choices.Controls.AddRange([light, dark]);
         choices.Resize += (_, _) =>
         {
@@ -62,7 +61,7 @@ internal sealed class FrmUyeProfili : XtraForm
         // First card on the page: members apply here to get an artist / band account.
         var applicationCard = new GlassCardPanel { Size = new Size(480, 200) };
         var application = SayfaDuzeni.Birincil(new SimpleButton { Text = session.SanatciAdi is null ? "Sanatçı / grup hesabı için başvur" : "Sanatçı paneline git" });
-        UiTheme.SetSvgIcon(application, "svgimages/business%20objects/bo_user.svg", new Size(16, 16), ImageLocation.MiddleLeft);
+        UiTheme.SetSvgIcon(application, "bo_user.svg", new Size(16, 16), ImageLocation.MiddleLeft);
         new DikeyYigin(applicationCard)
             .Ekle(SayfaDuzeni.Baslik("Sanatçı / grup hesabı", SayfaDuzeni.BolumBasligiYazisi))
             .Ekle(SayfaDuzeni.Aciklama(session.SanatciAdi is { } groupName

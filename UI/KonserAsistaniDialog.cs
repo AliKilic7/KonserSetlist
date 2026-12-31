@@ -1,9 +1,8 @@
-using DevExpress.XtraEditors;
 
 namespace KonserSetlist.UI;
 
 /// <summary>Concert assistant in its own window, opened from the home page.</summary>
-internal sealed class KonserAsistaniDialog : XtraForm
+internal sealed class KonserAsistaniDialog : KonserForm
 {
     private static readonly string[] HazirSorular =
         ["Bu ay hangi konsere gitmeliyim?", "Duman konserinde hangi şarkılar çalınır?", "maNga'nın en sevilen şarkıları hangileri?"];
@@ -21,7 +20,6 @@ internal sealed class KonserAsistaniDialog : XtraForm
         _conversation.Text = "Konserler ve şarkılar hakkında soru sorabilirsin.";
         _question.Properties.MaxLength = 800;
         _question.Properties.NullValuePrompt = "Sorunu yaz…";
-        _question.Properties.NullValuePromptShowForEmptyValue = true;
         SayfaDuzeni.Birincil(_send);
         _send.Click += async (_, _) => await SorAsync(_question.Text?.Trim() ?? "");
         var close = SayfaDuzeni.Ikincil(new SimpleButton { Text = "Kapat", Width = 112, DialogResult = DialogResult.Cancel });

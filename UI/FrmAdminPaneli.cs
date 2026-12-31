@@ -1,6 +1,3 @@
-using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Views.Grid;
 using KonserSetlist.Business;
 using KonserSetlist.DataAccess;
 using Microsoft.Data.Sqlite;
@@ -8,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KonserSetlist.UI;
 
-public sealed class FrmAdminPaneli : XtraForm
+public sealed class FrmAdminPaneli : KonserForm
 {
     private readonly AdminOturumu _session;
     private readonly DbContextOptions<KonserDbContext> _options;
@@ -31,7 +28,7 @@ public sealed class FrmAdminPaneli : XtraForm
     [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Action? BackRequested { get; set; }
     [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-    public Action<XtraForm>? NavigateToPage { get; set; }
+    public Action<KonserForm>? NavigateToPage { get; set; }
 
     internal FrmAdminPaneli(AdminOturumu session, DbContextOptions<KonserDbContext> options)
     {
@@ -44,22 +41,22 @@ public sealed class FrmAdminPaneli : XtraForm
         Font = new Font("Segoe UI", 10F);
 
         // Header: same band as every content page; only account-level actions live here.
-        _accounts = CreateButton("Hesaplar ve başvurular", 208, "svgimages/business%20objects/bo_user.svg", primary: false);
-        _backup = CreateButton("Şifreli yedek", 160, "svgimages/export/export.svg", primary: false);
-        _logout = CreateButton("Çıkış", 104, "svgimages/outlook%20inspired/close.svg", primary: false);
+        _accounts = CreateButton("Hesaplar ve başvurular", 208, "bo_user.svg", primary: false);
+        _backup = CreateButton("Şifreli yedek", 160, "export.svg", primary: false);
+        _logout = CreateButton("Çıkış", 104, "close.svg", primary: false);
         var header = SayfaDuzeni.BaslikBandi("Yönetim", "Admin merkezi", $"{session.Eposta} · Sanatçı / grup hesapları, başvurular ve AI yardımcı", _accounts, _backup, _logout);
 
         var body = new KonserArkaPlanPanel { Dock = DockStyle.Fill, Padding = new Padding(48, 16, 48, 24) };
-        var tabs = new DevExpress.XtraTab.XtraTabControl { Dock = DockStyle.Fill };
-        var groupsPage = new DevExpress.XtraTab.XtraTabPage { Text = "Grup hesapları", Padding = new Padding(0, 16, 0, 0) };
-        var aiPage = new DevExpress.XtraTab.XtraTabPage { Text = "AI ve inceleme", Padding = new Padding(0, 16, 0, 0) };
+        var tabs = new SekmeControl { Dock = DockStyle.Fill };
+        var groupsPage = new SekmePage { Text = "Grup hesapları", Padding = new Padding(0, 16, 0, 0) };
+        var aiPage = new SekmePage { Text = "AI ve inceleme", Padding = new Padding(0, 16, 0, 0) };
         tabs.TabPages.AddRange([groupsPage, aiPage]);
 
         // Groups tab: toolbar (refresh + primary create) above the grid card.
-        var groupsToolbar = new PanelControl { Dock = DockStyle.Top, Height = 56, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
+        var groupsToolbar = new PanelControl { Dock = DockStyle.Top, Height = 56, BorderStyle = BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
         var groupsTitle = SayfaDuzeni.Baslik("Gruplar ve konser hareketleri", SayfaDuzeni.BolumBasligiYazisi);
-        _refresh = CreateButton("Verileri yenile", 160, "svgimages/icon%20builder/actions_refresh.svg", primary: false);
-        _addGroup = CreateButton("Grup hesabı oluştur", 200, "svgimages/icon%20builder/actions_add.svg", primary: true);
+        _refresh = CreateButton("Verileri yenile", 160, "actions_refresh.svg", primary: false);
+        _addGroup = CreateButton("Grup hesabı oluştur", 200, "actions_add.svg", primary: true);
         groupsToolbar.Controls.AddRange([groupsTitle, _refresh, _addGroup]);
         groupsToolbar.Resize += (_, _) =>
         {
@@ -71,12 +68,10 @@ public sealed class FrmAdminPaneli : XtraForm
         _grid = new GridControl { Dock = DockStyle.Fill };
         _view = new GridView(_grid)
         {
-            OptionsView = { ShowGroupPanel = false, ShowIndicator = false, ShowVerticalLines = DevExpress.Utils.DefaultBoolean.False },
             OptionsBehavior = { Editable = false, ReadOnly = true },
             RowHeight = 40
         };
         _grid.MainView = _view;
-        _grid.ViewCollection.Add(_view);
         // Row/header colors come from UiTheme.StyleGrid.
         var gridCard = new GlassCardPanel { Dock = DockStyle.Fill, Padding = new Padding(16) };
         gridCard.Controls.Add(_grid);
@@ -84,10 +79,10 @@ public sealed class FrmAdminPaneli : XtraForm
         groupsPage.Controls.Add(groupsToolbar);
 
         // AI tab: review shortcuts, status summary and the assistant chat.
-        var aiToolbar = new PanelControl { Dock = DockStyle.Top, Height = 56, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
-        _review = CreateButton("AI ve başvuru inceleme", 232, "svgimages/miscellaneous/ai.svg", primary: true);
+        var aiToolbar = new PanelControl { Dock = DockStyle.Top, Height = 56, BorderStyle = BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
+        _review = CreateButton("AI ve başvuru inceleme", 232, "ai.svg", primary: true);
         _review.Click += (_, _) => NavigateToPage?.Invoke(new FrmAdminAiInceleme(_session));
-        _ai = CreateButton("AI durum özeti", 176, "svgimages/miscellaneous/ai.svg", primary: false);
+        _ai = CreateButton("AI durum özeti", 176, "ai.svg", primary: false);
         aiToolbar.Controls.AddRange([_review, _ai]);
         aiToolbar.Resize += (_, _) =>
         {
@@ -100,9 +95,9 @@ public sealed class FrmAdminPaneli : XtraForm
             Dock = DockStyle.Top,
             Height = 160,
             Visible = false,
-            Properties = { ReadOnly = true, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.Simple }
+            Properties = { ReadOnly = true, BorderStyle = BorderStyles.Simple }
         };
-        var aiOutputGap = new PanelControl { Dock = DockStyle.Top, Height = 16, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
+        var aiOutputGap = new PanelControl { Dock = DockStyle.Top, Height = 16, BorderStyle = BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
         _aiOutput.VisibleChanged += (_, _) => aiOutputGap.Visible = _aiOutput.Visible;
         aiOutputGap.Visible = false;
 
@@ -117,8 +112,8 @@ public sealed class FrmAdminPaneli : XtraForm
         var promptButtons = quickPrompts.Select(prompt =>
         {
             var button = SayfaDuzeni.Ikincil(new SimpleButton { Text = prompt });
-            button.Appearance.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Near;
-            button.Appearance.TextOptions.Trimming = DevExpress.Utils.Trimming.EllipsisCharacter;
+            button.Appearance.TextOptions.HAlignment = HorzAlignment.Near;
+            button.Appearance.TextOptions.Trimming = Trimming.EllipsisCharacter;
             button.Appearance.Options.UseTextOptions = true;
             button.ToolTip = prompt;
             button.Click += async (_, _) => await AdminSohbetGonderAsync(prompt);
@@ -127,7 +122,6 @@ public sealed class FrmAdminPaneli : XtraForm
         _chatHistory.Properties.ReadOnly = true;
         _chatHistory.Text = "AI önerileri danışma niteliğindedir. Moderasyon kararını admin verir.";
         _chatInput.Properties.NullValuePrompt = "Sorunu yaz…";
-        _chatInput.Properties.NullValuePromptShowForEmptyValue = true;
         _chatInput.Properties.MaxLength = 1000;
         _chatSend.Text = "Gönder";
         SayfaDuzeni.Birincil(_chatSend);
@@ -182,7 +176,6 @@ public sealed class FrmAdminPaneli : XtraForm
         if (primary) SayfaDuzeni.Birincil(button);
         else SayfaDuzeni.Ikincil(button);
         UiTheme.SetSvgIcon(button, svg, new Size(16, 16), ImageLocation.MiddleLeft);
-        button.ImageOptions.ImageToTextAlignment = ImageAlignToText.LeftCenter;
         return button;
     }
 

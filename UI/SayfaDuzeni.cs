@@ -1,4 +1,3 @@
-using DevExpress.XtraEditors;
 
 namespace KonserSetlist.UI;
 
@@ -59,9 +58,9 @@ internal static class SayfaDuzeni
         };
         label.Appearance.Options.UseFont = true;
         label.Appearance.Options.UseForeColor = true;
-        label.Appearance.TextOptions.WordWrap = wrap ? DevExpress.Utils.WordWrap.Wrap : DevExpress.Utils.WordWrap.NoWrap;
-        label.Appearance.TextOptions.Trimming = DevExpress.Utils.Trimming.EllipsisCharacter;
-        label.Appearance.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Top;
+        label.Appearance.TextOptions.WordWrap = wrap ? WordWrap.Wrap : WordWrap.NoWrap;
+        label.Appearance.TextOptions.Trimming = Trimming.EllipsisCharacter;
+        label.Appearance.TextOptions.VAlignment = VertAlignment.Top;
         label.Appearance.Options.UseTextOptions = true;
         return label;
     }
@@ -113,7 +112,7 @@ internal static class SayfaDuzeni
         {
             Dock = DockStyle.Top,
             Height = IkincilButonYuksekligi + bottomGap,
-            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+            BorderStyle = BorderStyles.NoBorder,
             Appearance = { BackColor = Color.Transparent }
         };
         row.Controls.AddRange(left);
@@ -174,9 +173,9 @@ internal static class SayfaDuzeni
     /// logical px. On short windows the page scrolls instead of squeezing the
     /// grid to nothing.
     /// </summary>
-    public static XtraScrollableControl KaydirilabilirGovde(Control content, int fillMinimum)
+    public static KaydirmaControl KaydirilabilirGovde(Control content, int fillMinimum)
     {
-        var host = new XtraScrollableControl { Dock = DockStyle.Fill, AlwaysScrollActiveControlIntoView = false };
+        var host = new KaydirmaControl { Dock = DockStyle.Fill, AlwaysScrollActiveControlIntoView = false };
         host.Appearance.BackColor = Color.Transparent;
         host.Appearance.Options.UseBackColor = true;
         content.Dock = DockStyle.None;
@@ -231,7 +230,7 @@ internal static class SayfaDuzeni
             Name = "sayfaBasligi",
             Dock = DockStyle.Top,
             Height = 136,
-            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+            BorderStyle = BorderStyles.NoBorder,
             // Transparent → UiTheme gives it the page canvas colour (cream / anthracite).
             Appearance = { BackColor = Color.Transparent }
         };
@@ -243,7 +242,7 @@ internal static class SayfaDuzeni
         {
             Dock = DockStyle.Bottom,
             Height = 1,
-            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+            BorderStyle = BorderStyles.NoBorder,
             Appearance = { BackColor = Color.FromArgb(229, 229, 229) }
         };
         rule.Appearance.Options.UseBackColor = true;
@@ -306,7 +305,7 @@ internal static class SayfaDuzeni
     public static void KimlikDuzeni(PanelControl host, LabelControl eyebrow, LabelControl title, LabelControl info, GlassCardPanel card, Action? relayoutCard = null)
     {
         title.Appearance.Font = GorunumYazisi;
-        title.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
+        title.Appearance.TextOptions.WordWrap = WordWrap.Wrap;
         host.Controls.AddRange([eyebrow, title, info, card]);
         var lastCardHeight = card.Height;
 
@@ -410,7 +409,7 @@ internal sealed class DikeyYigin
             if (!first) y += S(gap);
             first = false;
             var h = height is int fixedHeight ? S(fixedHeight)
-                : control is LabelControl label && label.Appearance.TextOptions.WordWrap == DevExpress.Utils.WordWrap.Wrap
+                : control is LabelControl label && label.Appearance.TextOptions.WordWrap == WordWrap.Wrap
                     ? SayfaDuzeni.MetinYuksekligi(label, width)
                     : control is LabelControl single ? (int)Math.Ceiling(single.Appearance.Font.GetHeight()) + S(4)
                     : control.Height;

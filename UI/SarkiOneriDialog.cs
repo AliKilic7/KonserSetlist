@@ -1,10 +1,7 @@
-using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Views.Grid;
 
 namespace KonserSetlist.UI;
 
-internal sealed class SarkiOneriDialog : XtraForm
+internal sealed class SarkiOneriDialog : KonserForm
 {
     private sealed record SuggestionRow(int Id, string Sarki, string Neden);
     private readonly GridView _view;
@@ -22,9 +19,8 @@ internal sealed class SarkiOneriDialog : XtraForm
         heading.Dock = DockStyle.Top;
         heading.Height = 48;
         var grid = new GridControl { Dock = DockStyle.Fill, DataSource = suggestions.Select(item => new SuggestionRow(item.Id, songNames.GetValueOrDefault(item.Id, "Repertuvar şarkısı"), item.Reason)).ToList() };
-        _view = new GridView(grid) { OptionsView = { ShowGroupPanel = false, ShowIndicator = false, ShowVerticalLines = DevExpress.Utils.DefaultBoolean.False, RowAutoHeight = true }, OptionsBehavior = { Editable = false, ReadOnly = true } };
+        _view = new GridView(grid) { OptionsView = { RowAutoHeight = true }, OptionsBehavior = { Editable = false, ReadOnly = true } };
         grid.MainView = _view;
-        grid.ViewCollection.Add(_view);
         // Explicit columns: auto-populated ones showed the raw "Id" and "Sarki"
         // headers. The Id stays on the row object for the "Seçime ekle" action.
         _view.OptionsBehavior.AutoPopulateColumns = false;
@@ -33,15 +29,13 @@ internal sealed class SarkiOneriDialog : XtraForm
         var reason = _view.Columns.AddVisible(nameof(SuggestionRow.Neden), "Neden");
         reason.Width = 360;
         // Reasons are full sentences: wrap them instead of cutting with "…".
-        var wrap = new DevExpress.XtraEditors.Repository.RepositoryItemMemoEdit { WordWrap = true };
-        grid.RepositoryItems.Add(wrap);
-        reason.ColumnEdit = wrap;
+        reason.SatirlaraBol = true;
         _view.OptionsView.ColumnAutoWidth = true;
         var close = SayfaDuzeni.Ikincil(new SimpleButton { Text = "Kapat", Width = 112, DialogResult = DialogResult.Cancel });
         var choose = SayfaDuzeni.Birincil(new SimpleButton { Text = "Seçime ekle", Width = 152 });
         var footer = SayfaDuzeni.AracCubugu([], [close, choose], bottomGap: 0);
         footer.Dock = DockStyle.Bottom;
-        var gap = new PanelControl { Dock = DockStyle.Bottom, Height = 24, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
+        var gap = new PanelControl { Dock = DockStyle.Bottom, Height = 24, BorderStyle = BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
         choose.Click += (_, _) =>
         {
             var row = _view.GetFocusedRow() as SuggestionRow;

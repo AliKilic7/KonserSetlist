@@ -1,11 +1,7 @@
-using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Views.Grid;
-using DevExpress.XtraTab;
 
 namespace KonserSetlist.UI;
 
-internal sealed class FrmAdminHesapYonetimi : XtraForm
+internal sealed class FrmAdminHesapYonetimi : KonserForm
 {
     private readonly AdminOturumu _session;
     private readonly GridControl _admins;
@@ -33,14 +29,14 @@ internal sealed class FrmAdminHesapYonetimi : XtraForm
         var header = SayfaDuzeni.BaslikBandi("Yönetim", "Hesaplar ve başvurular",
             "Kullanıcı e-posta adreslerini, adminleri ve sanatçı başvurularını yönetin.");
 
-        var tabs = new XtraTabControl { Dock = DockStyle.Fill };
-        var adminTab = new XtraTabPage { Text = "Admin hesapları", Padding = new Padding(0, 16, 0, 0) };
-        var memberTab = new XtraTabPage { Text = "Kayıtlı kullanıcılar", Padding = new Padding(0, 16, 0, 0) };
-        var applicationTab = new XtraTabPage { Text = "Sanatçı / grup başvuruları", Padding = new Padding(0, 16, 0, 0) };
+        var tabs = new SekmeControl { Dock = DockStyle.Fill };
+        var adminTab = new SekmePage { Text = "Admin hesapları", Padding = new Padding(0, 16, 0, 0) };
+        var memberTab = new SekmePage { Text = "Kayıtlı kullanıcılar", Padding = new Padding(0, 16, 0, 0) };
+        var applicationTab = new SekmePage { Text = "Sanatçı / grup başvuruları", Padding = new Padding(0, 16, 0, 0) };
 
         (_admins, _adminView) = CreateGrid();
-        var refreshAdmins = CreateButton("Adminleri yenile", 168, "svgimages/icon%20builder/actions_refresh.svg");
-        var addAdmin = CreateButton("Admin hesabı ekle", 184, "svgimages/icon%20builder/actions_add.svg", primary: true);
+        var refreshAdmins = CreateButton("Adminleri yenile", 168, "actions_refresh.svg");
+        var addAdmin = CreateButton("Admin hesabı ekle", 184, "actions_add.svg", primary: true);
         adminTab.Controls.Add(GridCard(_admins));
         adminTab.Controls.Add(SayfaDuzeni.AracCubugu([refreshAdmins], [addAdmin]));
 
@@ -48,18 +44,18 @@ internal sealed class FrmAdminHesapYonetimi : XtraForm
         (_members, _memberView) = CreateGrid(filterRow: true);
         _artistChoice = new LookUpEdit { Width = 320 };
         _artistChoice.Properties.NullText = "Aynı e-postaya bağlı sanatçıyı seçin";
-        _artistChoice.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
+        _artistChoice.Properties.TextEditStyle = TextEditStyles.DisableTextEditor;
         _artistChoice.Properties.DisplayMember = nameof(GrupOzetSatiri.Ad);
         _artistChoice.Properties.ValueMember = nameof(GrupOzetSatiri.Id);
-        var refreshMembers = CreateButton("Kullanıcıları yenile", 184, "svgimages/icon%20builder/actions_refresh.svg");
-        _assignArtist = CreateButton("Sanatçıya ata", 160, "svgimages/business%20objects/bo_user.svg", primary: true);
+        var refreshMembers = CreateButton("Kullanıcıları yenile", 184, "actions_refresh.svg");
+        _assignArtist = CreateButton("Sanatçıya ata", 160, "bo_user.svg", primary: true);
         memberTab.Controls.Add(GridCard(_members));
         memberTab.Controls.Add(SayfaDuzeni.AracCubugu([refreshMembers], [_artistChoice, _assignArtist]));
 
         (_applications, _applicationView) = CreateGrid();
-        var refreshApplications = CreateButton("Başvuruları yenile", 184, "svgimages/icon%20builder/actions_refresh.svg");
-        var approve = CreateButton("Başvuruyu onayla", 176, "svgimages/diagramicons/check.svg", primary: true);
-        var reject = CreateButton("Başvuruyu reddet", 176, "svgimages/outlook%20inspired/close.svg");
+        var refreshApplications = CreateButton("Başvuruları yenile", 184, "actions_refresh.svg");
+        var approve = CreateButton("Başvuruyu onayla", 176, "check.svg", primary: true);
+        var reject = CreateButton("Başvuruyu reddet", 176, "close.svg");
         applicationTab.Controls.Add(GridCard(_applications));
         applicationTab.Controls.Add(SayfaDuzeni.AracCubugu([refreshApplications], [reject, approve]));
 
@@ -91,11 +87,10 @@ internal sealed class FrmAdminHesapYonetimi : XtraForm
         var grid = new GridControl { Dock = DockStyle.Fill };
         var view = new GridView(grid)
         {
-            OptionsView = { ShowGroupPanel = false, ShowIndicator = false, ShowVerticalLines = DevExpress.Utils.DefaultBoolean.False, ShowAutoFilterRow = filterRow },
+            OptionsView = { ShowAutoFilterRow = filterRow },
             OptionsBehavior = { Editable = false, ReadOnly = true }
         };
         grid.MainView = view;
-        grid.ViewCollection.Add(view);
         return (grid, view);
     }
 

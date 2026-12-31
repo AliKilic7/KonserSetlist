@@ -1,4 +1,3 @@
-using DevExpress.XtraEditors;
 using KonserSetlist.DataAccess;
 using Microsoft.EntityFrameworkCore;
 using System.Net.Http;
@@ -10,7 +9,7 @@ internal sealed record AdminOturumu(string AccessToken, DateTime SonKullanimUtc,
     public bool GecerliMi => DateTime.UtcNow < SonKullanimUtc;
 }
 
-public sealed class FrmAdminGiris : XtraForm
+public sealed class FrmAdminGiris : KonserForm
 {
     private readonly DbContextOptions<KonserDbContext> _options;
     private readonly TextEdit _email;
@@ -18,7 +17,7 @@ public sealed class FrmAdminGiris : XtraForm
     private readonly SimpleButton _login;
 
     [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-    public Action<XtraForm>? NavigateToPage { get; set; }
+    public Action<KonserForm>? NavigateToPage { get; set; }
     [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Action? BackRequested { get; set; }
 
@@ -33,7 +32,7 @@ public sealed class FrmAdminGiris : XtraForm
         KeyPreview = true;
 
         var backdrop = new KonserArkaPlanPanel { Dock = DockStyle.Fill };
-        var host = new PanelControl { Dock = DockStyle.Fill, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
+        var host = new PanelControl { Dock = DockStyle.Fill, BorderStyle = BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
         backdrop.Controls.Add(host);
         Controls.Add(backdrop);
         var eyebrow = SayfaDuzeni.UstEtiket("Yönetim");
@@ -42,10 +41,9 @@ public sealed class FrmAdminGiris : XtraForm
         var card = new GlassCardPanel { UseAccentFrame = true, Size = new Size(SayfaDuzeni.KimlikKartGenisligi, 400) };
         _email = new TextEdit();
         _email.Properties.NullValuePrompt = "admin@local";
-        _email.Properties.NullValuePromptShowForEmptyValue = true;
         _password = new SifreAlani();
         _login = SayfaDuzeni.Birincil(new SimpleButton { Text = "Admin paneline gir" });
-        UiTheme.SetSvgIcon(_login, "svgimages/arrows/next.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleRight);
+        UiTheme.SetSvgIcon(_login, "next.svg", new Size(16, 16), ImageLocation.MiddleRight);
         new DikeyYigin(card)
             .Ekle(SayfaDuzeni.Baslik("Admin girişi", SayfaDuzeni.KartBasligiYazisi))
             .Ekle(SayfaDuzeni.Aciklama("Admin hesabınla giriş yap."), SayfaDuzeni.Bosluk1)

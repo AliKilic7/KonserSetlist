@@ -1,4 +1,3 @@
-using DevExpress.XtraEditors;
 
 namespace KonserSetlist.UI;
 
@@ -23,7 +22,7 @@ partial class FrmSeyirciGiris
         splitLayout = new PanelControl
         {
             Dock = DockStyle.Fill,
-            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+            BorderStyle = BorderStyles.NoBorder,
             Appearance = { BackColor = Color.Transparent }
         };
         backdrop.Controls.Add(splitLayout);
@@ -40,13 +39,10 @@ partial class FrmSeyirciGiris
         konserSec.Properties.DisplayMember = "Etiket";
         konserSec.Properties.ValueMember = "Id";
         konserSec.Properties.NullText = "Oylaması açık konseri seçin";
-        konserSec.Properties.ShowHeader = false;
-        konserSec.Properties.ShowFooter = false;
         seriNo = new TextEdit();
         seriNo.Properties.NullValuePrompt = "ÖRN. DUMAN-0001";
-        seriNo.Properties.NullValuePromptShowForEmptyValue = true;
         girisBtn = SayfaDuzeni.Birincil(new SimpleButton { Text = "Bileti doğrula ve ilerle" });
-        UiTheme.SetSvgIcon(girisBtn, "svgimages/arrows/next.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleRight);
+        UiTheme.SetSvgIcon(girisBtn, "next.svg", new Size(16, 16), ImageLocation.MiddleRight);
 
         var stack = new DikeyYigin(card)
             .Ekle(SayfaDuzeni.Baslik("Biletini doğrula", SayfaDuzeni.KartBasligiYazisi))

@@ -1,6 +1,3 @@
-using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Views.Grid;
 
 namespace KonserSetlist.UI;
 
@@ -40,10 +37,8 @@ partial class FrmSeyirciOylama
         grid = new GridControl { Dock = DockStyle.Fill };
         view = new GridView();
         grid.MainView = view;
-        grid.ViewCollection.Add(view);
         view.OptionsSelection.MultiSelect = true;
         view.OptionsSelection.MultiSelectMode = GridMultiSelectMode.CheckBoxRowSelect;
-        view.OptionsView.ShowGroupPanel = false;
         view.OptionsView.ColumnAutoWidth = true;
         view.OptionsBehavior.Editable = false;
 
@@ -55,11 +50,11 @@ partial class FrmSeyirciOylama
             Dock = DockStyle.Bottom,
             Height = 72,
             Padding = new Padding(48, 16, 48, 16),
-            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+            BorderStyle = BorderStyles.NoBorder,
             Appearance = { BackColor = Color.White }
         };
         footer.Appearance.Options.UseBackColor = true;
-        var footerRule = new PanelControl { Dock = DockStyle.Top, Height = 1, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.FromArgb(229, 229, 229) } };
+        var footerRule = new PanelControl { Dock = DockStyle.Top, Height = 1, BorderStyle = BorderStyles.NoBorder, Appearance = { BackColor = Color.FromArgb(229, 229, 229) } };
         footerRule.Appearance.Options.UseBackColor = true;
         secimBilgisi = new LabelControl
         {
@@ -68,14 +63,14 @@ partial class FrmSeyirciOylama
             Text = "0 şarkı seçildi",
             Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.FromArgb(20, 20, 20) }
         };
-        secimBilgisi.Appearance.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Center;
+        secimBilgisi.Appearance.TextOptions.VAlignment = VertAlignment.Center;
         secimBilgisi.Appearance.Options.UseTextOptions = true;
         secimBilgisi.ToolTip = "En az bir, konserin belirlediği en fazla şarkı sayısı kadar seçim yapabilirsiniz.";
         _songAi = SayfaDuzeni.Ikincil(new SimpleButton { Text = "Benzer şarkı öner", Dock = DockStyle.Right, Width = 192 });
-        UiTheme.SetSvgIcon(_songAi, "svgimages/miscellaneous/ai.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        UiTheme.SetSvgIcon(_songAi, "ai.svg", new Size(16, 16), ImageLocation.MiddleLeft);
         gonder = SayfaDuzeni.Birincil(new SimpleButton { Text = "Oyları gönder", Dock = DockStyle.Right, Width = 192, Enabled = false });
-        UiTheme.SetSvgIcon(gonder, "svgimages/arrows/next.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleRight);
-        var footerGap = new PanelControl { Dock = DockStyle.Right, Width = 8, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
+        UiTheme.SetSvgIcon(gonder, "next.svg", new Size(16, 16), ImageLocation.MiddleRight);
+        var footerGap = new PanelControl { Dock = DockStyle.Right, Width = 8, BorderStyle = BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
         footer.Controls.Add(secimBilgisi);
         footer.Controls.Add(_songAi);
         footer.Controls.Add(footerGap);
