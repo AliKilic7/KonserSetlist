@@ -1,11 +1,10 @@
-using DevExpress.XtraEditors;
 
 namespace KonserSetlist.UI;
 
 /// <summary>Shared shell for the small dialogs: one card, stacked fields, actions bottom-right.</summary>
 internal static class KucukDialog
 {
-    public static DikeyYigin Kur(XtraForm form, string caption, int width)
+    public static DikeyYigin Kur(KonserForm form, string caption, int width)
     {
         form.Text = caption;
         form.StartPosition = FormStartPosition.CenterParent;

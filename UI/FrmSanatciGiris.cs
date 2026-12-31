@@ -1,20 +1,18 @@
-using DevExpress.XtraEditors;
 using KonserSetlist.Business;
 using KonserSetlist.DataAccess;
 using KonserSetlist.Entities;
-using XtraMessageBox = KonserSetlist.UI.KonserMesajKutusu;
 using Microsoft.EntityFrameworkCore;
 using System.IO;
 
 namespace KonserSetlist.UI;
 
-public partial class FrmSanatciGiris : XtraForm
+public partial class FrmSanatciGiris : KonserForm
 {
     private readonly DbContextOptions<KonserDbContext> _options;
     private readonly int? _seciliSanatciId;
     private bool _girisSuruyor;
     [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-    public Action<XtraForm>? NavigateToPage { get; set; }
+    public Action<KonserForm>? NavigateToPage { get; set; }
     [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Action? BackRequested { get; set; }
 
@@ -59,7 +57,7 @@ public partial class FrmSanatciGiris : XtraForm
                 BeginInvoke(() => sifre.Focus());
             }
         }
-        catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Gruplar yüklenemedi"); }
+        catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Gruplar yüklenemedi"); }
     }
 
     private async Task SanatciylaGirAsync()
@@ -71,7 +69,7 @@ public partial class FrmSanatciGiris : XtraForm
         {
             if (sanatciSec.EditValue is null)
             {
-                XtraMessageBox.Show("Lütfen listeden bir sanatçı veya grup seçin.", "Sanatçı seçilmedi");
+                KonserMesajKutusu.Show("Lütfen listeden bir sanatçı veya grup seçin.", "Sanatçı seçilmedi");
                 return;
             }
 
@@ -98,7 +96,7 @@ public partial class FrmSanatciGiris : XtraForm
                             apiSession = apiSession with { MustChangePasswordAtFirstLogin = false };
                             break;
                         }
-                        catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Şifre değiştirilemedi"); }
+                        catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Şifre değiştirilemedi"); }
                     }
                 }
             }
@@ -107,7 +105,7 @@ public partial class FrmSanatciGiris : XtraForm
                 localResult = await new SanatciGirisServisi(db).GirisDogrulaAsync(artistId, sifre.Text);
                 if (!localResult.Basarili)
                 {
-                    XtraMessageBox.Show(localResult.Mesaj, localResult.Kilitli ? "Giriş geçici olarak kilitlendi" : "Giriş yapılamadı");
+                    KonserMesajKutusu.Show(localResult.Mesaj, localResult.Kilitli ? "Giriş geçici olarak kilitlendi" : "Giriş yapılamadı");
                     if (!localResult.Kilitli)
                     {
                         sifre.SelectAll();
@@ -128,7 +126,7 @@ public partial class FrmSanatciGiris : XtraForm
                             artistId, passwordDialog.EskiSifre, passwordDialog.YeniSifre, passwordDialog.TekrarSifre);
                         if (!changed.Basarili)
                         {
-                            XtraMessageBox.Show(changed.Mesaj, "Şifre değiştirilemedi");
+                            KonserMesajKutusu.Show(changed.Mesaj, "Şifre değiştirilemedi");
                             continue;
                         }
                         Program.BiletPdfGuncelle(_options);
@@ -142,7 +140,7 @@ public partial class FrmSanatciGiris : XtraForm
         }
         catch (UnauthorizedAccessException ex)
         {
-            XtraMessageBox.Show(ex.Message, "Giriş yapılamadı");
+            KonserMesajKutusu.Show(ex.Message, "Giriş yapılamadı");
             sifre.SelectAll();
             sifre.Focus();
         }
@@ -160,7 +158,7 @@ public partial class FrmSanatciGiris : XtraForm
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
 
-            XtraMessageBox.Show(
+            KonserMesajKutusu.Show(
                 "Sanatçı girişi sırasında beklenmeyen bir sorun oluştu. Ayrıntı hata kaydına alındı; uygulamayı yeniden açıp tekrar deneyebilirsin.",
                 "Sanatçı girişi hatası");
         }

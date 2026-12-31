@@ -4,7 +4,7 @@
 
     - main'e her birleştirmede .github/workflows/paket.yml değişikliğin büyüklüğüne göre yeni sürümü
       (major / minor / patch) hesaplar ve "vX.Y.Z" git etiketini atar.
-    - Derlemede (Baslat.cmd, Visual Studio, dotnet build) bu commit'e kadarki en yüksek "vX.Y.Z" etiketi okunur ve
+    - Derlemede (Visual Studio, dotnet build) bu commit'e kadarki en yüksek "vX.Y.Z" etiketi okunur ve
       exe'nin sürümü o olur. git yoksa ya da hiç etiket yoksa aşağıdaki SurumTaban kullanılır.
     - Zip paketi (tools/paketle.ps1) sürümü -p:Version=... ile açıkça verir; o zaman etiket okunmaz.
   -->

@@ -1,9 +1,8 @@
-using DevExpress.XtraEditors;
 
 namespace KonserSetlist.UI;
 
 /// <summary>Application form that turns a member account into an artist / band account after admin approval.</summary>
-internal sealed class GrupBasvuruDialog : XtraForm
+internal sealed class GrupBasvuruDialog : KonserForm
 {
     private readonly TextEdit _name = new();
     private readonly TextEdit _genre = new();
@@ -16,10 +15,8 @@ internal sealed class GrupBasvuruDialog : XtraForm
     {
         _name.Properties.MaxLength = 120;
         _genre.Properties.NullValuePrompt = "Rock, Pop…";
-        _genre.Properties.NullValuePromptShowForEmptyValue = true;
         _genre.Properties.MaxLength = 80;
         _message.Properties.NullValuePrompt = "Grubunu tanıt, sosyal medya hesaplarını ekle…";
-        _message.Properties.NullValuePromptShowForEmptyValue = true;
         _message.Properties.MaxLength = 1000;
         var cancel = SayfaDuzeni.Ikincil(new SimpleButton { Text = "Vazgeç", Width = 112, DialogResult = DialogResult.Cancel });
         var send = SayfaDuzeni.Birincil(new SimpleButton { Text = "Başvuruyu gönder", Width = 184, DialogResult = DialogResult.OK });

@@ -1,6 +1,6 @@
-using System.IO; using Microsoft.EntityFrameworkCore; using DevExpress.XtraEditors; using DevExpress.XtraGrid; using DevExpress.XtraGrid.Views.Grid; using DevExpress.XtraTab; using KonserSetlist.Business; using KonserSetlist.DataAccess; using KonserSetlist.Entities; using XtraMessageBox = KonserSetlist.UI.KonserMesajKutusu;
+using System.IO; using Microsoft.EntityFrameworkCore; using KonserSetlist.Business; using KonserSetlist.DataAccess; using KonserSetlist.Entities; using KonserMesajKutusu = KonserSetlist.UI.KonserMesajKutusu;
 namespace KonserSetlist.UI;
-public partial class FrmSanatciPaneli : XtraForm
+public partial class FrmSanatciPaneli : KonserForm
 {
     private readonly DbContextOptions<KonserDbContext> _options;
     private readonly int _sanatciId;
@@ -47,7 +47,7 @@ public partial class FrmSanatciPaneli : XtraForm
                 KonserSecenekleriniYukle();
                 Yenile();
             }
-            catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Yükleme hatası"); }
+            catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Yükleme hatası"); }
         };
 
         konserSec.EditValueChanged += (_, _) => KonserSecimiDegisti();
@@ -85,7 +85,7 @@ public partial class FrmSanatciPaneli : XtraForm
         {
             if (_limitDirty || _scheduleDirty)
             {
-                XtraMessageBox.Show("Kaydedilmemiş konser ayarı var. Yenilemeden önce değişikliği kaydedin veya geri alın.", "Kaydedilmemiş değişiklik");
+                KonserMesajKutusu.Show("Kaydedilmemiş konser ayarı var. Yenilemeden önce değişikliği kaydedin veya geri alın.", "Kaydedilmemiş değişiklik");
                 return;
             }
             Yenile();
@@ -160,11 +160,11 @@ public partial class FrmSanatciPaneli : XtraForm
             yeniKonserLimiti.Value = 15;
             tabs.SelectedTabPageIndex = 0;
             Yenile();
-            XtraMessageBox.Show(
+            KonserMesajKutusu.Show(
                 $"‘{concert.KonserAdi}’ konseri planlandı. Biletleri ‘Bilet aktarım kapısı’ sekmesinden ekleyebilirsin.",
                 "Konser oluşturuldu");
         }
-        catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Konser oluşturulamadı"); }
+        catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Konser oluşturulamadı"); }
     }
 
     private static DateTime? LocalDateEditToUtc(DateEdit edit) => edit.EditValue is DateTime local
@@ -209,7 +209,7 @@ public partial class FrmSanatciPaneli : XtraForm
         var changed = _limitDirty && _scheduleDirty
             ? "şarkı limiti ve oylama saatleri"
             : _limitDirty ? "şarkı limiti" : "oylama saatleri";
-        XtraMessageBox.Show($"Konser değiştirmeden önce kaydedilmemiş {changed} değişikliğini Kaydet veya Vazgeç ile sonuçlandırın.",
+        KonserMesajKutusu.Show($"Konser değiştirmeden önce kaydedilmemiş {changed} değişikliğini Kaydet veya Vazgeç ile sonuçlandırın.",
             "Kaydedilmemiş değişiklik");
         return true;
     }
@@ -235,9 +235,9 @@ public partial class FrmSanatciPaneli : XtraForm
                 LocalDateEditToUtc(oylamaBitisDuzenle));
             _scheduleDirty = false;
             Yenile(sessiz: true);
-            XtraMessageBox.Show("Oylama saatleri kaydedildi. İki alanı da boş bırakırsan zaman planı kaldırılır.", "Saatler güncellendi");
+            KonserMesajKutusu.Show("Oylama saatleri kaydedildi. İki alanı da boş bırakırsan zaman planı kaldırılır.", "Saatler güncellendi");
         }
-        catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Oylama saatleri kaydedilemedi"); }
+        catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Oylama saatleri kaydedilemedi"); }
     }
 
     private void OylamaSaatleriVazgec()
@@ -258,7 +258,7 @@ public partial class FrmSanatciPaneli : XtraForm
         catch (Exception ex)
         {
             _settingControls = false;
-            XtraMessageBox.Show(ex.Message, "Değişiklik geri alınamadı");
+            KonserMesajKutusu.Show(ex.Message, "Değişiklik geri alınamadı");
         }
     }
 
@@ -272,10 +272,10 @@ public partial class FrmSanatciPaneli : XtraForm
             _limitDirty = false;
             limitKaydet.Enabled = false;
             limitVazgec.Enabled = false;
-            XtraMessageBox.Show("Setlist şarkı limiti kaydedildi.", "Kaydedildi");
+            KonserMesajKutusu.Show("Setlist şarkı limiti kaydedildi.", "Kaydedildi");
             Yenile();
         }
-        catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Limit kaydedilemedi"); }
+        catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Limit kaydedilemedi"); }
     }
 
     private void LimitVazgec()
@@ -296,7 +296,7 @@ public partial class FrmSanatciPaneli : XtraForm
         catch (Exception ex)
         {
             _settingControls = false;
-            XtraMessageBox.Show(ex.Message, "Değişiklik geri alınamadı");
+            KonserMesajKutusu.Show(ex.Message, "Değişiklik geri alınamadı");
         }
     }
     private void EsitOyTercihiDegisti()
@@ -308,7 +308,7 @@ public partial class FrmSanatciPaneli : XtraForm
             new SanatciPaneliServisi(db).EsitOyTercihiniKaydet(_sanatciId, _loadedConcertId.Value, esitOylarinTamaminiDahilEt.Checked);
             Yenile(sessiz: true);
         }
-        catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Eşit oy seçeneği kaydedilemedi"); }
+        catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Eşit oy seçeneği kaydedilemedi"); }
     }
 
     private void OylamaAcikligiDegisti()
@@ -320,7 +320,7 @@ public partial class FrmSanatciPaneli : XtraForm
             var acik = oylamaAcik.Checked;
             new SanatciPaneliServisi(db).OylamaAcikliginiAyarla(_sanatciId, _loadedConcertId.Value, acik);
             Yenile(sessiz: true);
-            XtraMessageBox.Show(acik
+            KonserMesajKutusu.Show(acik
                 ? "Seyirci oylaması açıldı. Daha önce oy kullanan biletler tekrar kullanılamaz."
                 : "Seyirci oylaması kapatıldı. Yeni oylar kaydedilmeyecek.", "Oylama durumu güncellendi");
         }
@@ -329,7 +329,7 @@ public partial class FrmSanatciPaneli : XtraForm
             _settingControls = true;
             oylamaAcik.Checked = !oylamaAcik.Checked;
             _settingControls = false;
-            XtraMessageBox.Show(ex.Message, "Oylama durumu değiştirilemedi");
+            KonserMesajKutusu.Show(ex.Message, "Oylama durumu değiştirilemedi");
         }
     }
 
@@ -343,13 +343,13 @@ public partial class FrmSanatciPaneli : XtraForm
             var (kokAdres, sorun, yerelAg) = OylamaQrBaglantisi.KokAdresiBul();
             if (kokAdres is null)
             {
-                XtraMessageBox.Show(sorun ?? "Telefonla oylama adresi oluşturulamadı.", "Telefonla oylama");
+                KonserMesajKutusu.Show(sorun ?? "Telefonla oylama adresi oluşturulamadı.", "Telefonla oylama");
                 return;
             }
             if (yerelAg && !SeyirciAgSunucusu.AcikMi(kokAdres))
             {
                 // Ağ erişimi varsayılan olarak kapalıdır; sanatçı her oturumda bilerek açar.
-                if (XtraMessageBox.Show(
+                if (KonserMesajKutusu.Show(
                         "Telefonla oylama için bu bilgisayar, bağlı olduğu Wi-Fi ağındaki cihazlara yalnız oy sayfasını açacak. " +
                         "Bağlantı şifresiz (HTTP) olduğu için bunu yalnız güvendiğiniz bir ağda yapın: ev, konser mekânı veya kendi telefonunuzun hotspot'u. " +
                         "Kafe, otel gibi herkese açık ağlarda açmayın.\n\nYönetici, sanatçı ve üye işlemleri ağa açılmaz. Uygulama kapanınca oy sayfası da kapanır.\n\nTelefonla oylama açılsın mı?",
@@ -364,7 +364,7 @@ public partial class FrmSanatciPaneli : XtraForm
                 finally { Cursor.Current = oncekiImlec; }
                 if (hata is not null)
                 {
-                    XtraMessageBox.Show(hata, "Telefonla oylama");
+                    KonserMesajKutusu.Show(hata, "Telefonla oylama");
                     return;
                 }
             }
@@ -373,13 +373,13 @@ public partial class FrmSanatciPaneli : XtraForm
             var owner = Application.OpenForms.OfType<FrmGiris>().FirstOrDefault();
             if (owner is null) dialog.ShowDialog(); else dialog.ShowDialog(owner);
         }
-        catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Telefonla oylama"); }
+        catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Telefonla oylama"); }
     }
 
     private async Task SetlistKesinlestirAsync()
     {
         if (_loadedConcertId is null || _setlistFinalized) return;
-        if (XtraMessageBox.Show(
+        if (KonserMesajKutusu.Show(
                 "Bu işlem oylamayı kapatır ve mevcut oy sırasını bu konser için kalıcı olarak sabitler. Kesinleştirildikten sonra setlist sırası, şarkı seçimi ve oylama değiştirilemez. Devam edilsin mi?",
                 "Setlisti kesinleştir",
                 System.Windows.Forms.MessageBoxButtons.YesNo,
@@ -391,9 +391,9 @@ public partial class FrmSanatciPaneli : XtraForm
             await using var db = new KonserDbContext(_options);
             var count = await new SetlistKesinlestirmeServisi(db).KesinlestirAsync(_sanatciId, _loadedConcertId.Value);
             Yenile(sessiz: true);
-            XtraMessageBox.Show($"Setlist kesinleştirildi. {count} şarkı kayda alındı; oylama kapatıldı.", "Setlist kilitlendi");
+            KonserMesajKutusu.Show($"Setlist kesinleştirildi. {count} şarkı kayda alındı; oylama kapatıldı.", "Setlist kilitlendi");
         }
-        catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Setlist kesinleştirilemedi"); }
+        catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Setlist kesinleştirilemedi"); }
     }
 
     private void SarkiDahilTercihiniKaydet()
@@ -409,7 +409,7 @@ public partial class FrmSanatciPaneli : XtraForm
             new SetlistYoneticisi(db).SarkiTercihiniKaydet(_loadedConcertId!.Value, songId, include);
             Yenile(sessiz: true);
         }
-        catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Şarkı seçimi kaydedilemedi"); }
+        catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Şarkı seçimi kaydedilemedi"); }
     }
 
     private async Task SarkiCalindiDurumunuDegistirAsync()
@@ -422,7 +422,7 @@ public partial class FrmSanatciPaneli : XtraForm
                 _sanatciId, _loadedConcertId.Value, selectedSong.Id, !selectedSong.CalindiMi);
             Yenile(sessiz: true);
         }
-        catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Sahne durumu kaydedilemedi"); }
+        catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Sahne durumu kaydedilemedi"); }
     }
 
     private void SeciliSarkiCalindiDugmesiniGuncelle()
@@ -434,14 +434,14 @@ public partial class FrmSanatciPaneli : XtraForm
         sarkiCalindiIsaretle.Enabled = _setlistFinalized && isInFinalizedSetlist;
         sarkiCalindiIsaretle.Text = selectedSong?.CalindiMi == true ? "Çalındı işaretini kaldır" : "Şarkı çalındı";
     }
-    private async void SifreDegistir(){try{using var dialog=new SifreDegistirmeDialog();var owner=Application.OpenForms.OfType<FrmGiris>().FirstOrDefault();if(dialog.ShowDialog(owner)!=DialogResult.OK)return;await using var db=new KonserDbContext(_options);var changed=await new SanatciSifreDegistirmeServisi(db).SifreDegistirAsync(_sanatciId,dialog.EskiSifre,dialog.YeniSifre,dialog.TekrarSifre);if(!changed.Basarili){XtraMessageBox.Show(changed.Mesaj,"Şifre değiştirilemedi");return;}Program.BiletPdfGuncelle(_options);XtraMessageBox.Show("Şifreniz değiştirildi ve bilet PDF'si yenilendi.","İşlem tamamlandı");}catch(Exception ex){XtraMessageBox.Show(ex.Message,"Şifre değiştirilemedi");}}
+    private async void SifreDegistir(){try{using var dialog=new SifreDegistirmeDialog();var owner=Application.OpenForms.OfType<FrmGiris>().FirstOrDefault();if(dialog.ShowDialog(owner)!=DialogResult.OK)return;await using var db=new KonserDbContext(_options);var changed=await new SanatciSifreDegistirmeServisi(db).SifreDegistirAsync(_sanatciId,dialog.EskiSifre,dialog.YeniSifre,dialog.TekrarSifre);if(!changed.Basarili){KonserMesajKutusu.Show(changed.Mesaj,"Şifre değiştirilemedi");return;}Program.BiletPdfGuncelle(_options);KonserMesajKutusu.Show("Şifreniz değiştirildi ve bilet PDF'si yenilendi.","İşlem tamamlandı");}catch(Exception ex){KonserMesajKutusu.Show(ex.Message,"Şifre değiştirilemedi");}}
     private void Yenile(bool sessiz = false)
     {
         if ((_limitDirty || _scheduleDirty) && konserSec.EditValue is not null &&
             Convert.ToInt32(konserSec.EditValue) == _loadedConcertId)
         {
             if (!sessiz)
-                XtraMessageBox.Show("Kaydedilmemiş konser ayarları var. Yenilemeden önce Kaydet veya Vazgeç'i seçin.", "Kaydedilmemiş değişiklik");
+                KonserMesajKutusu.Show("Kaydedilmemiş konser ayarları var. Yenilemeden önce Kaydet veya Vazgeç'i seçin.", "Kaydedilmemiş değişiklik");
             return;
         }
         try
@@ -530,7 +530,7 @@ public partial class FrmSanatciPaneli : XtraForm
             view.Columns[nameof(SetlistGridRow.SetlistSirasi)].Caption = "Setlist sırası";
             view.Columns[nameof(SetlistGridRow.Dahil)].Caption = "Adaylara dahil";
             view.Columns[nameof(SetlistGridRow.CalindiMi)].Caption = "Çalındı";
-            foreach (DevExpress.XtraGrid.Columns.GridColumn column in view.Columns)
+            foreach (GridColumn column in view.Columns)
                 column.OptionsColumn.AllowEdit = false;
             view.Columns[nameof(SetlistGridRow.Dahil)].OptionsColumn.AllowEdit = !_setlistFinalized;
             view.Columns[nameof(SetlistGridRow.Dahil)].OptionsColumn.FixedWidth = true;
@@ -559,7 +559,7 @@ public partial class FrmSanatciPaneli : XtraForm
         {
             _settingControls = false;
             if (sessiz) System.Diagnostics.Trace.TraceWarning($"Otomatik setlist yenilemesi başarısız: {ex}");
-            else XtraMessageBox.Show(ex.Message, "Setlist yenilenemedi");
+            else KonserMesajKutusu.Show(ex.Message, "Setlist yenilenemedi");
         }
     }
 
@@ -594,7 +594,7 @@ public partial class FrmSanatciPaneli : XtraForm
         }
         catch (Exception ex)
         {
-            XtraMessageBox.Show(ex.Message, "Bilet işlem geçmişi yüklenemedi");
+            KonserMesajKutusu.Show(ex.Message, "Bilet işlem geçmişi yüklenemedi");
         }
     }
 
@@ -626,7 +626,7 @@ public partial class FrmSanatciPaneli : XtraForm
     {
         try
         {
-            if (konserSec.EditValue is null) { XtraMessageBox.Show("Önce konser seçin."); return; }
+            if (konserSec.EditValue is null) { KonserMesajKutusu.Show("Önce konser seçin."); return; }
             using var db = new KonserDbContext(_options);
             var concert = new SanatciPaneliServisi(db).KonserGetir(_sanatciId, Convert.ToInt32(konserSec.EditValue));
             var songs = new SetlistYoneticisi(db).DinamikSetlistGetir(concert);
@@ -647,7 +647,7 @@ public partial class FrmSanatciPaneli : XtraForm
             AiCiktisiniGoster(string.Join(Environment.NewLine + Environment.NewLine, order.Select((item, index) =>
                 $"{index + 1:00}. {songsById[item.SarkiId].Ad} · {songsById[item.SarkiId].SureFormatliGetir()}\n{item.GecisNedeni}")));
         }
-        catch (Exception ex) { XtraMessageBox.Show(ex.Message, "AI hatası"); }
+        catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "AI hatası"); }
     });
 
     /// <summary>
@@ -658,7 +658,7 @@ public partial class FrmSanatciPaneli : XtraForm
     {
         try
         {
-            if (konserSec.EditValue is null) { XtraMessageBox.Show("Önce konser seçin."); return; }
+            if (konserSec.EditValue is null) { KonserMesajKutusu.Show("Önce konser seçin."); return; }
             if (_artistApiSession is null)
             {
                 AiCiktisiniGoster("AI erişimi için adminin oluşturduğu e-posta bağlı grup hesabıyla giriş yapın. AI anahtarı bu bilgisayarda tutulmaz.");
@@ -692,7 +692,7 @@ public partial class FrmSanatciPaneli : XtraForm
         catch (Exception ex)
         {
             AiCiktisiniGizle();
-            XtraMessageBox.Show(ex.Message, "Setlist ajanı");
+            KonserMesajKutusu.Show(ex.Message, "Setlist ajanı");
         }
     });
 
@@ -708,7 +708,7 @@ public partial class FrmSanatciPaneli : XtraForm
             AiCiktisiniGoster(await BackendApiClient.ArtistCoverSuggestionsAsync(_artistApiSession));
             tabs.SelectedTabPageIndex = 0;
         }
-        catch (Exception ex) { XtraMessageBox.Show(ex.Message, "AI hatası"); }
+        catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "AI hatası"); }
     });
 
     private async Task AiIstekCalistirAsync(Func<Task> request)
@@ -743,7 +743,7 @@ public partial class FrmSanatciPaneli : XtraForm
             if (!TimeSpan.TryParseExact(sureMetni.Trim(), @"m\:ss", System.Globalization.CultureInfo.InvariantCulture, out var sure) || sure <= TimeSpan.Zero)
                 throw new InvalidOperationException("Süreyi dakika:saniye biçiminde girin; örnek: 4:12.");
 
-            var isCover = XtraMessageBox.Show(
+            var isCover = KonserMesajKutusu.Show(
                 "Bu kayıt bir cover mı?", "Şarkı türü", MessageBoxButtons.YesNo) == DialogResult.Yes;
             var sureSaniye = checked((int)sure.TotalSeconds);
             string? orig = null, not = null;
@@ -759,9 +759,9 @@ public partial class FrmSanatciPaneli : XtraForm
             new RepertuvarYonetimServisi(db).SarkiEkle(_sanatciId, ad, sureSaniye, orig, not);
             Yenile();
         }
-        catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Kayıt eklenemedi"); }
+        catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Kayıt eklenemedi"); }
     }
-    private async void SarkiSil(){try{var row=RepertuvarView.GetFocusedRowCellValue("Id");if(row is null)return;if(XtraMessageBox.Show("Seçili şarkıyı repertuvardan silmek istiyor musunuz?","Şarkıyı sil",System.Windows.Forms.MessageBoxButtons.YesNo,System.Windows.Forms.MessageBoxIcon.Question)!=System.Windows.Forms.DialogResult.Yes)return;using var db=new KonserDbContext(_options);await new RepertuvarYonetimServisi(db).SarkiSilAsync(_sanatciId,Convert.ToInt32(row));Yenile();}catch(Exception ex){XtraMessageBox.Show(ex.Message,"Silme hatası");}}
+    private async void SarkiSil(){try{var row=RepertuvarView.GetFocusedRowCellValue("Id");if(row is null)return;if(KonserMesajKutusu.Show("Seçili şarkıyı repertuvardan silmek istiyor musunuz?","Şarkıyı sil",System.Windows.Forms.MessageBoxButtons.YesNo,System.Windows.Forms.MessageBoxIcon.Question)!=System.Windows.Forms.DialogResult.Yes)return;using var db=new KonserDbContext(_options);await new RepertuvarYonetimServisi(db).SarkiSilAsync(_sanatciId,Convert.ToInt32(row));Yenile();}catch(Exception ex){KonserMesajKutusu.Show(ex.Message,"Silme hatası");}}
     private async void SarkiDuzenle()
     {
         try
@@ -783,14 +783,14 @@ public partial class FrmSanatciPaneli : XtraForm
                 _sanatciId, song.Id, ad, checked((int)sure.TotalSeconds));
             Yenile();
         }
-        catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Güncelleme hatası"); }
+        catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Güncelleme hatası"); }
     }
     private void DisariAktar(bool toPdf)
     {
         try
         {
-            if (_loadedConcertId is null) { XtraMessageBox.Show("Önce konser seçin.", "Konser seçilmedi"); return; }
-            if (_limitDirty || _scheduleDirty) { XtraMessageBox.Show("Dışa aktarmadan önce kaydedilmemiş konser ayarlarını sonuçlandırın.", "Kaydedilmemiş değişiklik"); return; }
+            if (_loadedConcertId is null) { KonserMesajKutusu.Show("Önce konser seçin.", "Konser seçilmedi"); return; }
+            if (_limitDirty || _scheduleDirty) { KonserMesajKutusu.Show("Dışa aktarmadan önce kaydedilmemiş konser ayarlarını sonuçlandırın.", "Kaydedilmemiş değişiklik"); return; }
             using var dialog = new SaveFileDialog { Filter = toPdf ? "PDF (*.pdf)|*.pdf" : "Excel (*.xlsx)|*.xlsx", FileName = "setlist" };
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
             var candidates = grid.DataSource;
@@ -800,16 +800,16 @@ public partial class FrmSanatciPaneli : XtraForm
                 if (toPdf) view.ExportToPdf(dialog.FileName); else view.ExportToXlsx(dialog.FileName);
             }
             finally { grid.DataSource = candidates; }
-            XtraMessageBox.Show($"Setlist dışa aktarıldı. { _latestSetlistRows.Count} şarkı dosyaya eklendi.", "Dışa aktarma tamamlandı");
+            KonserMesajKutusu.Show($"Setlist dışa aktarıldı. { _latestSetlistRows.Count} şarkı dosyaya eklendi.", "Dışa aktarma tamamlandı");
         }
-        catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Dışa aktarma hatası"); }
+        catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Dışa aktarma hatası"); }
     }
 
     private async Task BiletCsvAktarAsync()
     {
         if (konserSec.EditValue is null)
         {
-            XtraMessageBox.Show("Önce biletleri bağlayacağınız konseri seçin.", "Konser seçilmedi");
+            KonserMesajKutusu.Show("Önce biletleri bağlayacağınız konseri seçin.", "Konser seçilmedi");
             return;
         }
 
@@ -825,7 +825,7 @@ public partial class FrmSanatciPaneli : XtraForm
             var csv = await File.ReadAllTextAsync(dialog.FileName);
             var importer = new BiletCsvAktarimServisi(db);
             var preview = await importer.CsvdenOnizleAsync(_sanatciId, concertId, csv);
-            var answer = XtraMessageBox.Show(
+            var answer = KonserMesajKutusu.Show(
                 $"'{Path.GetFileName(dialog.FileName)}' dosyasındaki {preview.BiletSayisi:N0} seri numarası şu konsere aktarılacak:\n" +
                 $"{concert.KonserAdi} · {concert.Mekan} · {concert.KonserTarihi:dd.MM.yyyy}\n\n" +
                 $"Örnekler: {string.Join(", ", preview.OrnekSeriNolari)}\n\n" +
@@ -839,9 +839,9 @@ public partial class FrmSanatciPaneli : XtraForm
                 ? "Bilet PDF'si de güncellendi."
                 : "Biletler kaydedildi; PDF güncellenemedi. Biletleriniz veritabanında kayıtlıdır. PDF'yi uygulamayı yeniden açarak yenileyin.";
             Yenile(sessiz: true);
-            XtraMessageBox.Show($"{imported:N0} bilet ‘{concert.KonserAdi}’ konserine aktarıldı.\n{pdfStatus}", "Aktarım tamamlandı");
+            KonserMesajKutusu.Show($"{imported:N0} bilet ‘{concert.KonserAdi}’ konserine aktarıldı.\n{pdfStatus}", "Aktarım tamamlandı");
         }
-        catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Biletler aktarılamadı"); }
+        catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Biletler aktarılamadı"); }
     }
 
     private void BiletCsvSablonuKaydet()
@@ -851,16 +851,16 @@ public partial class FrmSanatciPaneli : XtraForm
             using var dialog = new SaveFileDialog { Filter = "CSV dosyası (*.csv)|*.csv", FileName = "bilet-seri-numaralari-sablonu.csv", AddExtension = true, DefaultExt = "csv" };
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
             File.WriteAllText(dialog.FileName, BiletCsvAktarimServisi.CsvSablonu, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
-            XtraMessageBox.Show("Şablon kaydedildi. Seri numaralarını SeriNo sütununun altına yazıp CSV olarak aktarabilirsiniz.", "Şablon hazır");
+            KonserMesajKutusu.Show("Şablon kaydedildi. Seri numaralarını SeriNo sütununun altına yazıp CSV olarak aktarabilirsiniz.", "Şablon hazır");
         }
-        catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Şablon kaydedilemedi"); }
+        catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Şablon kaydedilemedi"); }
     }
 
     private async Task BiletIptalCsvUygulaAsync()
     {
         if (konserSec.EditValue is null)
         {
-            XtraMessageBox.Show("İptal listesini uygulayacağınız konseri seçin.", "Konser seçilmedi");
+            KonserMesajKutusu.Show("İptal listesini uygulayacağınız konseri seçin.", "Konser seçilmedi");
             return;
         }
 
@@ -881,7 +881,7 @@ public partial class FrmSanatciPaneli : XtraForm
             var concert = await new SanatciPaneliServisi(db).KonserGetirAsync(_sanatciId, concertId);
             var csv = await File.ReadAllTextAsync(dialog.FileName);
             var preview = await service.CsvdenOnizleAsync(_sanatciId, concertId, csv);
-            var answer = XtraMessageBox.Show(
+            var answer = KonserMesajKutusu.Show(
                 $"Hedef konser: {concert.KonserAdi} · {concert.Mekan} · {concert.KonserTarihi:dd.MM.yyyy}\n" +
                 $"Sağlayıcı iptal/iade listesinde {preview.EslesenBiletSayisi:N0} bilet bulundu.\n" +
                 $"Yeni iptal edilecek: {preview.YeniIptalEdilecekBiletSayisi:N0}\n" +
@@ -895,18 +895,18 @@ public partial class FrmSanatciPaneli : XtraForm
             var pdfUpdated = Program.BiletPdfGuncelle(_options);
             Yenile(sessiz: true);
             var pdfStatus = pdfUpdated ? "Bilet PDF'si yenilendi." : "Biletler güncellendi; PDF sonraki açılışta yenilenebilir.";
-            XtraMessageBox.Show(
+            KonserMesajKutusu.Show(
                 $"{result.IptalEdilenBiletSayisi:N0} bilet iptal edildi. {result.ZatenGecersizBiletSayisi:N0} bilet zaten iptal durumundaydı.\n{pdfStatus}",
                 "İptal listesi uygulandı");
         }
         catch (Exception ex)
         {
-            XtraMessageBox.Show(ex.Message, "İptal listesi uygulanamadı");
+            KonserMesajKutusu.Show(ex.Message, "İptal listesi uygulanamadı");
         }
     }
 }
 
-internal sealed class SifreDegistirmeDialog : XtraForm
+internal sealed class SifreDegistirmeDialog : KonserForm
 {
     private readonly TextEdit eski = new SifreAlani(), yeni = new SifreAlani(), tekrar = new SifreAlani();
     public string EskiSifre => eski.Text;

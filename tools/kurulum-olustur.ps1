@@ -11,17 +11,15 @@
 
     Inno Setup kurulu değilse: winget install --id JRSoftware.InnoSetup -e
 
-    DİKKAT: Kurulum dosyası DevExpress DLL'lerini içerir. DevExpress deneme (trial)
-    lisansı bu dosyaların dağıtılmasına izin vermez; dosyayı herkese açık bir yere
-    (GitHub Releases vb.) koymayın.
-
 .EXAMPLE
     pwsh tools/kurulum-olustur.ps1 -Surum 1.0.0
 #>
 [CmdletBinding()]
 param(
     [string]$Surum = '1.0.0',
-    [string]$CiktiKlasoru = 'release'
+    [string]$CiktiKlasoru = 'release',
+    # CI: aynı sürümün publish\CalBakalim-zip klasörü az önce paketle.ps1 ile üretildiyse yeniden yayımlama.
+    [switch]$YayinHazir
 )
 
 $ErrorActionPreference = 'Stop'
@@ -38,8 +36,11 @@ $iscc = @(
 if (-not $iscc) { throw 'Inno Setup 6 bulunamadı. Kurmak için: winget install --id JRSoftware.InnoSetup -e' }
 
 # Zip yerine yalnız yayımlama klasörü gerekiyor; paketle.ps1 zip'i de üretir, zararı yok.
-& (Join-Path $PSScriptRoot 'paketle.ps1') -Surum $Surum -CiktiKlasoru $CiktiKlasoru | Out-Host
-if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw 'paketle.ps1 başarısız oldu.' }
+if (-not $YayinHazir) {
+    & (Join-Path $PSScriptRoot 'paketle.ps1') -Surum $Surum -CiktiKlasoru $CiktiKlasoru | Out-Host
+    if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw 'paketle.ps1 başarısız oldu.' }
+}
+elseif (-not (Test-Path (Join-Path $kok 'publish\CalBakalim-zip\CalBakalim.exe'))) { throw 'publish\CalBakalim-zip hazır değil.' }
 
 $kaynak = Join-Path $kok 'publish\CalBakalim-zip'
 $cikti = Join-Path $kok $CiktiKlasoru

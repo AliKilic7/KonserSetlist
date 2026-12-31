@@ -1,4 +1,3 @@
-using DevExpress.XtraEditors;
 using KonserSetlist.Business;
 using KonserSetlist.DataAccess;
 using Microsoft.EntityFrameworkCore;
@@ -6,7 +5,7 @@ using KonserSetlist.Entities;
 
 namespace KonserSetlist.UI;
 
-public partial class FrmGiris : XtraForm
+public partial class FrmGiris : KonserForm
 {
     private readonly DbContextOptions<KonserDbContext> _options;
     private readonly List<Control> _history = [];
@@ -109,7 +108,7 @@ public partial class FrmGiris : XtraForm
                 Location = new Point(0, index * 44),
                 Size = new Size(liveConcerts.ClientSize.Width, 40),
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.Simple,
+                BorderStyle = BorderStyles.Simple,
                 Appearance = { BackColor = UiTheme.PaperSurface, BorderColor = UiTheme.Hairline }
             };
             tile.Appearance.Options.UseBackColor = true;
@@ -119,7 +118,7 @@ public partial class FrmGiris : XtraForm
             {
                 Dock = DockStyle.Left,
                 Width = 4,
-                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+                BorderStyle = BorderStyles.NoBorder,
                 Appearance = { BackColor = Color.FromArgb(224, 45, 32) }
             };
             accent.Appearance.Options.UseBackColor = true;
@@ -164,7 +163,7 @@ public partial class FrmGiris : XtraForm
             AutoSizeMode = LabelAutoSizeMode.None,
             Appearance = { Font = new Font("Segoe UI", 9F), ForeColor = Color.FromArgb(104, 104, 104) }
         };
-        empty.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
+        empty.Appearance.TextOptions.WordWrap = WordWrap.Wrap;
         empty.Appearance.Options.UseTextOptions = true;
         empty.Appearance.Options.UseFont = true;
         empty.Appearance.Options.UseForeColor = true;
@@ -211,7 +210,7 @@ public partial class FrmGiris : XtraForm
             tile.Appearance.Options.UseFont = true;
             tile.Appearance.Options.UseBackColor = true;
             tile.Appearance.Options.UseForeColor = true;
-            tile.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
+            tile.Appearance.TextOptions.WordWrap = WordWrap.Wrap;
             tile.Appearance.Options.UseTextOptions = true;
             tile.Click += (_, _) => NavigateToPage(new FrmSeyirciGiris(_options, (int)tile.Tag));
             panel.Controls.Add(tile);
@@ -237,7 +236,7 @@ public partial class FrmGiris : XtraForm
         }
     }
 
-    private void NavigateToPage(XtraForm page)
+    private void NavigateToPage(KonserForm page)
     {
         // Başka bir hesapla girilince önceki admin oturumu açık kalmamalı.
         if (page is FrmSanatciPaneli or FrmSeyirciOylama) OncekiAdminOturumunuBitir();
@@ -269,7 +268,7 @@ public partial class FrmGiris : XtraForm
         ShowCurrentPage();
     }
 
-    private void SetPageNavigation(XtraForm page)
+    private void SetPageNavigation(KonserForm page)
     {
         switch (page)
         {
@@ -319,7 +318,7 @@ public partial class FrmGiris : XtraForm
     {
         // Show the mode you switch *to*: a moon in light mode, a sun in dark mode.
         var dark = UiTheme.IsDarkMode;
-        UiTheme.SetSvgIcon(themeBtn, dark ? "svgimages/icon%20builder/weather_sunny.svg" : "svgimages/icon%20builder/weather_moon.svg", new Size(20, 20));
+        UiTheme.SetSvgIcon(themeBtn, dark ? "weather_sunny.svg" : "weather_moon.svg", new Size(20, 20));
         UiTheme.Apply(themeBtn);
         themeBtn.ToolTip = dark ? "Açık temaya geç" : "Koyu temaya geç";
         themeBtn.AccessibleDescription = themeBtn.ToolTip;
@@ -570,12 +569,12 @@ public partial class FrmGiris : XtraForm
     {
         foreach (Control page in contentHost.Controls)
         {
-            if (page is XtraForm form) form.Hide();
+            if (page is KonserForm form) form.Hide();
             else page.Visible = false;
         }
 
         var current = _history[_historyIndex];
-        if (current is XtraForm childForm)
+        if (current is KonserForm childForm)
         {
             childForm.TopLevel = false;
             childForm.FormBorderStyle = FormBorderStyle.None;
@@ -584,7 +583,7 @@ public partial class FrmGiris : XtraForm
         if (!contentHost.Controls.Contains(current)) contentHost.Controls.Add(current);
         current.Dock = DockStyle.Fill;
 
-        if (current is XtraForm child)
+        if (current is KonserForm child)
         {
             child.Show();
         }
@@ -621,7 +620,7 @@ public partial class FrmGiris : XtraForm
     }
 }
 
-internal sealed class YedekSifreDialog : XtraForm
+internal sealed class YedekSifreDialog : KonserForm
 {
     private readonly TextEdit _password = new SifreAlani();
     private readonly TextEdit _confirmation = new SifreAlani();
@@ -630,9 +629,7 @@ internal sealed class YedekSifreDialog : XtraForm
     public YedekSifreDialog()
     {
         _password.Properties.NullValuePrompt = "En az 12 karakter";
-        _password.Properties.NullValuePromptShowForEmptyValue = true;
         _confirmation.Properties.NullValuePrompt = "Parolayı tekrar yazın";
-        _confirmation.Properties.NullValuePromptShowForEmptyValue = true;
         var cancel = SayfaDuzeni.Ikincil(new SimpleButton { Text = "Vazgeç", Width = 112, DialogResult = DialogResult.Cancel });
         var accept = SayfaDuzeni.Birincil(new SimpleButton { Text = "Devam et", Width = 128 });
         // Same small-dialog layout as the community dialogs: card, labelled

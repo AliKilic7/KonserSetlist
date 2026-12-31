@@ -1,5 +1,4 @@
 using System.Drawing.Drawing2D;
-using DevExpress.XtraEditors;
 
 namespace KonserSetlist.UI;
 
@@ -30,7 +29,7 @@ internal sealed class KonserArkaPlanPanel : PanelControl
         DoubleBuffered = true;
         ResizeRedraw = true;
         BackColor = UiTheme.Background;
-        BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
+        BorderStyle = BorderStyles.NoBorder;
     }
 
     protected override void OnPaint(PaintEventArgs e)

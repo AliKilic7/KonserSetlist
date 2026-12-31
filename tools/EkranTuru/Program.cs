@@ -5,9 +5,6 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
-using DevExpress.LookAndFeel;
-using DevExpress.XtraEditors;
-using DevExpress.XtraTab;
 using KonserSetlist.DataAccess;
 using KonserSetlist.UI;
 using Microsoft.EntityFrameworkCore;
@@ -49,9 +46,6 @@ internal static class Program
         Environment.SetEnvironmentVariable(KonserSetlistKonumlari.VeriDiziniOrtamDegiskeni, dataDirectory);
         Environment.SetEnvironmentVariable("KONSERSETLIST_API_BASE_URL", $"http://127.0.0.1:{ApiPort}/");
 
-        WindowsFormsSettings.ForceDirectXPaint();
-        UserLookAndFeel.Default.SetSkinStyle("WXI");
-        UiTheme.ApplySkinPalette();
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
@@ -120,7 +114,7 @@ internal static class Program
 
         var navigate = typeof(FrmGiris).GetMethod("NavigateToPage", BindingFlags.Instance | BindingFlags.NonPublic)!;
         var home = typeof(FrmGiris).GetMethod("AnaSayfayaDon", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        void Page(string name, Func<XtraForm> create, Action<XtraForm>? afterLoad = null)
+        void Page(string name, Func<KonserForm> create, Action<KonserForm>? afterLoad = null)
         {
             if (Atla(name)) return;
             try
@@ -194,7 +188,7 @@ internal static class Program
         Page("06-sanatci-paneli", () => new FrmSanatciPaneli(options, sample.ArtistId), page =>
         {
             GirisYazisiAra("06-sanatci-paneli");
-            foreach (var tabs in Descendants(page).OfType<XtraTabControl>())
+            foreach (var tabs in Descendants(page).OfType<SekmeControl>())
                 for (var index = 1; index < tabs.TabPages.Count; index++)
                 {
                     tabs.SelectedTabPageIndex = index;
@@ -202,7 +196,7 @@ internal static class Program
                     Capture(shell, $"06-sanatci-paneli-{index + 1}-{Slug(tabs.TabPages[index].Text)}");
                     artistTabs.Add(tabs.TabPages[index].Text);
                 }
-            foreach (var tabs in Descendants(page).OfType<XtraTabControl>()) tabs.SelectedTabPageIndex = 0;
+            foreach (var tabs in Descendants(page).OfType<SekmeControl>()) tabs.SelectedTabPageIndex = 0;
             Wait(500);
         });
         Page("07-uye-girisi", () => new FrmUyeGirisi());
@@ -248,7 +242,7 @@ internal static class Program
             concert.Id, concert.KonserAdi, concert.Sanatci?.Ad ?? "", concert.Mekan, concert.MaxSetlistSarkiSayisi, songs);
     }
 
-    private static void Dialog(XtraForm owner, string name, Func<XtraForm> create)
+    private static void Dialog(KonserForm owner, string name, Func<KonserForm> create)
     {
         if (Atla(name)) return;
         try

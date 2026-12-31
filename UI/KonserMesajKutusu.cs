@@ -1,4 +1,3 @@
-using DevExpress.XtraEditors;
 using System.Drawing.Drawing2D;
 
 namespace KonserSetlist.UI;
@@ -13,12 +12,12 @@ internal static class KonserMesajKutusu
         MessageBoxIcon icon = MessageBoxIcon.None)
     {
         using var dialog = new TemaliMesajDialog(text, caption, buttons, icon);
-        var owner = XtraForm.ActiveForm ?? Application.OpenForms.OfType<XtraForm>().LastOrDefault(form => form.Visible);
+        var owner = KonserForm.ActiveForm ?? Application.OpenForms.OfType<KonserForm>().LastOrDefault(form => form.Visible);
         return owner is null || owner.IsDisposed ? dialog.ShowDialog() : dialog.ShowDialog(owner);
     }
 }
 
-internal sealed class TemaliMesajDialog : XtraForm
+internal sealed class TemaliMesajDialog : KonserForm
 {
     private const int BaseWidth = 660;
 
@@ -58,7 +57,7 @@ internal sealed class TemaliMesajDialog : XtraForm
             DialogResult = DialogResult.Cancel,
             Appearance = { BackColor = Color.FromArgb(244, 241, 236), ForeColor = Color.FromArgb(20, 20, 20) }
         };
-        UiTheme.SetSvgIcon(close, "svgimages/outlook%20inspired/close.svg", new Size(18, 18));
+        UiTheme.SetSvgIcon(close, "close.svg", new Size(18, 18));
         close.Appearance.Options.UseBackColor = true;
         close.Appearance.Options.UseForeColor = true;
 
@@ -74,21 +73,20 @@ internal sealed class TemaliMesajDialog : XtraForm
                 // (Full colorization followed the light skin and turned black).
                 SvgImage = UiTheme.GetTintedSvgImage(ToneIconResource(tone), ToneColor(tone), Color.White) ?? UiTheme.GetSvgImage(ToneIconResource(tone)),
                 SvgImageSize = new Size(32, 32),
-                SvgImageColorizationMode = DevExpress.Utils.SvgImageColorizationMode.None,
                 Alignment = ContentAlignment.MiddleCenter
             }
         };
         iconLabel.Appearance.ForeColor = ToneColor(tone);
         iconLabel.Appearance.Options.UseForeColor = true;
         var messageLabel = MakeLabel(message, new Point(96, 106), new Size(468, messageHeight), 10F, FontStyle.Regular, Color.FromArgb(65, 65, 65));
-        messageLabel.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
+        messageLabel.Appearance.TextOptions.WordWrap = WordWrap.Wrap;
         messageLabel.Appearance.Options.UseTextOptions = true;
 
         var actions = new PanelControl
         {
             Dock = DockStyle.Bottom,
             Height = 64,
-            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+            BorderStyle = BorderStyles.NoBorder,
             BackColor = Color.Transparent,
             Padding = new Padding(0, 8, 0, 0)
         };
@@ -197,11 +195,11 @@ internal sealed class TemaliMesajDialog : XtraForm
 
     private static string ToneIconResource(MessageTone tone) => tone switch
     {
-        MessageTone.Success => "svgimages/diagramicons/check.svg",
-        MessageTone.Error => "fluentimages/xaf/alert_danger.svg",
-        MessageTone.Warning => "svgimages/status/warning.svg",
-        MessageTone.Question => "fluentimages/xaf/alert_options.svg",
-        _ => "fluentimages/xaf/alert_info.svg"
+        MessageTone.Success => "check.svg",
+        MessageTone.Error => "alert_danger.svg",
+        MessageTone.Warning => "warning.svg",
+        MessageTone.Question => "alert_options.svg",
+        _ => "alert_info.svg"
     };
 
     private static Color ToneColor(MessageTone tone) => tone switch
@@ -230,13 +228,13 @@ internal sealed class TemaliMesajDialog : XtraForm
             DoubleBuffered = true;
             ResizeRedraw = true;
             BackColor = Color.White;
-            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
+            BorderStyle = BorderStyles.NoBorder;
         }
 
         protected override void OnPaintBackground(PaintEventArgs e)
         {
             if (ClientSize.Width <= 0 || ClientSize.Height <= 0) return;
-            using var surface = new SolidBrush(UiTheme.Background);
+            using var surface = new SolidBrush(UiTheme.Surface);
             e.Graphics.FillRectangle(surface, ClientRectangle);
         }
     }

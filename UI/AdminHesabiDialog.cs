@@ -1,8 +1,7 @@
-using DevExpress.XtraEditors;
 
 namespace KonserSetlist.UI;
 
-internal sealed class AdminHesabiDialog : XtraForm
+internal sealed class AdminHesabiDialog : KonserForm
 {
     private readonly TextEdit _email = new();
     private readonly TextEdit _password = new SifreAlani();
@@ -13,7 +12,6 @@ internal sealed class AdminHesabiDialog : XtraForm
     public AdminHesabiDialog()
     {
         _email.Properties.NullValuePrompt = "ornek@alanadi.com";
-        _email.Properties.NullValuePromptShowForEmptyValue = true;
         var cancel = SayfaDuzeni.Ikincil(new SimpleButton { Text = "Vazgeç", Width = 112, DialogResult = DialogResult.Cancel });
         var save = SayfaDuzeni.Birincil(new SimpleButton { Text = "Admini ekle", Width = 144 });
         KucukDialog.Kur(this, "Admin hesabı ekle", 520)

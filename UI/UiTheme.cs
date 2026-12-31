@@ -2,13 +2,6 @@ using System.Drawing.Drawing2D;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.IO;
-using DevExpress.Images;
-using DevExpress.LookAndFeel;
-using DevExpress.Utils.Svg;
-using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Views.Grid;
-using DevExpress.XtraTab;
 
 namespace KonserSetlist.UI;
 
@@ -57,23 +50,6 @@ internal static class UiTheme
     /// <summary>Raised after the light/dark mode changes and every open form is restyled.</summary>
     public static event Action? ModeChanged;
 
-    /// <summary>
-    /// Switches the WXI skin between its light and dark ("Darkness") palettes, so
-    /// skin-drawn parts the theme cannot recolour one by one (window caption,
-    /// scrollbars, dropdown arrows, grid frames) follow the light/dark mode.
-    /// </summary>
-    public static void ApplySkinPalette()
-    {
-        try
-        {
-            UserLookAndFeel.Default.SetSkinStyle(_darkMode ? SkinSvgPalette.WXI.Darkness : SkinSvgPalette.WXI.Default);
-        }
-        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
-        {
-            // Palette not available in this skin build: keep the base WXI palette.
-        }
-    }
-
     public static void ToggleMode()
     {
         SetMode(!_darkMode);
@@ -84,8 +60,7 @@ internal static class UiTheme
         if (_darkMode == isDark) return;
         _darkMode = isDark;
         SaveMode();
-        ApplySkinPalette();
-        foreach (XtraForm form in Application.OpenForms)
+        foreach (KonserForm form in Application.OpenForms)
         {
             Apply(form);
             form.Invalidate(true);
@@ -98,30 +73,21 @@ internal static class UiTheme
     {
         foreach (Control control in Traverse(root))
         {
-            if (control is XtraForm form) ApplyForm(form);
+            if (control is KonserForm form) ApplyForm(form);
             else _ = MarkStyled(control);
             NormalizeLegacyPalette(control);
             if (control is SimpleButton button) StyleButton(button);
             if (control is BaseEdit editor) StyleEditor(editor);
             if (control is GridControl grid) StyleGrid(grid);
-            if (control is XtraTabControl tabs) StyleTabs(tabs);
+            if (control is SekmeControl tabs) StyleTabs(tabs);
             if (control is MemoEdit memo) StyleMemo(memo);
-            if (control is PanelControl panel && control is not GlassCardPanel && control is not KonserArkaPlanPanel)
+            if (control is KaydirmaControl scroll) scroll.BackColor = Background;
+            else if (control is PanelControl panel && control is not GlassCardPanel && control is not KonserArkaPlanPanel)
                 StylePanel(panel);
-            // Flat panels pass their Flat look down to children. Editors, grids
-            // and scroll hosts follow the app skin directly, so dropdown arrows,
-            // borders and scrollbars use the WXI light/dark palette everywhere.
-            if (control is BaseEdit or GridControl or XtraScrollableControl &&
-                control is DevExpress.LookAndFeel.ISupportLookAndFeel skinned &&
-                control is not PictureEdit)
-            {
-                skinned.LookAndFeel.UseDefaultLookAndFeel = true;
-                skinned.LookAndFeel.ParentLookAndFeel = UserLookAndFeel.Default;
-            }
         }
     }
 
-    private static void ApplyForm(XtraForm form)
+    private static void ApplyForm(KonserForm form)
     {
         if (MarkStyled(form)) form.HandleCreated += (_, _) => ApplyWindowChrome(form);
         if (form.IsHandleCreated) ApplyWindowChrome(form);
@@ -131,8 +97,6 @@ internal static class UiTheme
 
     private static void StylePanel(PanelControl panel)
     {
-        panel.LookAndFeel.UseDefaultLookAndFeel = false;
-        panel.LookAndFeel.Style = LookAndFeelStyle.Flat;
         var color = panel.Appearance.Options.UseBackColor ? panel.Appearance.BackColor : panel.BackColor;
         // Transparent rows inside a card (dialog button bars, card toolbars) take
         // the card surface; elsewhere they take the page canvas. A transparent
@@ -179,7 +143,7 @@ internal static class UiTheme
         if (control is LabelControl fixedLabel && fixedLabel.AutoSizeMode == LabelAutoSizeMode.None &&
             !fixedLabel.Appearance.Options.UseTextOptions)
         {
-            fixedLabel.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
+            fixedLabel.Appearance.TextOptions.WordWrap = WordWrap.Wrap;
             fixedLabel.Appearance.Options.UseTextOptions = true;
         }
 
@@ -235,13 +199,13 @@ internal static class UiTheme
         return true;
     }
 
-    public static SvgImage GetSvgImage(string resourceKey) => ImageResourceCache.Default.GetSvgImage(resourceKey);
+    public static SvgImage GetSvgImage(string resourceKey) => SimgeDeposu.Getir(resourceKey);
 
     private static readonly Dictionary<(string Key, int Color), SvgImage?> TintedIcons = new();
     private static readonly ConditionalWeakTable<SimpleButton, string> ButtonIconKeys = new();
 
     /// <summary>
-    /// Returns a single-colour copy of a DevExpress SVG icon. White cut-outs become
+    /// Returns a single-colour copy of an SVG icon. White cut-outs become
     /// transparent so the button surface shows through. The result is still an
     /// <see cref="SvgImage"/>, so it stays sharp at every DPI.
     /// </summary>
@@ -266,7 +230,7 @@ internal static class UiTheme
             var hex = $"#{color.R:X2}{color.G:X2}{color.B:X2}";
             var cut = cutout is { } white ? $"#{white.R:X2}{white.G:X2}{white.B:X2}" : "none";
             // Status icons draw their inner glyph ("!" in warning.svg) with the
-            // DevExpress grey "Black" class (#727272): in cutout mode that grey
+            // neutral grey (#727272): in cutout mode that grey
             // becomes the cutout colour so the glyph stays visible on the tint.
             xml = System.Text.RegularExpressions.Regex.Replace(xml, "#[0-9A-Fa-f]{6}\\b",
                 match => string.Equals(match.Value, "#FFFFFF", StringComparison.OrdinalIgnoreCase) ? cut
@@ -297,12 +261,9 @@ internal static class UiTheme
         button.ImageOptions.SvgImage = GetTintedSvgImage(resourceKey, foreground) ?? GetSvgImage(resourceKey);
         button.ImageOptions.SvgImageSize = size;
         button.ImageOptions.Location = location;
-        button.ImageOptions.SvgImageColorizationMode = DevExpress.Utils.SvgImageColorizationMode.None;
-        if (location is ImageLocation.MiddleLeft or ImageLocation.MiddleRight)
-            button.ImageOptions.ImageToTextAlignment = location == ImageLocation.MiddleLeft ? ImageAlignToText.LeftCenter : ImageAlignToText.RightCenter;
     }
 
-    public static void ApplyRoundedWindowCorners(XtraForm form, int logicalRadius = 4)
+    public static void ApplyRoundedWindowCorners(KonserForm form, int logicalRadius = 4)
     {
         void UpdateRegion()
         {
@@ -328,7 +289,7 @@ internal static class UiTheme
         UpdateRegion();
     }
 
-    private static void ApplyWindowChrome(XtraForm form)
+    private static void ApplyWindowChrome(KonserForm form)
     {
         // Keep the native caption controls, but match their color to the app's
         // concert palette. Unsupported Windows builds simply keep their default.
@@ -395,13 +356,7 @@ internal static class UiTheme
             ? Color.FromArgb(176, 32, 24)
             : _darkMode ? Color.FromArgb(48, 51, 56) : Color.FromArgb(222, 212, 193);
 
-        button.LookAndFeel.UseDefaultLookAndFeel = false;
-        button.LookAndFeel.Style = LookAndFeelStyle.Flat;
-        button.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
-        button.ButtonStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
-        button.AllowFocus = true;
         button.TabStop = true;
-        button.ShowFocusRectangle = DevExpress.Utils.DefaultBoolean.False;
         if (!button.Appearance.Options.UseFont)
         {
             button.Appearance.Font = new Font(BodyFont, FontStyle.Bold);
@@ -438,30 +393,9 @@ internal static class UiTheme
             GetTintedSvgImage(iconKey, isPrimaryAction ? Color.White : Text) is { } icon)
         {
             button.ImageOptions.SvgImage = icon;
-            button.ImageOptions.SvgImageColorizationMode = DevExpress.Utils.SvgImageColorizationMode.None;
         }
 
         ApplyRoundedRegion(button, 4);
-    }
-
-    private static readonly ConditionalWeakTable<GridView, object> HeaderPaintedViews = new();
-
-    /// <summary>
-    /// Skins ignore the header BackColor, which left a cold white header row on
-    /// cream pages. Paint the theme surface, a hairline, then the caption and
-    /// sort/filter glyphs.
-    /// </summary>
-    private static void PaintColumnHeader(object? sender, DevExpress.XtraGrid.Views.Grid.ColumnHeaderCustomDrawEventArgs e)
-    {
-        if (e.Column is null) return;
-        e.Cache.FillRectangle(HeaderSurface, e.Bounds);
-        e.Cache.FillRectangle(Hairline, new Rectangle(e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Width, 1));
-        e.Appearance.ForeColor = Text;
-        e.Appearance.DrawString(e.Cache, e.Info.Caption, e.Info.CaptionRect);
-        foreach (DevExpress.Utils.Drawing.DrawElementInfo item in e.Info.InnerElements)
-            if (item.Visible && item.ElementInfo is not null)
-                DevExpress.Utils.Drawing.ObjectPainter.DrawObject(e.Cache, item.ElementPainter, item.ElementInfo);
-        e.Handled = true;
     }
 
     private static bool ColorsAreClose(Color first, Color second) =>
@@ -485,7 +419,7 @@ internal static class UiTheme
         }
         if (editor is PictureEdit picture)
         {
-            picture.Properties.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
+            picture.Properties.BorderStyle = BorderStyles.NoBorder;
             picture.BackColor = Background;
             picture.Properties.Appearance.BackColor = Background;
             picture.Properties.Appearance.BorderColor = Background;
@@ -497,8 +431,8 @@ internal static class UiTheme
         // Dropdowns/date pickers keep skin borders so their arrow buttons are
         // drawn by the WXI palette (Simple style left a dark box with a dark arrow).
         editor.Properties.BorderStyle = editor is ButtonEdit
-            ? DevExpress.XtraEditors.Controls.BorderStyles.Default
-            : DevExpress.XtraEditors.Controls.BorderStyles.Simple;
+            ? BorderStyles.Default
+            : BorderStyles.Simple;
         editor.Properties.Appearance.Font = BodyFont;
         editor.Properties.Appearance.Options.UseFont = true;
         editor.Properties.Appearance.BackColor = Surface;
@@ -522,20 +456,12 @@ internal static class UiTheme
     {
         // Skin-drawn (not Flat): frames, header separators and scrollbars then
         // follow the WXI light/dark palette; row colours still come from below.
-        grid.LookAndFeel.UseDefaultLookAndFeel = true;
         grid.BackColor = Background;
         if (grid.MainView is not GridView view) return;
 
-        view.OptionsView.EnableAppearanceEvenRow = true;
         view.OptionsView.RowAutoHeight = false;
         view.RowHeight = 40;
         view.ColumnPanelRowHeight = 44;
-        view.OptionsView.ShowIndicator = false;
-        view.OptionsView.ShowVerticalLines = DevExpress.Utils.DefaultBoolean.False;
-        view.OptionsView.ShowHorizontalLines = DevExpress.Utils.DefaultBoolean.True;
-        view.OptionsSelection.EnableAppearanceFocusedCell = false;
-        view.OptionsSelection.EnableAppearanceHotTrackedRow = DevExpress.Utils.DefaultBoolean.True;
-        view.FocusRectStyle = DrawFocusRectStyle.None;
         view.Appearance.HorzLine.BackColor = Hairline;
         view.Appearance.HorzLine.Options.UseBackColor = true;
         view.Appearance.Empty.BackColor = Background;
@@ -570,26 +496,12 @@ internal static class UiTheme
         view.Appearance.SelectedRow.Options.UseBackColor = true;
         view.Appearance.SelectedRow.Options.UseForeColor = true;
         view.Appearance.SelectedRow.Options.UseFont = true;
-        if (HeaderPaintedViews.TryGetValue(view, out _) is false)
-        {
-            HeaderPaintedViews.Add(view, new object());
-            view.CustomDrawColumnHeader += PaintColumnHeader;
-        }
-        // Selection while the grid is not focused (was the skin's light blue).
-        view.Appearance.HideSelectionRow.BackColor = view.Appearance.SelectedRow.BackColor;
-        view.Appearance.HideSelectionRow.ForeColor = Text;
-        view.Appearance.HideSelectionRow.Options.UseBackColor = true;
-        view.Appearance.HideSelectionRow.Options.UseForeColor = true;
         view.Appearance.HotTrackedRow.BackColor = SurfaceRaised;
         view.Appearance.HotTrackedRow.ForeColor = Text;
         view.Appearance.HotTrackedRow.Font = BodyFont;
         view.Appearance.HotTrackedRow.Options.UseBackColor = true;
         view.Appearance.HotTrackedRow.Options.UseForeColor = true;
         view.Appearance.HotTrackedRow.Options.UseFont = true;
-        view.Appearance.FooterPanel.BackColor = Background;
-        view.Appearance.FooterPanel.ForeColor = Text;
-        view.Appearance.FooterPanel.Options.UseBackColor = true;
-        view.Appearance.FooterPanel.Options.UseForeColor = true;
     }
 
     // Wording follows Ali's admin pages ("Sanatçı / grup", full Turkish labels).
@@ -624,14 +536,13 @@ internal static class UiTheme
                     e.DisplayText = DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToLocalTime().ToString("dd.MM.yyyy HH:mm");
             };
         }
-        foreach (DevExpress.XtraGrid.Columns.GridColumn column in view.Columns)
+        foreach (GridColumn column in view.Columns)
         {
             if (column.FieldName is "Id" or "KonserId" or "SanatciId") { column.Visible = false; continue; }
             if (ColumnCaptions.TryGetValue(column.FieldName, out var caption)) column.Caption = caption;
             if (column.ColumnType == typeof(DateTime) || column.ColumnType == typeof(DateTime?))
             {
-                column.DisplayFormat.FormatType = DevExpress.Utils.FormatType.DateTime;
-                column.DisplayFormat.FormatString = "dd.MM.yyyy HH:mm";
+                column.FormatString = "dd.MM.yyyy HH:mm";
             }
         }
     }
@@ -642,59 +553,28 @@ internal static class UiTheme
     /// </summary>
     public static void CompactNumericColumns(GridView view)
     {
-        foreach (DevExpress.XtraGrid.Columns.GridColumn column in view.Columns)
+        foreach (GridColumn column in view.Columns)
         {
             if (!column.Visible) continue;
             var type = Nullable.GetUnderlyingType(column.ColumnType) ?? column.ColumnType;
             if (type != typeof(int) && type != typeof(bool)) continue;
             column.OptionsColumn.FixedWidth = true;
             column.Width = Math.Max(88, TextRenderer.MeasureText(column.GetCaption(), GridHeaderFont).Width + 32);
-            column.AppearanceCell.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Center;
+            column.AppearanceCell.TextOptions.HAlignment = HorzAlignment.Center;
             column.AppearanceCell.Options.UseTextOptions = true;
-            column.AppearanceHeader.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Center;
+            column.AppearanceHeader.TextOptions.HAlignment = HorzAlignment.Center;
             column.AppearanceHeader.Options.UseTextOptions = true;
         }
     }
 
-    private static void StyleTabs(XtraTabControl tabs)
+    private static void StyleTabs(SekmeControl tabs)
     {
-        tabs.LookAndFeel.UseDefaultLookAndFeel = false;
-        tabs.LookAndFeel.Style = LookAndFeelStyle.Flat;
-        tabs.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
         tabs.BackColor = Background;
-        tabs.Appearance.BackColor = Background;
-        tabs.Appearance.Options.UseBackColor = true;
-
-        tabs.AppearancePage.Header.BackColor = HeaderSurface;
-        tabs.AppearancePage.Header.ForeColor = MutedText;
-        tabs.AppearancePage.Header.Font = new Font("Segoe UI", 10F, FontStyle.Bold, GraphicsUnit.Point);
-        tabs.AppearancePage.Header.Options.UseBackColor = true;
-        tabs.AppearancePage.Header.Options.UseForeColor = true;
-        tabs.AppearancePage.Header.Options.UseFont = true;
-        tabs.AppearancePage.Header.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Center;
-        tabs.AppearancePage.Header.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Center;
-        tabs.AppearancePage.Header.Options.UseTextOptions = true;
-        tabs.AppearancePage.HeaderActive.BackColor = Primary;
-        tabs.AppearancePage.HeaderActive.ForeColor = Color.White;
-        tabs.AppearancePage.HeaderActive.Font = new Font("Segoe UI", 10F, FontStyle.Bold, GraphicsUnit.Point);
-        tabs.AppearancePage.HeaderActive.Options.UseBackColor = true;
-        tabs.AppearancePage.HeaderActive.Options.UseForeColor = true;
-        tabs.AppearancePage.HeaderActive.Options.UseFont = true;
-        tabs.AppearancePage.HeaderActive.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Center;
-        tabs.AppearancePage.HeaderActive.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Center;
-        tabs.AppearancePage.HeaderActive.Options.UseTextOptions = true;
-        // Use centered captions and text-sized 8pt-grid headers. Wider labels get
-        // enough breathing room without making every short tab look oversized.
-        tabs.HeaderAutoFill = DevExpress.Utils.DefaultBoolean.False;
-        tabs.TabPageWidth = 0;
-        tabs.AppearancePage.PageClient.BackColor = Background;
-        tabs.AppearancePage.PageClient.Options.UseBackColor = true;
-
-        foreach (XtraTabPage page in tabs.TabPages)
+        // Text-sized 8pt-grid headers: wider labels get enough breathing room
+        // without making every short tab look oversized.
+        foreach (SekmePage page in tabs.TabPages)
         {
-            page.LookAndFeel.UseDefaultLookAndFeel = false;
-            page.LookAndFeel.Style = LookAndFeelStyle.Flat;
-            page.TabPageWidth = page.Text switch
+            page.BaslikGenisligi = page.Text switch
             {
                 "Canlı setlist" => 176,
                 "Repertuvar" => 160,
@@ -703,10 +583,7 @@ internal static class UiTheme
                 "Konser planla" => 200,
                 _ => 208
             };
-            page.Appearance.PageClient.BackColor = Background;
-            page.Appearance.PageClient.Options.UseBackColor = true;
-            page.Appearance.PageClient.ForeColor = Text;
-            page.Appearance.PageClient.Options.UseForeColor = true;
+            page.BackColor = Background;
         }
     }
 
@@ -726,8 +603,7 @@ internal static class UiTheme
         {
             if (control.Width <= 0 || control.Height <= 0) return;
             // Keep the rounded clip just inside the native button bounds. This
-            // clips the faint one-pixel frame some DevExpress themes paint outside
-            // the button surface, including nested XtraForm pages.
+            // keeps the corner size identical on every page.
             var bounds = Rectangle.Inflate(control.ClientRectangle, -2, -2);
             if (bounds.Width <= 0 || bounds.Height <= 0) return;
             var scale = control.DeviceDpi / 96f;

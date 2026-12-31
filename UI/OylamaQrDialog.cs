@@ -1,6 +1,4 @@
 using System.Net.Http;
-using DevExpress.XtraEditors;
-using DevExpress.XtraPrinting.BarCode;
 
 namespace KonserSetlist.UI;
 
@@ -8,7 +6,7 @@ namespace KonserSetlist.UI;
 /// Sanatçı panelinden açılan, seçili konserin telefonla oylama QR kodunu gösteren pencere.
 /// QR yalnız oylama sayfasının adresini taşır; seyirci oy vermek için yine bilet seri numarasını girer.
 /// </summary>
-internal sealed class OylamaQrDialog : XtraForm
+internal sealed class OylamaQrDialog : KonserForm
 {
     private readonly Uri _adres;
     private readonly LabelControl _durum;
@@ -36,7 +34,7 @@ internal sealed class OylamaQrDialog : XtraForm
         var info = MakeLabel(
             "Seyirci QR kodu telefon kamerasıyla okutur ve biletindeki seri numarasını girer. Telefon bu bilgisayarla aynı Wi-Fi ağında olmalı.",
             new Point(32, 104), new Size(460, 48), 10F, FontStyle.Regular, Color.FromArgb(80, 80, 80));
-        info.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
+        info.Appearance.TextOptions.WordWrap = WordWrap.Wrap;
         info.Appearance.Options.UseTextOptions = true;
 
         var close = new SimpleButton
@@ -47,25 +45,16 @@ internal sealed class OylamaQrDialog : XtraForm
             DialogResult = DialogResult.Cancel,
             Appearance = { BackColor = Color.FromArgb(244, 241, 236), ForeColor = Color.FromArgb(20, 20, 20) }
         };
-        UiTheme.SetSvgIcon(close, "svgimages/outlook%20inspired/close.svg", new Size(18, 18));
+        UiTheme.SetSvgIcon(close, "close.svg", new Size(18, 18));
         close.Appearance.Options.UseBackColor = true;
         close.Appearance.Options.UseForeColor = true;
 
-        var qr = new BarCodeControl
+        var qr = new QrKodu
         {
             Location = new Point(96, 168),
             Size = new Size(320, 320),
-            Text = adres.AbsoluteUri,
-            ShowText = false,
-            AutoModule = true,
             Padding = new Padding(16),
-            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
-            Symbology = new QRCodeGenerator
-            {
-                CompactionMode = QRCodeCompactionMode.Byte,
-                ErrorCorrectionLevel = QRCodeErrorCorrectionLevel.M,
-                Version = QRCodeVersion.AutoVersion
-            }
+            Text = adres.AbsoluteUri
         };
 
         var adresKutusu = new TextEdit
@@ -79,14 +68,14 @@ internal sealed class OylamaQrDialog : XtraForm
         _durum = MakeLabel(
             oylamaUyarisi is null ? "Sunucu kontrol ediliyor…" : $"{oylamaUyarisi} Seyirciler sayfayı açabilir ama oy gönderemez.",
             new Point(32, 552), new Size(460, 64), 9.5F, FontStyle.Regular, oylamaUyarisi is null ? Color.FromArgb(80, 80, 80) : Color.FromArgb(215, 38, 30));
-        _durum.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
+        _durum.Appearance.TextOptions.WordWrap = WordWrap.Wrap;
         _durum.Appearance.Options.UseTextOptions = true;
 
         var actions = new PanelControl
         {
             Dock = DockStyle.Bottom,
             Height = 56,
-            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+            BorderStyle = BorderStyles.NoBorder,
             BackColor = Color.Transparent,
             Padding = new Padding(0, 8, 0, 0)
         };

@@ -1,4 +1,3 @@
-using DevExpress.XtraEditors;
 
 namespace KonserSetlist.UI;
 
@@ -23,7 +22,7 @@ partial class FrmSanatciGiris
         splitLayout = new PanelControl
         {
             Dock = DockStyle.Fill,
-            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+            BorderStyle = BorderStyles.NoBorder,
             Appearance = { BackColor = Color.Transparent }
         };
         backdrop.Controls.Add(splitLayout);
@@ -40,7 +39,7 @@ partial class FrmSanatciGiris
         sanatciSec.Properties.NullText = "Listeden grup seçin";
         sifre = new SifreAlani();
         girisBtn = SayfaDuzeni.Birincil(new SimpleButton { Text = "Yönetim paneline gir" });
-        UiTheme.SetSvgIcon(girisBtn, "svgimages/arrows/next.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleRight);
+        UiTheme.SetSvgIcon(girisBtn, "next.svg", new Size(16, 16), ImageLocation.MiddleRight);
         var accountNotice = SayfaDuzeni.Not("Sanatçı / grup hesapları yönetici tarafından oluşturulur.");
 
         var stack = new DikeyYigin(card)

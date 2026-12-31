@@ -1,5 +1,3 @@
-using DevExpress.XtraEditors;
-using XtraMessageBox = KonserSetlist.UI.KonserMesajKutusu;
 using KonserSetlist.Business;
 using KonserSetlist.DataAccess;
 using KonserSetlist.Interfaces;
@@ -7,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KonserSetlist.UI;
 
-public partial class FrmSeyirciGiris : XtraForm
+public partial class FrmSeyirciGiris : KonserForm
 {
     private sealed record AktifKonserSatiri(int Id, string Etiket);
 
@@ -18,7 +16,7 @@ public partial class FrmSeyirciGiris : XtraForm
     private readonly int? _selectedConcertId;
     private bool _dogrulaniyor;
     [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-    public Action<XtraForm>? NavigateToPage { get; set; }
+    public Action<KonserForm>? NavigateToPage { get; set; }
     [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Action? BackRequested { get; set; }
 
@@ -56,7 +54,7 @@ public partial class FrmSeyirciGiris : XtraForm
                 }
                 catch (Exception ex)
                 {
-                    XtraMessageBox.Show($"Panodan seri numarası yapıştırılamadı: {ex.Message}", "Yapıştırma hatası");
+                    KonserMesajKutusu.Show($"Panodan seri numarası yapıştırılamadı: {ex.Message}", "Yapıştırma hatası");
                 }
 
                 e.Handled = true;
@@ -111,13 +109,13 @@ public partial class FrmSeyirciGiris : XtraForm
         if (_dogrulaniyor) return;
         if (konserSec.EditValue is not int selectedConcertId)
         {
-            XtraMessageBox.Show("Önce oylaması açık konseri seç.", "Konser seçilmedi");
+            KonserMesajKutusu.Show("Önce oylaması açık konseri seç.", "Konser seçilmedi");
             konserSec.Focus();
             return;
         }
         if (string.IsNullOrWhiteSpace(seriNo.Text))
         {
-            XtraMessageBox.Show("Biletindeki seri numarasını gir.", "Seri numarası gerekli");
+            KonserMesajKutusu.Show("Biletindeki seri numarasını gir.", "Seri numarası gerekli");
             seriNo.Focus();
             return;
         }
@@ -126,7 +124,7 @@ public partial class FrmSeyirciGiris : XtraForm
         {
             if (SeriDenemeSiniri.KalanBekleme is { } wait && wait > TimeSpan.Zero)
             {
-                XtraMessageBox.Show(GirisDenemeSiniri.BeklemeMesaji(wait), "Lütfen bekleyin");
+                KonserMesajKutusu.Show(GirisDenemeSiniri.BeklemeMesaji(wait), "Lütfen bekleyin");
                 return;
             }
 
@@ -148,11 +146,11 @@ public partial class FrmSeyirciGiris : XtraForm
             }
             SeriDenemeSiniri.BasariKaydet();
             if (oturum.YedekKanalKullanildi)
-                XtraMessageBox.Show("Oy sunucusuna şu anda ulaşılamıyor. Oyun bu bilgisayardaki veritabanına kaydedilecek.", "Yerel veritabanı kullanılıyor");
+                KonserMesajKutusu.Show("Oy sunucusuna şu anda ulaşılamıyor. Oyun bu bilgisayardaki veritabanına kaydedilecek.", "Yerel veritabanı kullanılıyor");
             NavigateToPage?.Invoke(new FrmSeyirciOylama(_options, kanal, oturum));
         }
-        catch (BiletDogrulanamadiException ex) { XtraMessageBox.Show(ex.Message, "Bilet doğrulanamadı"); }
-        catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Seyirci girişi hatası"); }
+        catch (BiletDogrulanamadiException ex) { KonserMesajKutusu.Show(ex.Message, "Bilet doğrulanamadı"); }
+        catch (Exception ex) { KonserMesajKutusu.Show(ex.Message, "Seyirci girişi hatası"); }
         finally
         {
             _dogrulaniyor = false;

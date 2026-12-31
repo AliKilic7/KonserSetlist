@@ -1,7 +1,3 @@
-using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Views.Grid;
-using DevExpress.XtraTab;
 
 namespace KonserSetlist.UI;
 
@@ -15,7 +11,7 @@ partial class FrmSanatciPaneli
     private GridView repertuvarView = null!;
     private GridControl biletIslemGrid = null!;
     private GridView biletIslemView = null!;
-    private XtraTabControl tabs = null!;
+    private SekmeControl tabs = null!;
     private LabelControl panelBasligi = null!;
     private MemoEdit output = null!;
     private LabelControl setlistSure = null!;
@@ -48,17 +44,17 @@ partial class FrmSanatciPaneli
 
         sifreDegistir = new SimpleButton { Text = "Şifremi değiştir", Width = 176 };
         SayfaDuzeni.Ikincil(sifreDegistir);
-        UiTheme.SetSvgIcon(sifreDegistir, "svgimages/icon%20builder/security_key.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        UiTheme.SetSvgIcon(sifreDegistir, "security_key.svg", new Size(16, 16), ImageLocation.MiddleLeft);
         var header = SayfaDuzeni.BaslikBandi("Sanatçı paneli", "Sanatçı / grup yönetimi",
             "Canlı setlisti izle, repertuvarını düzenle, biletleri aktar ve yeni konser planla.", out panelBasligi, out _, sifreDegistir);
 
         var body = new KonserArkaPlanPanel { Dock = DockStyle.Fill, Padding = new Padding(48, 16, 48, 24) };
-        tabs = new XtraTabControl { Dock = DockStyle.Fill };
-        var setlistPage = new XtraTabPage { Text = "Canlı setlist", Padding = new Padding(0, 16, 0, 0) };
-        var repertuvarPage = new XtraTabPage { Text = "Repertuvar", Padding = new Padding(0, 16, 0, 0) };
-        var biletPage = new XtraTabPage { Text = "Bilet aktarım kapısı", Padding = new Padding(0, 16, 0, 0) };
-        var biletGecmisPage = new XtraTabPage { Text = "Bilet işlem geçmişi", Padding = new Padding(0, 16, 0, 0) };
-        var concertPage = new XtraTabPage { Text = "Konser planla", Padding = new Padding(0, 16, 0, 0) };
+        tabs = new SekmeControl { Dock = DockStyle.Fill };
+        var setlistPage = new SekmePage { Text = "Canlı setlist", Padding = new Padding(0, 16, 0, 0) };
+        var repertuvarPage = new SekmePage { Text = "Repertuvar", Padding = new Padding(0, 16, 0, 0) };
+        var biletPage = new SekmePage { Text = "Bilet aktarım kapısı", Padding = new Padding(0, 16, 0, 0) };
+        var biletGecmisPage = new SekmePage { Text = "Bilet işlem geçmişi", Padding = new Padding(0, 16, 0, 0) };
+        var concertPage = new SekmePage { Text = "Konser planla", Padding = new Padding(0, 16, 0, 0) };
         tabs.TabPages.AddRange([setlistPage, repertuvarPage, biletPage, biletGecmisPage, concertPage]);
 
         // ── Canlı setlist ────────────────────────────────────────────────
@@ -77,15 +73,15 @@ partial class FrmSanatciPaneli
         limitKaydet.Enabled = false;
         limitVazgec.Enabled = false;
         yenile = MakeButton("Yenile · 5 sn", 136);
-        UiTheme.SetSvgIcon(yenile, "svgimages/icon%20builder/actions_refresh.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        UiTheme.SetSvgIcon(yenile, "actions_refresh.svg", new Size(16, 16), ImageLocation.MiddleLeft);
         pdf = MakeButton("PDF", 96);
-        UiTheme.SetSvgIcon(pdf, "svgimages/export/exporttopdf.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        UiTheme.SetSvgIcon(pdf, "exporttopdf.svg", new Size(16, 16), ImageLocation.MiddleLeft);
         pdf.ToolTip = "Setlisti PDF olarak dışa aktar";
         excel = MakeButton("Excel", 104);
-        UiTheme.SetSvgIcon(excel, "svgimages/export/exporttoxlsx.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        UiTheme.SetSvgIcon(excel, "exporttoxlsx.svg", new Size(16, 16), ImageLocation.MiddleLeft);
         excel.ToolTip = "Setlisti Excel olarak dışa aktar";
         oylamaQrGoster = MakeButton("Telefonla oylama QR", 192);
-        UiTheme.SetSvgIcon(oylamaQrGoster, "svgimages/content/barcode.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        UiTheme.SetSvgIcon(oylamaQrGoster, "barcode.svg", new Size(16, 16), ImageLocation.MiddleLeft);
         oylamaQrGoster.Enabled = false;
         oylamaQrGoster.ToolTip = "Seyircinin telefondan okutacağı QR kodunu gösterir. QR bilet bilgisi taşımaz; seyirci seri numarasını telefonda girer.";
         var setlistToolbar = SayfaDuzeni.AracCubugu([konserSec, limitLabel, limit, limitKaydet, limitVazgec], [oylamaQrGoster, yenile, pdf, excel]);
@@ -94,9 +90,9 @@ partial class FrmSanatciPaneli
         var toplamOyKarti = CreateMetricCard("TOPLAM OY", out toplamOyDegeri);
         var setlistKarti = CreateMetricCard("SETLİST", out setlistSayisiDegeri);
         optimize = MakeButton("AI ile sırala", 160, primary: false);
-        UiTheme.SetSvgIcon(optimize, "svgimages/icon%20builder/business_idea.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        UiTheme.SetSvgIcon(optimize, "business_idea.svg", new Size(16, 16), ImageLocation.MiddleLeft);
         setlistAjani = MakeButton("Setlist ajanı", 160, primary: false);
-        UiTheme.SetSvgIcon(setlistAjani, "svgimages/miscellaneous/ai.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        UiTheme.SetSvgIcon(setlistAjani, "ai.svg", new Size(16, 16), ImageLocation.MiddleLeft);
         setlistAjani.ToolTip = "AI ajanı oyları ve repertuvarı okuyup limit içinde, sahne sırasıyla bir setlist taslağı hazırlar. Taslak setlisti değiştirmez.";
         setlistKesinlestir = MakeButton("Setlisti kesinleştir", 200, primary: true);
         setlistKesinlestir.Enabled = false;
@@ -105,7 +101,7 @@ partial class FrmSanatciPaneli
         sarkiCalindiIsaretle.Enabled = false;
         sarkiCalindiIsaretle.Visible = false;
         sarkiCalindiIsaretle.ToolTip = "Kesinleşmiş setlistte seçili şarkının çalındı durumunu işaretler veya geri alır.";
-        UiTheme.SetSvgIcon(sarkiCalindiIsaretle, "svgimages/diagramicons/check.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        UiTheme.SetSvgIcon(sarkiCalindiIsaretle, "check.svg", new Size(16, 16), ImageLocation.MiddleLeft);
         esitOylarinTamaminiDahilEt = new CheckEdit { Text = "Eşit oyları dahil et · limit aşılabilir", Enabled = false };
         esitOylarinTamaminiDahilEt.ToolTip = "Açıkken, şarkı limiti sonundaki eşit oy alan tüm şarkılar setliste eklenir. Setlist limiti aşabilir; eşitlik geçmiş konser oylarıyla sıralanır.";
         oylamaAcik = new CheckEdit { Text = "Oylama açık", Enabled = false };
@@ -113,7 +109,7 @@ partial class FrmSanatciPaneli
 
         // KPI strip: three metric tiles on the left, voting switches in the
         // middle, the setlist decisions on the right.
-        var setlistMetrics = new PanelControl { Dock = DockStyle.Top, Height = 96, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
+        var setlistMetrics = new PanelControl { Dock = DockStyle.Top, Height = 96, BorderStyle = BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
         setlistMetrics.Controls.AddRange([oyKullanimKarti, toplamOyKarti, setlistKarti, oylamaAcik, esitOylarinTamaminiDahilEt, setlistAjani, optimize, setlistKesinlestir, sarkiCalindiIsaretle]);
         void LayoutMetrics()
         {
@@ -161,7 +157,7 @@ partial class FrmSanatciPaneli
         oylamaDurumLabel = SayfaDuzeni.Etiket("Oylama durumu", SayfaDuzeni.NotYazisi, Color.FromArgb(104, 104, 104), 20);
         oylamaDurumLabel.Width = 280;
         // Right-hand toolbar label: flush with the buttons' right edge.
-        oylamaDurumLabel.Appearance.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Far;
+        oylamaDurumLabel.Appearance.TextOptions.HAlignment = HorzAlignment.Far;
         var scheduleLabel = SayfaDuzeni.Etiket("Oylama saatleri", SayfaDuzeni.AlanEtiketiYazisi, Color.FromArgb(20, 20, 20), 20);
         scheduleLabel.Width = 120;
         var scheduleRow = SayfaDuzeni.AracCubugu([scheduleLabel, oylamaBaslangicDuzenle, oylamaBitisDuzenle, oylamaSaatleriKaydet, oylamaSaatleriVazgec], [oylamaDurumLabel]);
@@ -169,14 +165,8 @@ partial class FrmSanatciPaneli
         grid = new GridControl { Dock = DockStyle.Fill, MinimumSize = new Size(0, 160) };
         view = new GridView();
         grid.MainView = view;
-        grid.ViewCollection.Add(view);
-        view.OptionsView.ShowGroupPanel = false;
-        view.OptionsView.EnableAppearanceEvenRow = true;
         view.OptionsBehavior.Editable = true;
-        view.OptionsBehavior.EditorShowMode = DevExpress.Utils.EditorShowMode.MouseDown;
-        view.OptionsSelection.EnableAppearanceFocusedCell = false;
         view.OptionsView.ColumnAutoWidth = true;
-        view.OptionsView.ShowIndicator = false;
         view.Columns.Clear();
         output = new MemoEdit { Dock = DockStyle.Bottom, Height = 176, MinimumSize = new Size(0, 120) };
         output.Properties.ReadOnly = true;
@@ -189,8 +179,8 @@ partial class FrmSanatciPaneli
             AutoSizeMode = LabelAutoSizeMode.None,
             Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.FromArgb(20, 20, 20) }
         };
-        setlistSure.Appearance.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Center;
-        setlistSure.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
+        setlistSure.Appearance.TextOptions.VAlignment = VertAlignment.Center;
+        setlistSure.Appearance.TextOptions.WordWrap = WordWrap.Wrap;
         setlistSure.Appearance.Options.UseTextOptions = true;
         grid.MinimumSize = new Size(0, 128);
         var gridCard = new GlassCardPanel { Dock = DockStyle.Fill, Padding = new Padding(16) };
@@ -199,7 +189,7 @@ partial class FrmSanatciPaneli
         gridCard.Controls.Add(output);
         // The setlist tab scrolls on short windows so the grid card keeps a
         // usable height under the toolbars instead of collapsing to nothing.
-        var setlistContent = new PanelControl { BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
+        var setlistContent = new PanelControl { BorderStyle = BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
         setlistContent.Controls.Add(gridCard);
         setlistContent.Controls.Add(scheduleRow);
         setlistContent.Controls.Add(setlistMetrics);
@@ -213,11 +203,11 @@ partial class FrmSanatciPaneli
         biletKonserSec.Properties.ValueMember = "Id";
         biletKonserSec.Properties.NullText = "Önce konser seçin";
         biletCsvSablon = MakeButton("CSV şablonu indir", 192);
-        UiTheme.SetSvgIcon(biletCsvSablon, "svgimages/export/exporttocsv.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        UiTheme.SetSvgIcon(biletCsvSablon, "exporttocsv.svg", new Size(16, 16), ImageLocation.MiddleLeft);
         biletCsvAktar = MakeButton("Bilet CSV dosyası yükle", 232, primary: true);
-        UiTheme.SetSvgIcon(biletCsvAktar, "svgimages/scheduling/import.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        UiTheme.SetSvgIcon(biletCsvAktar, "import.svg", new Size(16, 16), ImageLocation.MiddleLeft);
         biletIptalCsv = MakeButton("İptal / iade CSV uygula", 224);
-        UiTheme.SetSvgIcon(biletIptalCsv, "svgimages/xaf/action_localizationimport.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        UiTheme.SetSvgIcon(biletIptalCsv, "action_localizationimport.svg", new Size(16, 16), ImageLocation.MiddleLeft);
         var ticketButtons = SayfaDuzeni.AracCubugu([biletCsvAktar, biletCsvSablon, biletIptalCsv], [], bottomGap: 0);
         ticketButtons.Dock = DockStyle.None;
         biletDurumu = SayfaDuzeni.Etiket("", SayfaDuzeni.AlanEtiketiYazisi, Color.FromArgb(20, 20, 20), 24);
@@ -234,17 +224,13 @@ partial class FrmSanatciPaneli
 
         // ── Bilet işlem geçmişi ──────────────────────────────────────────
         biletGecmisYenile = MakeButton("Geçmişi yenile", 160);
-        UiTheme.SetSvgIcon(biletGecmisYenile, "svgimages/icon%20builder/actions_refresh.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        UiTheme.SetSvgIcon(biletGecmisYenile, "actions_refresh.svg", new Size(16, 16), ImageLocation.MiddleLeft);
         var historyIntro = SayfaDuzeni.Aciklama("Seçili konser için son 100 CSV aktarımı ve iptal/iade işlemi. Seri numaraları bu geçmişte saklanmaz.");
         historyIntro.Width = 640;
         var historyToolbar = SayfaDuzeni.AracCubugu([historyIntro], [biletGecmisYenile]);
         biletIslemGrid = new GridControl { Name = "biletIslemGrid", Dock = DockStyle.Fill, MinimumSize = new Size(0, 160) };
         biletIslemView = new GridView();
         biletIslemGrid.MainView = biletIslemView;
-        biletIslemGrid.ViewCollection.Add(biletIslemView);
-        biletIslemView.OptionsView.ShowGroupPanel = false;
-        biletIslemView.OptionsView.EnableAppearanceEvenRow = true;
-        biletIslemView.OptionsView.ShowIndicator = false;
         biletIslemView.OptionsView.ColumnAutoWidth = true;
         biletIslemView.OptionsBehavior.Editable = false;
         var historyCard = new GlassCardPanel { Dock = DockStyle.Fill, Padding = new Padding(16) };
@@ -255,14 +241,10 @@ partial class FrmSanatciPaneli
         // ── Konser planla ────────────────────────────────────────────────
         yeniKonserAdi = new TextEdit();
         yeniKonserAdi.Properties.NullValuePrompt = "Örnek: Yaz Konseri";
-        yeniKonserAdi.Properties.NullValuePromptShowForEmptyValue = true;
         yeniKonserMekani = new TextEdit();
         yeniKonserMekani.Properties.NullValuePrompt = "Örnek: KüçükÇiftlik Park";
-        yeniKonserMekani.Properties.NullValuePromptShowForEmptyValue = true;
         yeniKonserTarihi = new DateEdit { EditValue = DateTime.Today.AddDays(30) };
-        yeniKonserTarihi.Properties.Mask.EditMask = "dd.MM.yyyy";
-        yeniKonserTarihi.Properties.DisplayFormat.FormatString = "dd.MM.yyyy";
-        yeniKonserTarihi.Properties.EditFormat.FormatString = "dd.MM.yyyy";
+        yeniKonserTarihi.Properties.EditMask = "dd.MM.yyyy";
         yeniOylamaBaslangic = CreateVotingDateEdit("Başlangıç (yerel saat)");
         yeniOylamaBitis = CreateVotingDateEdit("Bitiş (yerel saat)");
         yeniKonserLimiti = new SpinEdit();
@@ -271,7 +253,7 @@ partial class FrmSanatciPaneli
         // Set after the range: the int EditValue given before it showed as 1.
         yeniKonserLimiti.Value = 15;
         // Numbers start at the left edge like the other fields in this card.
-        yeniKonserLimiti.Properties.Appearance.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Near;
+        yeniKonserLimiti.Properties.Appearance.TextOptions.HAlignment = HorzAlignment.Near;
         yeniKonserLimiti.Properties.Appearance.Options.UseTextOptions = true;
         konserOlustur = MakeButton("Konseri oluştur", 200, primary: true);
         var concertCard = new GlassCardPanel { Location = Point.Empty, Size = new Size(560, 640) };
@@ -290,20 +272,16 @@ partial class FrmSanatciPaneli
 
         // ── Repertuvar ───────────────────────────────────────────────────
         ekle = MakeButton("Şarkı / cover ekle", 176, primary: true);
-        UiTheme.SetSvgIcon(ekle, "svgimages/actions/new.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        UiTheme.SetSvgIcon(ekle, "new.svg", new Size(16, 16), ImageLocation.MiddleLeft);
         duzenle = MakeButton("Seçileni düzenle", 152);
         sil = MakeButton("Seçileni sil", 128);
         cover = MakeButton("AI cover önerisi al", 184);
-        UiTheme.SetSvgIcon(cover, "svgimages/icon%20builder/business_idea.svg", new Size(16, 16), DevExpress.XtraEditors.ImageLocation.MiddleLeft);
+        UiTheme.SetSvgIcon(cover, "business_idea.svg", new Size(16, 16), ImageLocation.MiddleLeft);
         repertuvarGrid = new GridControl { Name = "repertuvarGrid", Dock = DockStyle.Fill, MinimumSize = new Size(0, 160) };
         repertuvarView = new GridView();
         repertuvarGrid.MainView = repertuvarView;
-        repertuvarGrid.ViewCollection.Add(repertuvarView);
-        repertuvarView.OptionsView.ShowGroupPanel = false;
-        repertuvarView.OptionsView.EnableAppearanceEvenRow = true;
         repertuvarView.OptionsBehavior.Editable = false;
         repertuvarView.OptionsView.ColumnAutoWidth = true;
-        repertuvarView.OptionsView.ShowIndicator = false;
         var repertuvarToolbar = SayfaDuzeni.AracCubugu([ekle, duzenle, sil], [cover]);
         var repertuvarCard = new GlassCardPanel { Dock = DockStyle.Fill, Padding = new Padding(16) };
         repertuvarCard.Controls.Add(repertuvarGrid);
@@ -317,9 +295,9 @@ partial class FrmSanatciPaneli
     }
 
     /// <summary>Centres a fixed-width form card horizontally at the top of a scrollable tab page.</summary>
-    private static XtraScrollableControl OrtaliKartAlani(GlassCardPanel card, int maxWidth)
+    private static KaydirmaControl OrtaliKartAlani(GlassCardPanel card, int maxWidth)
     {
-        var host = new XtraScrollableControl { Dock = DockStyle.Fill, AlwaysScrollActiveControlIntoView = false };
+        var host = new KaydirmaControl { Dock = DockStyle.Fill, AlwaysScrollActiveControlIntoView = false };
         host.Appearance.BackColor = Color.Transparent;
         host.Appearance.Options.UseBackColor = true;
         host.Controls.Add(card);
@@ -340,11 +318,7 @@ partial class FrmSanatciPaneli
     {
         var edit = new DateEdit();
         edit.Properties.NullValuePrompt = prompt;
-        edit.Properties.AllowNullInput = DevExpress.Utils.DefaultBoolean.True;
-        edit.Properties.Mask.EditMask = "dd.MM.yyyy HH:mm";
-        edit.Properties.Mask.UseMaskAsDisplayFormat = true;
-        edit.Properties.DisplayFormat.FormatString = "dd.MM.yyyy HH:mm";
-        edit.Properties.EditFormat.FormatString = "dd.MM.yyyy HH:mm";
+        edit.Properties.EditMask = "dd.MM.yyyy HH:mm";
         edit.EditValue = null; // İsteğe bağlı alan: bugünün tarihiyle değil boş açılır.
         return edit;
     }
@@ -363,7 +337,7 @@ partial class FrmSanatciPaneli
         var card = new PanelControl
         {
             Size = new Size(176, 72),
-            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+            BorderStyle = BorderStyles.NoBorder,
             Appearance = { BackColor = Color.FromArgb(244, 241, 236) }
         };
         card.Appearance.Options.UseBackColor = true;
@@ -371,7 +345,7 @@ partial class FrmSanatciPaneli
         {
             Dock = DockStyle.Left,
             Width = 4,
-            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
+            BorderStyle = BorderStyles.NoBorder,
             Appearance = { BackColor = Color.FromArgb(215, 38, 30) }
         };
         accent.Appearance.Options.UseBackColor = true;

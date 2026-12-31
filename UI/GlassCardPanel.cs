@@ -1,5 +1,4 @@
 using System.Drawing.Drawing2D;
-using DevExpress.XtraEditors;
 
 namespace KonserSetlist.UI;
 
@@ -26,7 +25,7 @@ internal sealed class GlassCardPanel : PanelControl
             ControlStyles.SupportsTransparentBackColor,
             true);
         BackColor = Color.Transparent;
-        BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
+        BorderStyle = BorderStyles.NoBorder;
         DpiChangedAfterParent += (_, _) => UpdateRoundedRegion();
         UpdateRoundedRegion();
     }

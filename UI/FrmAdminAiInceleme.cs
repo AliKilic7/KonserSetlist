@@ -1,11 +1,7 @@
-using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Views.Grid;
-using DevExpress.XtraTab;
 
 namespace KonserSetlist.UI;
 
-internal sealed class FrmAdminAiInceleme : XtraForm
+internal sealed class FrmAdminAiInceleme : KonserForm
 {
     private readonly AdminOturumu _session;
     private readonly GridControl _votes;
@@ -33,17 +29,17 @@ internal sealed class FrmAdminAiInceleme : XtraForm
         var header = SayfaDuzeni.BaslikBandi("Yönetim", "AI ve başvuru incelemesi",
             "AI yalnızca ön inceleme yapar; başvurular için son kararı insan admin verir.");
 
-        var tabs = new XtraTabControl { Dock = DockStyle.Fill };
-        var agentTab = new XtraTabPage { Text = "Moderasyon ajanı", Padding = new Padding(0, 16, 0, 0) };
-        var requestTab = new XtraTabPage { Text = "Sanatçı / grup başvuruları", Padding = new Padding(0, 16, 0, 0) };
-        var voteTab = new XtraTabPage { Text = "Şüpheli oy örüntüleri", Padding = new Padding(0, 16, 0, 0) };
+        var tabs = new SekmeControl { Dock = DockStyle.Fill };
+        var agentTab = new SekmePage { Text = "Moderasyon ajanı", Padding = new Padding(0, 16, 0, 0) };
+        var requestTab = new SekmePage { Text = "Sanatçı / grup başvuruları", Padding = new Padding(0, 16, 0, 0) };
+        var voteTab = new SekmePage { Text = "Şüpheli oy örüntüleri", Padding = new Padding(0, 16, 0, 0) };
 
         // Every tab: toolbar (refresh on the left, decisions on the right) above a grid card.
         _groupRequests = new GridControl { Dock = DockStyle.Fill };
         _groupRequestView = NewView(_groupRequests);
-        var requestRefresh = Button("Başvuruları yenile", 184, "svgimages/icon%20builder/actions_refresh.svg");
-        var requestApprove = Button("Başvuruyu onayla", 176, "svgimages/diagramicons/check.svg", primary: true);
-        var requestReject = Button("Başvuruyu reddet", 176, "svgimages/outlook%20inspired/close.svg");
+        var requestRefresh = Button("Başvuruları yenile", 184, "actions_refresh.svg");
+        var requestApprove = Button("Başvuruyu onayla", 176, "check.svg", primary: true);
+        var requestReject = Button("Başvuruyu reddet", 176, "close.svg");
         requestRefresh.Click += async (_, _) => await LoadGroupRequestsAsync();
         requestApprove.Click += async (_, _) => await DecideGroupRequestAsync(approve: true);
         requestReject.Click += async (_, _) => await DecideGroupRequestAsync(approve: false);
@@ -52,12 +48,12 @@ internal sealed class FrmAdminAiInceleme : XtraForm
 
         _votes = new GridControl { Dock = DockStyle.Fill };
         NewView(_votes);
-        _voteSummary = new MemoEdit { Dock = DockStyle.Bottom, Height = 176, Properties = { ReadOnly = true, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.Simple } };
+        _voteSummary = new MemoEdit { Dock = DockStyle.Bottom, Height = 176, Properties = { ReadOnly = true, BorderStyle = BorderStyles.Simple } };
         _voteSummary.Text = "Analiz sonuçları burada görünür. Oy ve bilet kayıtları otomatik olarak değiştirilmez.";
-        _analyze = Button("Anonim oy örüntülerini AI ile özetle", 320, "svgimages/miscellaneous/ai.svg", primary: true);
+        _analyze = Button("Anonim oy örüntülerini AI ile özetle", 320, "ai.svg", primary: true);
         _analyze.Click += async (_, _) => await AnalyzeVotesAsync();
         var voteCard = GridCard(_votes);
-        var voteGap = new PanelControl { Dock = DockStyle.Bottom, Height = 16, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
+        var voteGap = new PanelControl { Dock = DockStyle.Bottom, Height = 16, BorderStyle = BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
         voteCard.Controls.Add(voteGap);
         voteCard.Controls.Add(_voteSummary);
         voteTab.Controls.Add(voteCard);
@@ -65,17 +61,17 @@ internal sealed class FrmAdminAiInceleme : XtraForm
         // Moderation agent tab: the agent reads the application queue and proposes decisions; the admin applies them one by one.
         _agentGrid = new GridControl { Dock = DockStyle.Fill };
         _agentView = NewView(_agentGrid);
-        _agentReport = new MemoEdit { Dock = DockStyle.Bottom, Height = 160, Properties = { ReadOnly = true, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.Simple } };
+        _agentReport = new MemoEdit { Dock = DockStyle.Bottom, Height = 160, Properties = { ReadOnly = true, BorderStyle = BorderStyles.Simple } };
         _agentReport.Text = "Ajan bekleyen sanatçı / grup başvurularını kendisi okur, her başvuru için karar önerir. " +
             "Hiçbir öneri kendiliğinden uygulanmaz: seçip \"Öneriyi uygula\" dediğinde ve onayladığında işlem yapılır.";
-        _agentRun = Button("Ajanı çalıştır", 168, "svgimages/miscellaneous/ai.svg", primary: true);
-        _agentApply = Button("Öneriyi uygula", 160, "svgimages/diagramicons/check.svg", primary: true);
-        _agentDismiss = Button("Öneriyi yoksay", 160, "svgimages/outlook%20inspired/close.svg");
+        _agentRun = Button("Ajanı çalıştır", 168, "ai.svg", primary: true);
+        _agentApply = Button("Öneriyi uygula", 160, "check.svg", primary: true);
+        _agentDismiss = Button("Öneriyi yoksay", 160, "close.svg");
         _agentRun.Click += async (_, _) => await RunModerationAgentAsync();
         _agentApply.Click += async (_, _) => await ApplyAgentProposalAsync();
         _agentDismiss.Click += (_, _) => DismissAgentProposal();
         var agentCard = GridCard(_agentGrid);
-        var agentGap = new PanelControl { Dock = DockStyle.Bottom, Height = 16, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
+        var agentGap = new PanelControl { Dock = DockStyle.Bottom, Height = 16, BorderStyle = BorderStyles.NoBorder, Appearance = { BackColor = Color.Transparent } };
         agentCard.Controls.Add(agentGap);
         agentCard.Controls.Add(_agentReport);
         agentTab.Controls.Add(agentCard);
@@ -106,11 +102,9 @@ internal sealed class FrmAdminAiInceleme : XtraForm
     {
         var view = new GridView(grid)
         {
-            OptionsView = { ShowGroupPanel = false, ShowIndicator = false, ShowVerticalLines = DevExpress.Utils.DefaultBoolean.False },
             OptionsBehavior = { Editable = false, ReadOnly = true },
         };
         grid.MainView = view;
-        grid.ViewCollection.Add(view);
         view.DataSourceChanged += (_, _) => UiTheme.ApplyTurkishCaptions(view);
         return view;
     }
@@ -195,7 +189,7 @@ internal sealed class FrmAdminAiInceleme : XtraForm
         _agentGrid.DataSource = _agentRows.ToList();
         // Before the grid has a handle its columns do not exist yet; create them so captions and hidden columns apply.
         if (_agentView.Columns[nameof(AjanOneriSatiri.Oncelik)] is null) _agentView.PopulateColumns();
-        foreach (DevExpress.XtraGrid.Columns.GridColumn column in _agentView.Columns)
+        foreach (GridColumn column in _agentView.Columns)
         {
             column.Visible = column.FieldName is nameof(AjanOneriSatiri.Oncelik) or nameof(AjanOneriSatiri.Kayit) or nameof(AjanOneriSatiri.Oneri) or nameof(AjanOneriSatiri.Gerekce);
         }

@@ -1,33 +1,24 @@
 ﻿<#
 .SYNOPSIS
-    Küçük kurulum dosyasını gerçekten kurar, uygulamayı açar, ekran görüntüsü alır ve kaldırır (CI için).
+    Kurulum dosyasını gerçekten kurar, uygulamayı açar, ekran görüntüsü alır ve kaldırır (CI için).
 #>
-param([switch]$GeciciSdk)
+param([Parameter(Mandatory)][string]$Kurulum)
 $ErrorActionPreference = 'Stop'
-$kok = Resolve-Path (Join-Path $PSScriptRoot '..\..\..')
+$kok = Resolve-Path (Join-Path $PSScriptRoot '..\..')
 $rapor = Join-Path $kok 'kurulum-testi'
 New-Item -ItemType Directory $rapor -Force | Out-Null
-if (Get-ChildItem env: | Where-Object Name -like 'DevExpress*') { throw 'Bu test lisans anahtarı olmadan çalışmalı.' }
-if ($GeciciSdk) { $env:CALBAKALIM_GECICI_SDK = '1' }
-
-# DevExpress paketleri için en fazla geçici alanı da ölç.
-$calisma = Join-Path $env:LOCALAPPDATA 'CBKurulum'
-$sure = [Diagnostics.Stopwatch]::StartNew()
-$p = Start-Process (Join-Path $kok 'release\CalBakalim-Kurulum.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', "/LOG=`"$rapor\setup.log`"" -PassThru
-$null = $p.Handle
-$enFazla = 0
-while (-not $p.WaitForExit(20000)) {
-    $boyut = (Get-ChildItem $calisma -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
-    if ($boyut -gt $enFazla) { $enFazla = $boyut }
-    if ($sure.Elapsed.TotalMinutes -gt 30) { $p.Kill($true); throw 'Kurulum 30 dakikada bitmedi.' }
-}
-Copy-Item "$env:TEMP\CalBakalim-kurulum.log" $rapor -ErrorAction SilentlyContinue
-if ($p.ExitCode -ne 0) { Get-Content "$rapor\setup.log" -Tail 60; throw "Kurulum $($p.ExitCode) koduyla bitti." }
-Write-Host "Kurulum $([math]::Round($sure.Elapsed.TotalMinutes, 1)) dakika sürdü; geçici alan en fazla $([math]::Round($enFazla / 1GB, 2)) GB."
-Select-String "$rapor\setup.log" -Pattern 'DX10\d\d|ADIM:' | ForEach-Object Line | Select-Object -Unique -First 20
-if (Test-Path $calisma) { throw 'Geçici klasör silinmedi.' }
-
+# Eski sürümden kalan DevExpress dosyası güncellemede silinmeli.
 $app = Join-Path $env:LOCALAPPDATA 'Programs\Cal Bakalim'
+New-Item -ItemType Directory $app -Force | Out-Null
+Set-Content (Join-Path $app 'DevExpress.Eski.dll') 'eski sürüm'
+
+$sure = [Diagnostics.Stopwatch]::StartNew()
+$p = Start-Process (Resolve-Path $Kurulum).Path -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', "/LOG=`"$rapor\setup.log`"" -PassThru
+$null = $p.Handle
+if (-not $p.WaitForExit(600000)) { $p.Kill($true); throw 'Kurulum 10 dakikada bitmedi.' }
+if ($p.ExitCode -ne 0) { Get-Content "$rapor\setup.log" -Tail 60; throw "Kurulum $($p.ExitCode) koduyla bitti." }
+Write-Host "Kurulum $([math]::Round($sure.Elapsed.TotalSeconds)) saniye sürdü."
+if (Get-ChildItem $app -Recurse -Filter 'DevExpress*') { throw 'Kurulumda DevExpress dosyası var.' }
 Write-Host "Kurulu boyut: $([math]::Round((Get-ChildItem $app -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)) MB; exe sürümü $((Get-Item "$app\CalBakalim.exe").VersionInfo.ProductVersion)"
 if (-not (Test-Path ([Environment]::GetFolderPath('Programs') + '\Çal Bakalım\Çal Bakalım.lnk'))) { throw 'Başlat menüsü kısayolu yok.' }
 

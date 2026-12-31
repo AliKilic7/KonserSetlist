@@ -1,4 +1,3 @@
-using DevExpress.XtraEditors;
 using KonserSetlist.UI;
 
 namespace KonserSetlist.EkranTuru;
@@ -35,7 +34,7 @@ internal static class LayoutAudit
                 if (textButton.Enabled && ratio < 4.5) yield return $"Buton kontrastı {ratio:0.0}:1: {name}";
             }
 
-            if (control.Parent is { } parent && parent is not XtraForm && parent.Name != "homeLayout" && control.Name != "homeLayout" && !IsScrollable(parent))
+            if (control.Parent is { } parent && parent is not KonserForm && parent.Name != "homeLayout" && control.Name != "homeLayout" && !IsScrollable(parent))
             {
                 var bounds = control.Bounds;
                 var client = parent.ClientRectangle;
@@ -65,13 +64,13 @@ internal static class LayoutAudit
     }
 
     private static bool IsScrollable(Control control) =>
-        control is ScrollableControl { AutoScroll: true } || control is XtraScrollableControl;
+        control is ScrollableControl { AutoScroll: true } || control is KaydirmaControl;
 
     private static string? IsClipped(LabelControl label, Font font)
     {
         var flags = TextFormatFlags.NoPadding;
         var wraps = label.AutoSizeMode == LabelAutoSizeMode.None &&
-                    (label.Appearance.TextOptions.WordWrap == DevExpress.Utils.WordWrap.Wrap || label.Text.Contains('\n'));
+                    (label.Appearance.TextOptions.WordWrap == WordWrap.Wrap || label.Text.Contains('\n'));
         if (wraps) flags |= TextFormatFlags.WordBreak;
         var proposed = new Size(wraps ? Math.Max(1, label.Width) : int.MaxValue, int.MaxValue);
         var needed = TextRenderer.MeasureText(label.Text, font, proposed, flags);

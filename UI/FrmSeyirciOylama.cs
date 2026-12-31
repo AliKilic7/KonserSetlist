@@ -1,13 +1,10 @@
-using DevExpress.XtraEditors;
-using DevExpress.XtraGrid.Views.Grid;
 using KonserSetlist.DataAccess;
 using KonserSetlist.Interfaces;
 using Microsoft.EntityFrameworkCore;
-using XtraMessageBox = KonserSetlist.UI.KonserMesajKutusu;
 
 namespace KonserSetlist.UI;
 
-public partial class FrmSeyirciOylama : XtraForm
+public partial class FrmSeyirciOylama : KonserForm
 {
     private sealed record SarkiSatiri(int Id, int Sira, string Ad, string Sure, string Tur, string KayitTuru);
 
@@ -120,7 +117,7 @@ public partial class FrmSeyirciOylama : XtraForm
         }
         catch (Exception ex)
         {
-            XtraMessageBox.Show(ex.Message, "Oylama yüklenemedi");
+            KonserMesajKutusu.Show(ex.Message, "Oylama yüklenemedi");
         }
     }
 
@@ -150,11 +147,11 @@ public partial class FrmSeyirciOylama : XtraForm
 
             if (selectedSongIds.Count == 0)
             {
-                XtraMessageBox.Show("Oy vermek için en az bir şarkı seç.", "Şarkı seçilmedi");
+                KonserMesajKutusu.Show("Oy vermek için en az bir şarkı seç.", "Şarkı seçilmedi");
                 return;
             }
 
-            var confirmation = XtraMessageBox.Show(
+            var confirmation = KonserMesajKutusu.Show(
                 $"{selectedSongIds.Count} şarkı için oyunuzu göndermek üzeresiniz. Bu biletle yalnızca bir kez oy kullanabilirsiniz. Devam edilsin mi?",
                 "Oyları kesinleştir",
                 MessageBoxButtons.YesNo,
@@ -166,17 +163,17 @@ public partial class FrmSeyirciOylama : XtraForm
             await _kanal.OyGonderAsync(_oturum, selectedSongIds);
 
             Program.BiletPdfGuncelle(_options);
-            XtraMessageBox.Show("Oylarınız kaydedildi. Teşekkürler!", "Oylar kaydedildi");
+            KonserMesajKutusu.Show("Oylarınız kaydedildi. Teşekkürler!", "Oylar kaydedildi");
             BackRequested?.Invoke();
         }
         catch (OyOturumuDolduException ex)
         {
-            XtraMessageBox.Show(ex.Message, "Oy oturumu sona erdi");
+            KonserMesajKutusu.Show(ex.Message, "Oy oturumu sona erdi");
             BackRequested?.Invoke();
         }
         catch (Exception ex)
         {
-            XtraMessageBox.Show(ex.Message, "Oy kaydedilemedi");
+            KonserMesajKutusu.Show(ex.Message, "Oy kaydedilemedi");
             SecimDurumunuGuncelle();
         }
         finally

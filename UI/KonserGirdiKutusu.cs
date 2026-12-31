@@ -1,4 +1,3 @@
-using DevExpress.XtraEditors;
 
 namespace KonserSetlist.UI;
 
@@ -8,13 +7,13 @@ internal static class KonserGirdiKutusu
     public static string? Show(string prompt, string caption, string defaultValue = "")
     {
         using var dialog = new TemaliGirdiDialog(prompt, caption, defaultValue);
-        var owner = XtraForm.ActiveForm ?? Application.OpenForms.OfType<XtraForm>().LastOrDefault(form => form.Visible);
+        var owner = KonserForm.ActiveForm ?? Application.OpenForms.OfType<KonserForm>().LastOrDefault(form => form.Visible);
         var result = owner is null || owner.IsDisposed ? dialog.ShowDialog() : dialog.ShowDialog(owner);
         return result == DialogResult.OK ? dialog.Response : null;
     }
 }
 
-internal sealed class TemaliGirdiDialog : XtraForm
+internal sealed class TemaliGirdiDialog : KonserForm
 {
     private readonly TextEdit input = new();
     public string Response => input.Text;

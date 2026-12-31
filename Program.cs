@@ -4,12 +4,9 @@ using System.Net.Http;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Net.Sockets;
-using DevExpress.LookAndFeel;
-using DevExpress.XtraEditors;
 using KonserSetlist.DataAccess;
 using KonserSetlist.Business;
 using KonserSetlist.UI;
-using XtraMessageBox = KonserSetlist.UI.KonserMesajKutusu;
 
 namespace KonserSetlist;
 internal static class Program
@@ -26,9 +23,6 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
-        WindowsFormsSettings.ForceDirectXPaint();
-        UserLookAndFeel.Default.SetSkinStyle("WXI");
-        KonserSetlist.UI.UiTheme.ApplySkinPalette();
         ApplicationConfiguration.Initialize();
         using var instanceMutex = args.Contains(RefreshTicketPdfArgument, StringComparer.OrdinalIgnoreCase)
             ? null
@@ -41,7 +35,7 @@ internal static class Program
             if (!ownsInstance)
             {
                 if (!VarOlanPencereyeDon())
-                    XtraMessageBox.Show("Çal Bakalım zaten açık. Açık uygulama penceresini kullanabilirsiniz.", "Uygulama zaten açık");
+                    KonserMesajKutusu.Show("Çal Bakalım zaten açık. Açık uygulama penceresini kullanabilirsiniz.", "Uygulama zaten açık");
                 return;
             }
         }
@@ -62,7 +56,7 @@ internal static class Program
         catch (Exception ex)
         {
             System.Diagnostics.Trace.TraceError($"Veritabanı yedeği oluşturulamadı: {ex}");
-            XtraMessageBox.Show(
+            KonserMesajKutusu.Show(
                 $"Güvenlik yedeği oluşturulamadığı için veritabanı güncellenmedi. Konser verileriniz korunuyor.\n\n{ex.Message}",
                 "Veritabanı yedeği alınamadı",
                 System.Windows.Forms.MessageBoxButtons.OK,
@@ -82,7 +76,7 @@ internal static class Program
         catch (Exception ex)
         {
             System.Diagnostics.Trace.TraceError($"Uygulama başlatma verileri hazırlanamadı: {ex}");
-            XtraMessageBox.Show(
+            KonserMesajKutusu.Show(
                 $"Veritabanı hazırlanamadığı için uygulama açılamadı.\n\n{ex.Message}",
                 "Çal Bakalım başlatılamadı",
                 System.Windows.Forms.MessageBoxButtons.OK,
@@ -260,7 +254,7 @@ internal sealed class YerelApiYonetici : IDisposable
     {
         Trace.TraceWarning($"Yerel API doğrulanamadı: {neden}");
         YerelApiGuveni.Engelle();
-        XtraMessageBox.Show(YerelApiGuveni.EngelMesaji, "Yerel sunucu doğrulanamadı",
+        KonserMesajKutusu.Show(YerelApiGuveni.EngelMesaji, "Yerel sunucu doğrulanamadı",
             System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Warning);
     }
 

@@ -1,17 +1,14 @@
-using DevExpress.Utils;
-using DevExpress.XtraEditors;
-using DevExpress.XtraEditors.Controls;
 
 namespace KonserSetlist.UI;
 
 /// <summary>
-/// Şifre yazılan alan. DevExpress <see cref="ButtonEdit"/> sınıfından türer; sağdaki göz butonu
+/// Şifre yazılan alan. <see cref="ButtonEdit"/> sınıfından türer; sağdaki göz butonu
 /// yazılan şifreyi gösterir veya gizler. Alan boşalınca şifre yeniden gizlenir.
 /// </summary>
 internal sealed class SifreAlani : ButtonEdit
 {
-    private const string GosterIkonu = "svgimages/xaf/state_itemvisibility_show.svg";
-    private const string GizleIkonu = "svgimages/xaf/state_itemvisibility_hide.svg";
+    private const string GosterIkonu = "state_itemvisibility_show.svg";
+    private const string GizleIkonu = "state_itemvisibility_hide.svg";
     private readonly EditorButton _goz = new(ButtonPredefines.Glyph);
 
     public SifreAlani()
@@ -19,7 +16,6 @@ internal sealed class SifreAlani : ButtonEdit
         Properties.Buttons.Clear();
         Properties.Buttons.Add(_goz);
         _goz.ImageOptions.SvgImageSize = new Size(16, 16);
-        _goz.ImageOptions.SvgImageColorizationMode = SvgImageColorizationMode.CommonPalette;
         Gizle();
         ButtonClick += (_, _) => GorunurlukAyarla(Properties.UseSystemPasswordChar);
         TextChanged += (_, _) =>
