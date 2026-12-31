@@ -23,7 +23,7 @@ internal sealed class FrmUyeProfili : XtraForm
         // same one used by every content page.
         var logout = new SimpleButton { Text = "Çıkış yap", Width = 128 };
         logout.Click += (_, _) => CikisIstendi?.Invoke();
-        var header = SayfaDuzeni.BaslikBandi("Hesabım", "Üye profili", session.Email, logout);
+        var header = SayfaDuzeni.BaslikBandi("Hesabım", "Üye profili", session.Email.ToLowerInvariant(), logout);
         var body = new KonserArkaPlanPanel();
 
         var card = new GlassCardPanel { Size = new Size(480, 200) };

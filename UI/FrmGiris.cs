@@ -453,7 +453,7 @@ public partial class FrmGiris : XtraForm
         memberBtn.Width = SayfaDuzeni.Olcekle(this, memberBtn.Text.Length > 8 ? 136 : 88);
         sanatciBtn.Text = _memberSession?.SanatciAdi is { } groupName
             ? $"Grubum: {(groupName.Length > 32 ? groupName[..31] + "…" : groupName)}"
-            : girisYapildi ? "Sanatçı paneli" : "Sanatçı girişi";
+            : AcikSanatciPaneli() is not null ? "Sanatçı paneli" : girisYapildi ? "Sanatçı hesabına geç" : "Sanatçı girişi";
         PositionHeaderActions();
     }
 

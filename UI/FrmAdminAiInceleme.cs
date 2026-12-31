@@ -89,6 +89,7 @@ internal sealed class FrmAdminAiInceleme : XtraForm
         Controls.Add(body);
         Controls.Add(header);
         UiTheme.Apply(this);
+        Load += (_, _) => ShowAgentRows();
         Load += async (_, _) => await LoadGroupRequestsAsync();
     }
 
@@ -192,6 +193,8 @@ internal sealed class FrmAdminAiInceleme : XtraForm
     private void ShowAgentRows()
     {
         _agentGrid.DataSource = _agentRows.ToList();
+        // Before the grid has a handle its columns do not exist yet; create them so captions and hidden columns apply.
+        if (_agentView.Columns[nameof(AjanOneriSatiri.Oncelik)] is null) _agentView.PopulateColumns();
         foreach (DevExpress.XtraGrid.Columns.GridColumn column in _agentView.Columns)
         {
             column.Visible = column.FieldName is nameof(AjanOneriSatiri.Oncelik) or nameof(AjanOneriSatiri.Kayit) or nameof(AjanOneriSatiri.Oneri) or nameof(AjanOneriSatiri.Gerekce);

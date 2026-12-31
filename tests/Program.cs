@@ -1149,8 +1149,9 @@ static Task SignedInShellHidesSignInLabels()
     var update = shell[shell.IndexOf("private void GirisButonunuGuncelle(", StringComparison.Ordinal)..];
     update = update[..update.IndexOf("private async void GrupPaneliniAc(", StringComparison.Ordinal)];
     Assert(update.Contains("_memberSession is not null || _adminSession is { GecerliMi: true } || AcikSanatciPaneli() is not null", StringComparison.Ordinal) &&
-           update.Contains("girisYapildi ? \"Hesap değiştir\" : \"Giriş\"", StringComparison.Ordinal) && update.Contains("girisYapildi ? \"Sanatçı paneli\" : \"Sanatçı girişi\"", StringComparison.Ordinal),
+           update.Contains("girisYapildi ? \"Hesap değiştir\" : \"Giriş\"", StringComparison.Ordinal) && update.Contains("girisYapildi ? \"Sanatçı hesabına geç\" : \"Sanatçı girişi\"", StringComparison.Ordinal),
         "Üye, admin veya sanatçı oturumu açıkken giriş yazısı görünmemeliydi.");
+    Assert(!File.ReadAllText(Path.Combine(FindProjectRoot(), "UI", "FrmGiris.Designer.cs")).Contains("· Giriş", StringComparison.Ordinal), "Pencere başlığı da giriş yazmamalıydı.");
     var show = shell[shell.IndexOf("private void ShowCurrentPage(", StringComparison.Ordinal)..];
     Assert(show[..show.IndexOf("private sealed class", StringComparison.Ordinal)].Contains("GirisButonunuGuncelle();", StringComparison.Ordinal), "Düğmeler her sayfa değişiminde güncellenmeliydi.");
     return Task.CompletedTask;

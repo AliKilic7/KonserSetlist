@@ -28,16 +28,16 @@ partial class FrmSeyirciOylama
         var header = SayfaDuzeni.BaslikBandi("Seyirci · Adım 2 / 2", "Konser yükleniyor…", "Şarkılar hazırlanıyor.", out konserBaslik, out var detail);
         konserDetay = detail!;
 
-        // Page body: the song card fills it. On short windows the body scrolls rather than squeezing
-        // the grid; the vote bar below stays pinned to the bottom edge.
-        var body = new KonserArkaPlanPanel { Padding = new Padding(48, 24, 48, 24) };
+        // Page body: the song card fills it. The song grid scrolls by itself, so the
+        // page has no second scrollbar; the vote bar stays pinned to the bottom edge.
+        var body = new KonserArkaPlanPanel { Dock = DockStyle.Fill, Padding = new Padding(48, 16, 48, 16) };
         var card = new GlassCardPanel { Dock = DockStyle.Fill, Padding = new Padding(24, 16, 24, 16) };
 
         var listTitle = SayfaDuzeni.Baslik("Şarkılarını seç", SayfaDuzeni.BolumBasligiYazisi);
         listTitle.Dock = DockStyle.Top;
         listTitle.Height = 40;
 
-        grid = new GridControl { Dock = DockStyle.Fill, MinimumSize = new Size(0, 160) };
+        grid = new GridControl { Dock = DockStyle.Fill };
         view = new GridView();
         grid.MainView = view;
         grid.ViewCollection.Add(view);
@@ -85,8 +85,7 @@ partial class FrmSeyirciOylama
         card.Controls.Add(grid);
         card.Controls.Add(listTitle);
         body.Controls.Add(card);
-        // Song card keeps at least 32 (padding) + 40 (title) + 160 (grid) px.
-        Controls.Add(SayfaDuzeni.KaydirilabilirGovde(body, 232));
+        Controls.Add(body);
         Controls.Add(footer);
         Controls.Add(header);
     }

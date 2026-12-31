@@ -16,7 +16,7 @@ partial class FrmGiris
 
     private void InitializeComponent()
     {
-        Text = "Çal Bakalım · Giriş";
+        Text = "Çal Bakalım";
         ClientSize = new Size(1160, 700);
         // Preserve enough room for the left hero copy and the right login card.
         MinimumSize = new Size(720, 560);
@@ -297,9 +297,9 @@ partial class FrmGiris
             title.Size = new Size(leftWidth, twoColumns ? L(96) : L(80));
             subtitle.Location = new Point(left, title.Bottom + (twoColumns ? L(24) : L(8)));
             subtitle.Size = new Size(leftWidth, twoColumns ? L(96) : L(56));
-            // Single column: the card starts 24px under the two-line subtitle, so
+            // Single column: the card starts 16px under the two-line subtitle, so
             // its frame and "Şimdi oy ver" are never covered by the hero text.
-            var cardTop = twoColumns ? top : subtitle.Bottom + L(24);
+            var cardTop = twoColumns ? top : subtitle.Bottom + L(16);
             card.Location = new Point(twoColumns ? left + leftWidth + gap : left, cardTop);
             card.Size = new Size(cardWidth, (int)Math.Round(544 * scale));
             var cardContentWidth = Math.Max(0, cardWidth - (int)Math.Round(64 * scale));

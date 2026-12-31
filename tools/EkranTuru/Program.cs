@@ -143,6 +143,37 @@ internal static class Program
         }
 
         // Oturum açıkken üst çubuk ve ana sayfa düğmeleri "giriş" yazmamalı.
+        void GirisYazisiAra(string name)
+        {
+            foreach (var button in Descendants(shell).OfType<SimpleButton>().Where(button => button.Visible))
+                if (button.Text.Contains("giriş", StringComparison.OrdinalIgnoreCase) || button.Text.Contains("Giriş", StringComparison.Ordinal))
+                    Failures.Add($"{_currentSet}/{name}: oturum açıkken \"{button.Text}\" düğmesi görünüyor");
+            if (shell.Text.Contains("Giriş", StringComparison.Ordinal)) Failures.Add($"{_currentSet}/{name}: pencere başlığı \"{shell.Text}\"");
+        }
+        // Asistan için açılan giriş tamamlanınca ana sayfa ve ardından asistan penceresi gelmeli.
+        void GiristenSonraAsistan(string name)
+        {
+            if (Atla(name)) return;
+            var opened = false;
+            using var timer = new System.Windows.Forms.Timer { Interval = 300 };
+            timer.Tick += (_, _) =>
+            {
+                if (Application.OpenForms.OfType<KonserAsistaniDialog>().FirstOrDefault() is not { } dialog) return;
+                timer.Stop();
+                opened = true;
+                dialog.Close();
+            };
+            navigate.Invoke(shell, [new FrmUyeGirisi(asistanIcin: true)]);
+            Wait(500);
+            timer.Start();
+            typeof(FrmGiris).GetMethod("UyeGirisiniTamamla", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(shell, [sample.Member, true]);
+            Wait(2500);
+            timer.Stop();
+            if (!opened) Failures.Add($"{_currentSet}/{name}: girişten sonra asistan penceresi açılmadı");
+            GirisYazisiAra(name);
+            typeof(FrmGiris).GetMethod("SetMemberSession", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(shell, [null]);
+            Log($"{_currentSet}/{name}: asistan açıldı mı: {opened}");
+        }
         void OturumluAnaSayfa(string name, MemberSession session)
         {
             if (Atla(name)) return;
@@ -150,9 +181,7 @@ internal static class Program
             setMember.Invoke(shell, [session]);
             Wait(400);
             Capture(shell, name);
-            foreach (var button in Descendants(shell).OfType<SimpleButton>().Where(button => button.Visible))
-                if (button.Text.Contains("giriş", StringComparison.OrdinalIgnoreCase) || button.Text.Contains("Giriş", StringComparison.Ordinal))
-                    Failures.Add($"{_currentSet}/{name}: oturum açıkken \"{button.Text}\" düğmesi görünüyor");
+            GirisYazisiAra(name);
             setMember.Invoke(shell, [null]);
             Wait(200);
         }
@@ -164,6 +193,7 @@ internal static class Program
         var artistTabs = new List<string>();
         Page("06-sanatci-paneli", () => new FrmSanatciPaneli(options, sample.ArtistId), page =>
         {
+            GirisYazisiAra("06-sanatci-paneli");
             foreach (var tabs in Descendants(page).OfType<XtraTabControl>())
                 for (var index = 1; index < tabs.TabPages.Count; index++)
                 {
@@ -178,6 +208,7 @@ internal static class Program
         Page("07-uye-girisi", () => new FrmUyeGirisi());
         Page("08-uye-profili", () => new FrmUyeProfili(sample.Member));
         Page("09-uye-girisi-asistan-icin", () => new FrmUyeGirisi(asistanIcin: true));
+        GiristenSonraAsistan("09-giristen-sonra-asistan");
         OturumluAnaSayfa("10-ana-sayfa-uye", sample.Member);
         OturumluAnaSayfa("10-ana-sayfa-gruba-bagli-uye", sample.Member with { SanatciId = sample.ArtistId, SanatciAdi = "Çok Uzun İsimli Örnek Senfonik Rock Topluluğu" });
         Page("08-uye-profili-gruba-bagli", () => new FrmUyeProfili(sample.Member with { SanatciId = sample.ArtistId, SanatciAdi = "Örnek Grup" }));
