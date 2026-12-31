@@ -7,7 +7,10 @@ namespace KonserSetlist.UI;
 internal sealed class FrmTopluluk : XtraForm
 {
     private readonly MemberSession? _session;
+    internal MemberSession? Oturum => _session;
     internal bool UyeGirisiYapildi => _session is not null;
+    [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public Action? GrupPaneliIstendi { get; set; }
     // Skinned scroll hosts: their scrollbars follow the light/dark palette.
     private readonly XtraScrollableControl _feed = new() { AutoScroll = true, AlwaysScrollActiveControlIntoView = false };
     private readonly XtraScrollableControl _composer = new() { AutoScroll = true, AlwaysScrollActiveControlIntoView = false };
@@ -43,15 +46,15 @@ internal sealed class FrmTopluluk : XtraForm
         BackColor = Color.White;
 
         // The app's top navigation bar already offers back, the logo and sign-in,
-        // so this page no longer repeats them in a second header. Signed-in
-        // members keep a single "Hesabım" shortcut to their profile.
+        // so this page no longer repeats them in a second header. Members whose
+        // group was approved get a single shortcut to its artist panel.
         SimpleButton[] headerActions = [];
-        if (_session is { IsExpired: false } activeSession)
+        if (_session is { IsExpired: false, SanatciAdi: { } groupName })
         {
-            var account = new SimpleButton { Text = "Hesabım", Width = 128 };
-            UiTheme.SetSvgIcon(account, "svgimages/business%20objects/bo_user.svg", new Size(16, 16), ImageLocation.MiddleLeft);
-            account.Click += (_, _) => NavigateToPage?.Invoke(new FrmUyeProfili(activeSession));
-            headerActions = [account];
+            var group = new SimpleButton { Text = $"Grubum: {(groupName.Length > 20 ? groupName[..19] + "…" : groupName)}", Width = 240, ToolTip = groupName };
+            UiTheme.SetSvgIcon(group, "svgimages/business%20objects/bo_user.svg", new Size(16, 16), ImageLocation.MiddleLeft);
+            group.Click += (_, _) => GrupPaneliIstendi?.Invoke();
+            headerActions = [group];
         }
         var top = SayfaDuzeni.BaslikBandi("Topluluk", "Konser videoları",
             "Sahneden anları paylaş, diğer dinleyicilerin videolarını keşfet.", headerActions);
@@ -396,7 +399,7 @@ internal sealed class FrmTopluluk : XtraForm
     private void LoginGerekli()
     {
         KonserMesajKutusu.Show("Beğeni, yorum, bildirim ve video paylaşımı için üye girişi gerekli.", "Üye girişi gerekli");
-        NavigateToPage?.Invoke(new FrmUyeGirisi());
+        NavigateToPage?.Invoke(new FrmUyeGirisi(videolaraDon: true));
     }
 
     private void SetBusy(bool busy)

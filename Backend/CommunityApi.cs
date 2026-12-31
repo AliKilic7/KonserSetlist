@@ -15,7 +15,8 @@ internal static class CommunityApi
     private static readonly TimeSpan SessionLifetime = TimeSpan.FromHours(12);
     private static DbContextOptions<KonserDbContext>? _dbOptions;
 
-    public static void Map(WebApplication app, DbContextOptions<KonserDbContext> dbOptions, string videoDirectory, HttpClient aiHttpClient, Func<HttpContext, int?> getAdminId)
+    public static void Map(WebApplication app, DbContextOptions<KonserDbContext> dbOptions, string videoDirectory, HttpClient aiHttpClient, Func<HttpContext, int?> getAdminId,
+        Func<Sanatci, object> createArtistSession)
     {
         _dbOptions = dbOptions;
         app.MapPost("/api/members/register", async (MemberRegisterRequest request, CancellationToken ct) =>
@@ -54,13 +55,29 @@ internal static class CommunityApi
                 await db.ToplulukHesaplari.Where(x => x.Id == member.Id && x.SifreHash == member.SifreHash)
                     .ExecuteUpdateAsync(update => update.SetProperty(x => x.SifreHash, yeniOzet), ct);
             }
-            return Results.Ok(CreateSession(member));
+            var artistName = member.SanatciId is int artistId
+                ? await db.Sanatcilar.AsNoTracking().Where(x => x.Id == artistId).Select(x => x.Ad).SingleOrDefaultAsync(ct)
+                : null;
+            return Results.Ok(CreateSession(member, artistName));
         }).RequireRateLimiting("login");
 
         app.MapPost("/api/members/logout", (HttpContext context) =>
         {
             Sessions.TryRemove(Token(context), out _);
             return Results.NoContent();
+        }).AddEndpointFilter(MemberAuth);
+
+        // Yönetici onayıyla gruba bağlanan üye, ikinci kez şifre yazmadan kendi grubunun panelini açar.
+        app.MapPost("/api/members/artist-session", async (HttpContext context, CancellationToken ct) =>
+        {
+            var memberId = GetMemberId(context)!.Value;
+            await using var db = new KonserDbContext(dbOptions);
+            var artistId = await db.ToplulukHesaplari.AsNoTracking()
+                .Where(x => x.Id == memberId && x.EtkinMi && x.Rol == "Sanatci").Select(x => x.SanatciId).SingleOrDefaultAsync(ct);
+            var artist = artistId is null ? null : await db.Sanatcilar.AsNoTracking().SingleOrDefaultAsync(x => x.Id == artistId, ct);
+            return artist is null
+                ? Results.Conflict(new { message = "Bu hesaba bağlı bir grup bulunamadı." })
+                : Results.Ok(createArtistSession(artist));
         }).AddEndpointFilter(MemberAuth);
 
         app.MapGet("/api/community/videos", async (HttpContext context, CancellationToken ct) =>
@@ -360,12 +377,13 @@ internal static class CommunityApi
         var header = context.Request.Headers.Authorization.ToString();
         return header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header[7..].Trim() : "";
     }
-    private static object CreateSession(ToplulukHesabi member)
+    private static object CreateSession(ToplulukHesabi member, string? artistName = null)
     {
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         var exp = DateTime.UtcNow.Add(SessionLifetime);
         Sessions[token] = new MemberSession(member.Id, exp);
-        return new { accessToken = token, expiresInSeconds = (int)SessionLifetime.TotalSeconds, userId = member.Id, email = member.Eposta };
+        return new { accessToken = token, expiresInSeconds = (int)SessionLifetime.TotalSeconds, userId = member.Id, email = member.Eposta,
+            artistId = artistName is null ? null : member.SanatciId, artistName };
     }
     private static string NormalizeEmail(string? email) => email?.Trim().ToUpperInvariant() ?? "";
     private static bool ValidEmail(string email) => email.Length <= 254 && MailAddress.TryCreate(email, out var address) && string.Equals(address.Address, email, StringComparison.OrdinalIgnoreCase);

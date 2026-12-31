@@ -12,6 +12,8 @@ public partial class FrmGiris : XtraForm
     private readonly List<Control> _history = [];
     private int _historyIndex;
     private AdminOturumu? _adminSession;
+    private MemberSession? _memberSession;
+    private bool _grupPaneliAciliyor;
     private HomeScrollWheelFilter? _homeScrollWheelFilter;
 
     public FrmGiris(DbContextOptions<KonserDbContext> options)
@@ -27,7 +29,11 @@ public partial class FrmGiris : XtraForm
         brandLogo.Click += (_, _) => AnaSayfayaDon();
         _history.Add(homePage);
         seyirciBtn.Click += (_, _) => NavigateToPage(new FrmSeyirciGiris(_options));
-        sanatciBtn.Click += (_, _) => NavigateToPage(new FrmSanatciGiris(_options));
+        sanatciBtn.Click += (_, _) =>
+        {
+            if (AktifUyeOturumu()?.SanatciAdi is not null) GrupPaneliniAc();
+            else NavigateToPage(new FrmSanatciGiris(_options));
+        };
         backBtn.Click += (_, _) => GoBack();
         forwardBtn.Click += (_, _) => GoForward();
         adminBtn.Click += (_, _) =>
@@ -37,8 +43,8 @@ public partial class FrmGiris : XtraForm
             else
                 SetAdminSession(null);
         };
-        memberBtn.Click += (_, _) => NavigateToPage(new FrmUyeGirisi());
-        communityBtn.Click += (_, _) => NavigateToPage(new FrmTopluluk(null));
+        memberBtn.Click += (_, _) => NavigateToPage(AktifUyeOturumu() is { } session ? new FrmUyeProfili(session) : new FrmUyeGirisi());
+        communityBtn.Click += (_, _) => NavigateToPage(new FrmTopluluk(AktifUyeOturumu()));
         themeBtn.Click += (_, _) =>
         {
             UiTheme.ToggleMode();
@@ -233,6 +239,7 @@ public partial class FrmGiris : XtraForm
     private void NavigateToPage(XtraForm page)
     {
         // Başka bir hesapla girilince önceki admin oturumu açık kalmamalı.
+        if (page is FrmTopluluk { Oturum: { } memberSession }) SetMemberSession(memberSession);
         if (page is FrmTopluluk { UyeGirisiYapildi: true } or FrmSanatciPaneli or FrmSeyirciOylama) OncekiAdminOturumunuBitir();
         if (_historyIndex < _history.Count - 1)
         {
@@ -298,13 +305,17 @@ public partial class FrmGiris : XtraForm
                 memberLogin.NavigateToPage = NavigateToPage;
                 memberLogin.BackRequested = GoBack;
                 memberLogin.AdminAuthenticated = AdminGirisiniTamamla;
+                memberLogin.MemberAuthenticated = UyeGirisiniTamamla;
                 break;
             case FrmUyeProfili memberProfile:
                 memberProfile.BackRequested = GoBack;
+                memberProfile.CikisIstendi = UyeOturumunuKapat;
+                memberProfile.GrupPaneliIstendi = GrupPaneliniAc;
                 break;
             case FrmTopluluk communityPage:
                 communityPage.NavigateToPage = NavigateToPage;
                 communityPage.BackRequested = GoBack;
+                communityPage.GrupPaneliIstendi = GrupPaneliniAc;
                 break;
         }
     }
@@ -386,8 +397,20 @@ public partial class FrmGiris : XtraForm
 
     private void AdminGirisiniTamamla(AdminOturumu session)
     {
+        // Aynı anda tek hesap açık kalır: admin girişi üye oturumunu bitirir.
+        UyeSayfalariniKaldir();
+        OturumuBirak();
         SetAdminSession(session);
         NavigateToPage(new FrmAdminPaneli(session, _options));
+    }
+
+    private void UyeGirisiniTamamla(MemberSession session, bool videolaraDon)
+    {
+        OncekiAdminOturumunuBitir();
+        SetMemberSession(session);
+        // Oy verme ve grup paneli ana sayfada durduğu için girişten sonra oraya dönülür.
+        AnaSayfayaDon();
+        if (videolaraDon) NavigateToPage(new FrmTopluluk(session));
     }
 
     private void AdminOturumunuKapat()
@@ -396,21 +419,101 @@ public partial class FrmGiris : XtraForm
         AnaSayfayaDon();
     }
 
+    private MemberSession? AktifUyeOturumu()
+    {
+        if (_memberSession is { IsExpired: true }) SetMemberSession(null);
+        return _memberSession;
+    }
+
+    private void SetMemberSession(MemberSession? session)
+    {
+        _memberSession = session is { IsExpired: false } ? session : null;
+        GirisButonunuGuncelle();
+    }
+
+    private void GirisButonunuGuncelle()
+    {
+        memberBtn.Text = _memberSession is not null ? "Hesabım" : _adminSession is { GecerliMi: true } ? "Hesap değiştir" : "Giriş";
+        memberBtn.Width = SayfaDuzeni.Olcekle(this, memberBtn.Text.Length > 8 ? 136 : 88);
+        sanatciBtn.Text = _memberSession?.SanatciAdi is { } groupName
+            ? $"Grubum: {(groupName.Length > 32 ? groupName[..31] + "…" : groupName)}"
+            : "Sanatçı girişi";
+        PositionHeaderActions();
+    }
+
+    private async void GrupPaneliniAc()
+    {
+        if (_grupPaneliAciliyor) return;
+        if (AktifUyeOturumu() is not { } session)
+        {
+            NavigateToPage(new FrmUyeGirisi());
+            return;
+        }
+        _grupPaneliAciliyor = true;
+        try
+        {
+            var artistSession = await CommunityApiClient.GrupOturumuAcAsync(session);
+            // Bu sırada çıkış yapıldıysa ya da pencere kapandıysa panel açılmaz.
+            if (IsDisposed || !ReferenceEquals(_memberSession, session)) return;
+            // İlk giriş şifresi hâlâ değişmediyse bu adımı sanatçı girişi yürütür.
+            NavigateToPage(artistSession.MustChangePasswordAtFirstLogin
+                ? new FrmSanatciGiris(_options, artistSession.ArtistId)
+                : new FrmSanatciPaneli(_options, artistSession.ArtistId, artistSession));
+        }
+        catch (Exception ex)
+        {
+            KonserMesajKutusu.Show(ex.Message, "Grup paneli açılamadı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        finally { _grupPaneliAciliyor = false; }
+    }
+
+    private void UyeOturumunuKapat()
+    {
+        OturumuBirak();
+        AnaSayfayaDon();
+    }
+
+    private void OturumuBirak()
+    {
+        if (_memberSession is not { } session) return;
+        SetMemberSession(null);
+        if (!session.IsExpired) _ = SunucudakiUyeOturumunuKapatAsync(session);
+    }
+
+    private static async Task SunucudakiUyeOturumunuKapatAsync(MemberSession session)
+    {
+        try
+        {
+            await CommunityApiClient.LogoutAsync(session);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceWarning($"Üye oturumu sunucuda kapatılamadı: {ex.Message}");
+        }
+    }
+
+    private void UyeSayfalariniKaldir() => GecmistenKaldir(page => page is FrmUyeProfili or FrmTopluluk { UyeGirisiYapildi: true });
+
     private void OncekiAdminOturumunuBitir()
     {
         // Geri/ileri düğmeleri de admin sayfalarını yeniden açmasın.
-        for (var index = _history.Count - 1; index > 0; index--)
-        {
-            if (_history[index] is not (FrmAdminPaneli or FrmAdminHesapYonetimi or FrmAdminAiInceleme)) continue;
-            var adminPage = _history[index];
-            _history.RemoveAt(index);
-            if (index <= _historyIndex) _historyIndex--;
-            contentHost.Controls.Remove(adminPage);
-            adminPage.Dispose();
-        }
+        GecmistenKaldir(page => page is FrmAdminPaneli or FrmAdminHesapYonetimi or FrmAdminAiInceleme);
         if (_adminSession is not { } session) return;
         SetAdminSession(null);
         _ = SunucudakiAdminOturumunuKapatAsync(session);
+    }
+
+    private void GecmistenKaldir(Func<Control, bool> kaldirilacak)
+    {
+        for (var index = _history.Count - 1; index > 0; index--)
+        {
+            var page = _history[index];
+            if (!kaldirilacak(page)) continue;
+            _history.RemoveAt(index);
+            if (index <= _historyIndex) _historyIndex--;
+            contentHost.Controls.Remove(page);
+            page.Dispose();
+        }
     }
 
     private static async Task SunucudakiAdminOturumunuKapatAsync(AdminOturumu session)
@@ -430,7 +533,7 @@ public partial class FrmGiris : XtraForm
     {
         _adminSession = session;
         adminBtn.Visible = session is { GecerliMi: true };
-        PositionHeaderActions();
+        GirisButonunuGuncelle();
     }
 
     private void GoBack()

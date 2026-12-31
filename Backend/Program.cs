@@ -630,7 +630,12 @@ admin.MapPost("/videos/{id:int}/decision", async (int id, VideoDecisionRequest r
     return Results.Ok(new { video.Id, decision = video.IncelemeDurumu.ToString(), message = "Admin kararı kaydedildi." });
 });
 
-CommunityApi.Map(app, dbOptions, videoStorageDirectory, aiHttpClient, AktifYoneticiId);
+CommunityApi.Map(app, dbOptions, videoStorageDirectory, aiHttpClient, AktifYoneticiId, artist =>
+{
+    var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+    artistSessions[token] = new ArtistSession(artist.Id, DateTime.UtcNow.AddMinutes(30), artist.IlkGirisSifreDegisimiZorunlu);
+    return new ArtistLoginResponse(token, 1800, artist.Id, artist.Ad, artist.IlkGirisSifreDegisimiZorunlu);
+});
 
 admin.MapPost("/admins", (CreateAdminRequest request) =>
 {

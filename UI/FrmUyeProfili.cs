@@ -6,6 +6,10 @@ internal sealed class FrmUyeProfili : XtraForm
 {
     [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Action? BackRequested { get; set; }
+    [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public Action? CikisIstendi { get; set; }
+    [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public Action? GrupPaneliIstendi { get; set; }
 
     public FrmUyeProfili(MemberSession session)
     {
@@ -17,7 +21,9 @@ internal sealed class FrmUyeProfili : XtraForm
 
         // Back navigation comes from the app's top bar; the header band is the
         // same one used by every content page.
-        var header = SayfaDuzeni.BaslikBandi("Hesabım", "Üye profili", session.Email);
+        var logout = new SimpleButton { Text = "Çıkış yap", Width = 128 };
+        logout.Click += (_, _) => CikisIstendi?.Invoke();
+        var header = SayfaDuzeni.BaslikBandi("Hesabım", "Üye profili", session.Email, logout);
         var body = new KonserArkaPlanPanel();
 
         var card = new GlassCardPanel { Size = new Size(480, 200) };
@@ -55,15 +61,22 @@ internal sealed class FrmUyeProfili : XtraForm
 
         // Second card: members apply here to get an artist / band account.
         var applicationCard = new GlassCardPanel { Size = new Size(480, 200) };
-        var application = SayfaDuzeni.Birincil(new SimpleButton { Text = "Sanatçı / grup hesabı için başvur" });
+        var application = SayfaDuzeni.Birincil(new SimpleButton { Text = session.SanatciAdi is null ? "Sanatçı / grup hesabı için başvur" : "Sanatçı paneline git" });
         UiTheme.SetSvgIcon(application, "svgimages/business%20objects/bo_user.svg", new Size(16, 16), ImageLocation.MiddleLeft);
         new DikeyYigin(applicationCard)
             .Ekle(SayfaDuzeni.Baslik("Sanatçı / grup hesabı", SayfaDuzeni.BolumBasligiYazisi))
-            .Ekle(SayfaDuzeni.Aciklama("Sanatçı veya grubunu eklemek için başvur. Onaylanınca bu e-posta hesabı sanatçı paneline bağlanır."), SayfaDuzeni.Bosluk1)
+            .Ekle(SayfaDuzeni.Aciklama(session.SanatciAdi is { } groupName
+                ? $"Bu hesap {groupName} grubuna bağlı. Konserlerini ve setlistini sanatçı panelinden yönetebilirsin."
+                : "Sanatçı veya grubunu eklemek için başvur. Onaylanınca bu e-posta hesabı sanatçı paneline bağlanır."), SayfaDuzeni.Bosluk1)
             .Ekle(application, SayfaDuzeni.Bosluk3, SayfaDuzeni.IkincilButonYuksekligi)
             .Yerlestir();
         application.Click += async (_, _) =>
         {
+            if (session.SanatciAdi is not null)
+            {
+                GrupPaneliIstendi?.Invoke();
+                return;
+            }
             using var dialog = new GrupBasvuruDialog();
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
             application.Enabled = false;

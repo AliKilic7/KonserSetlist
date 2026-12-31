@@ -148,7 +148,8 @@ var checks = new (string Name, Func<Task> Run)[]
     ("grup adı Türkçe büyük/küçük harf farkıyla ikinci kez açılamaz", GroupNamesCompareWithTurkishCasing),
     ("AI sahne sırası JSON biçiminde istenir ve bölünmüş yanıt bozulmadan birleşir", AiSetlistOrderRequestsJson),
     ("yeni grubun ilk konserinde setlist sütunları oluşur ve kısa başvuru notu uyarı verir", FirstConcertGridAndShortNoteAreHandled),
-    ("başka hesapla girilince önceki admin oturumu kapanır", SwitchingAccountEndsAdminSession)
+    ("başka hesapla girilince önceki admin oturumu kapanır", SwitchingAccountEndsAdminSession),
+    ("üye girişi üst çubukta görünür ve bağlı grubun paneli tek girişle açılır", MemberSessionOpensOwnGroup)
 };
 
 var selectedChecks = args.Length == 0
@@ -1131,7 +1132,7 @@ static Task DisabledAdminLosesSessionImmediately()
     Assert(yardimci.Contains("x.Id == session.AdminId && x.EtkinMi", StringComparison.Ordinal),
         "Yönetici oturumu her istekte hesabın hâlâ etkin olduğunu denetlemeliydi.");
     Assert(backend.Contains("AktifYoneticiId(context.HttpContext) is null ? Results.Unauthorized()", StringComparison.Ordinal) &&
-           backend.Contains("CommunityApi.Map(app, dbOptions, videoStorageDirectory, aiHttpClient, AktifYoneticiId);", StringComparison.Ordinal),
+           backend.Contains("CommunityApi.Map(app, dbOptions, videoStorageDirectory, aiHttpClient, AktifYoneticiId, ", StringComparison.Ordinal),
         "Hem /api/admin hem /api/admin/community uçları aynı etkin hesap denetimini kullanmalıydı.");
     return Task.CompletedTask;
 }
@@ -3043,6 +3044,28 @@ static Task SwitchingAccountEndsAdminSession()
     Assert(end.Contains("SetAdminSession(null);", StringComparison.Ordinal) && end.Contains("FrmAdminPaneli or FrmAdminHesapYonetimi or FrmAdminAiInceleme", StringComparison.Ordinal) &&
            end.Contains("YoneticiOturumunuKapatAsync(session)", StringComparison.Ordinal),
         "Admin butonu, geçmişteki admin sayfaları ve sunucudaki oturum birlikte kapanmalıydı.");
+    return Task.CompletedTask;
+}
+
+static Task MemberSessionOpensOwnGroup()
+{
+    var root = FindProjectRoot();
+    string Read(params string[] parts) => File.ReadAllText(Path.Combine([root, .. parts]));
+    var api = Read("Backend", "CommunityApi.cs");
+    var start = api.IndexOf("/api/members/artist-session", StringComparison.Ordinal);
+    Assert(start > 0, "Üyenin grup oturumu ucu bulunmalıydı.");
+    var endpoint = api[start..api.IndexOf("/api/community/videos", start, StringComparison.Ordinal)];
+    Assert(endpoint.Contains("AddEndpointFilter(MemberAuth)", StringComparison.Ordinal) && endpoint.Contains("x.Id == memberId && x.EtkinMi && x.Rol == \"Sanatci\"", StringComparison.Ordinal),
+        "Grup oturumu yalnız giriş yapmış üyenin kendi bağlı grubuna açılmalıydı.");
+    var shell = Read("UI", "FrmGiris.cs");
+    Assert(shell.Contains("\"Hesabım\"", StringComparison.Ordinal) && shell.Contains("new FrmTopluluk(AktifUyeOturumu())", StringComparison.Ordinal) && shell.Contains("GrupOturumuAcAsync(session)", StringComparison.Ordinal),
+        "Giriş yapan üye üst çubukta hesabını görmeli, videolarda oturumu korunmalı ve grubuna geçebilmeliydi.");
+    var complete = shell[shell.IndexOf("private void UyeGirisiniTamamla(", StringComparison.Ordinal)..];
+    complete = complete[..complete.IndexOf("private void AdminOturumunuKapat(", StringComparison.Ordinal)];
+    Assert(complete.Contains("OncekiAdminOturumunuBitir();", StringComparison.Ordinal) && complete.Contains("AnaSayfayaDon();", StringComparison.Ordinal) && shell.Contains("Grubum: ", StringComparison.Ordinal),
+        "Üye girişinden sonra oy verme ve grup butonunun olduğu ana sayfa açılmalıydı.");
+    Assert(Read("UI", "FrmSanatciGiris.cs").Contains("catch (UnauthorizedAccessException ex)", StringComparison.Ordinal) && Read("UI", "BackendApiClient.cs").Contains("Şifre yanlış.", StringComparison.Ordinal),
+        "Yanlış grup şifresi beklenmeyen hata gibi gösterilmemeliydi.");
     return Task.CompletedTask;
 }
 
