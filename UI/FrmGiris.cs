@@ -29,7 +29,11 @@ public partial class FrmGiris : XtraForm
         brandLogo.Click += (_, _) => AnaSayfayaDon();
         _history.Add(homePage);
         seyirciBtn.Click += (_, _) => NavigateToPage(new FrmSeyirciGiris(_options));
-        sanatciBtn.Click += (_, _) => NavigateToPage(new FrmSanatciGiris(_options));
+        sanatciBtn.Click += (_, _) =>
+        {
+            if (AktifUyeOturumu()?.SanatciAdi is not null) GrupPaneliniAc();
+            else NavigateToPage(new FrmSanatciGiris(_options));
+        };
         backBtn.Click += (_, _) => GoBack();
         forwardBtn.Click += (_, _) => GoForward();
         adminBtn.Click += (_, _) =>
@@ -301,6 +305,7 @@ public partial class FrmGiris : XtraForm
                 memberLogin.NavigateToPage = NavigateToPage;
                 memberLogin.BackRequested = GoBack;
                 memberLogin.AdminAuthenticated = AdminGirisiniTamamla;
+                memberLogin.MemberAuthenticated = UyeGirisiniTamamla;
                 break;
             case FrmUyeProfili memberProfile:
                 memberProfile.BackRequested = GoBack;
@@ -399,6 +404,15 @@ public partial class FrmGiris : XtraForm
         NavigateToPage(new FrmAdminPaneli(session, _options));
     }
 
+    private void UyeGirisiniTamamla(MemberSession session, bool videolaraDon)
+    {
+        OncekiAdminOturumunuBitir();
+        SetMemberSession(session);
+        // Oy verme ve grup paneli ana sayfada durduğu için girişten sonra oraya dönülür.
+        AnaSayfayaDon();
+        if (videolaraDon) NavigateToPage(new FrmTopluluk(session));
+    }
+
     private void AdminOturumunuKapat()
     {
         SetAdminSession(null);
@@ -421,6 +435,9 @@ public partial class FrmGiris : XtraForm
     {
         memberBtn.Text = _memberSession is not null ? "Hesabım" : _adminSession is { GecerliMi: true } ? "Hesap değiştir" : "Giriş";
         memberBtn.Width = SayfaDuzeni.Olcekle(this, memberBtn.Text.Length > 8 ? 136 : 88);
+        sanatciBtn.Text = _memberSession?.SanatciAdi is { } groupName
+            ? $"Grubum: {(groupName.Length > 32 ? groupName[..31] + "…" : groupName)}"
+            : "Sanatçı girişi";
         PositionHeaderActions();
     }
 

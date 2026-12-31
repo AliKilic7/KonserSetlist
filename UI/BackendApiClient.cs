@@ -37,6 +37,8 @@ internal static class BackendApiClient
         using var response = await Http.PostAsJsonAsync(new Uri(BaseUrl(), "api/artists/login-by-email"), new { email, password }, cancellationToken);
         if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
             throw new UnauthorizedAccessException("Şifre yanlış. Grup başvuruyla açıldıysa başvuruyu yapan üyeliğin şifresini yaz. Art arda 5 hatalı denemeden sonra hesap 15 dakika kilitlenir.");
+        if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
+            throw new UnauthorizedAccessException("Kısa sürede çok fazla giriş denendi. Bir dakika bekleyip yeniden dene.");
         await EnsureSuccess(response, cancellationToken);
         var payload = await response.Content.ReadFromJsonAsync<ArtistLoginResponse>(cancellationToken: cancellationToken)
             ?? throw new InvalidOperationException("Backend sanatçı oturum yanıtı vermedi.");

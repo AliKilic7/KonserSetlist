@@ -399,7 +399,7 @@ internal sealed class FrmTopluluk : XtraForm
     private void LoginGerekli()
     {
         KonserMesajKutusu.Show("Beğeni, yorum, bildirim ve video paylaşımı için üye girişi gerekli.", "Üye girişi gerekli");
-        NavigateToPage?.Invoke(new FrmUyeGirisi());
+        NavigateToPage?.Invoke(new FrmUyeGirisi(videolaraDon: true));
     }
 
     private void SetBusy(bool busy)

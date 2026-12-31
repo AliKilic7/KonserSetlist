@@ -16,6 +16,7 @@ internal sealed class FrmUyeGirisi : XtraForm
     private DikeyYigin _stack = null!;
     private bool _registerMode;
     private bool _busy;
+    private readonly bool _videolaraDon;
 
     [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Action<XtraForm>? NavigateToPage { get; set; }
@@ -23,9 +24,13 @@ internal sealed class FrmUyeGirisi : XtraForm
     public Action? BackRequested { get; set; }
     [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Action<AdminOturumu>? AdminAuthenticated { get; set; }
+    [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public Action<MemberSession, bool>? MemberAuthenticated { get; set; }
 
-    public FrmUyeGirisi()
+    /// <param name="videolaraDon">Beğeni, yorum veya paylaşım için açıldıysa girişten sonra videolara dönülür.</param>
+    public FrmUyeGirisi(bool videolaraDon = false)
     {
+        _videolaraDon = videolaraDon;
         Text = "Çal Bakalım · Giriş";
         ClientSize = new Size(960, 640);
         MinimumSize = new Size(720, 560);
@@ -166,7 +171,7 @@ internal sealed class FrmUyeGirisi : XtraForm
                 : await CommunityApiClient.LoginAsync(email, password);
             // Geri tuşuyla dönülünce parola ekranda kalmasın.
             _password.Text = _confirm.Text = "";
-            NavigateToPage?.Invoke(new FrmTopluluk(session));
+            MemberAuthenticated?.Invoke(session, _videolaraDon);
         }
         catch (Exception ex)
         {
@@ -175,8 +180,12 @@ internal sealed class FrmUyeGirisi : XtraForm
         finally
         {
             _busy = false;
-            UseWaitCursor = false;
-            if (!IsDisposed) _submit.Enabled = _toggle.Enabled = true;
+            // Girişten sonra ana sayfaya dönülürken bu sayfa kapanmış olur.
+            if (!IsDisposed)
+            {
+                UseWaitCursor = false;
+                _submit.Enabled = _toggle.Enabled = true;
+            }
         }
     }
 }

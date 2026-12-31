@@ -3060,6 +3060,10 @@ static Task MemberSessionOpensOwnGroup()
     var shell = Read("UI", "FrmGiris.cs");
     Assert(shell.Contains("\"Hesabım\"", StringComparison.Ordinal) && shell.Contains("new FrmTopluluk(AktifUyeOturumu())", StringComparison.Ordinal) && shell.Contains("GrupOturumuAcAsync(session)", StringComparison.Ordinal),
         "Giriş yapan üye üst çubukta hesabını görmeli, videolarda oturumu korunmalı ve grubuna geçebilmeliydi.");
+    var complete = shell[shell.IndexOf("private void UyeGirisiniTamamla(", StringComparison.Ordinal)..];
+    complete = complete[..complete.IndexOf("private void AdminOturumunuKapat(", StringComparison.Ordinal)];
+    Assert(complete.Contains("OncekiAdminOturumunuBitir();", StringComparison.Ordinal) && complete.Contains("AnaSayfayaDon();", StringComparison.Ordinal) && shell.Contains("Grubum: ", StringComparison.Ordinal),
+        "Üye girişinden sonra oy verme ve grup butonunun olduğu ana sayfa açılmalıydı.");
     Assert(Read("UI", "FrmSanatciGiris.cs").Contains("catch (UnauthorizedAccessException ex)", StringComparison.Ordinal) && Read("UI", "BackendApiClient.cs").Contains("Şifre yanlış.", StringComparison.Ordinal),
         "Yanlış grup şifresi beklenmeyen hata gibi gösterilmemeliydi.");
     return Task.CompletedTask;
