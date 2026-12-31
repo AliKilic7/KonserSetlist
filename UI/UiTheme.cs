@@ -84,15 +84,38 @@ internal static class UiTheme
         if (_darkMode == isDark) return;
         _darkMode = isDark;
         SaveMode();
-        ApplySkinPalette();
-        foreach (XtraForm form in Application.OpenForms)
+        // Freeze painting on every open window while the skin palette and each
+        // control are restyled, then paint once. Otherwise the skin repaints
+        // first and panels, buttons and the logo catch up one by one.
+        var forms = Application.OpenForms.OfType<XtraForm>().Where(f => f.IsHandleCreated).ToList();
+        foreach (var form in forms) SendMessage(form.Handle, WmSetRedraw, IntPtr.Zero, IntPtr.Zero);
+        try
         {
-            Apply(form);
-            form.Invalidate(true);
-            form.Update();
+            ApplySkinPalette();
+            foreach (XtraForm form in Application.OpenForms)
+                Apply(form);
+            ModeChanged?.Invoke();
         }
-        ModeChanged?.Invoke();
+        finally
+        {
+            foreach (var form in forms)
+            {
+                if (form.IsDisposed || !form.IsHandleCreated) continue;
+                SendMessage(form.Handle, WmSetRedraw, new IntPtr(1), IntPtr.Zero);
+                RedrawWindow(form.Handle, IntPtr.Zero, IntPtr.Zero,
+                    RdwInvalidate | RdwErase | RdwFrame | RdwAllChildren | RdwUpdateNow);
+            }
+        }
     }
+
+    private const int WmSetRedraw = 0x000B;
+    private const uint RdwInvalidate = 0x0001, RdwErase = 0x0004, RdwFrame = 0x0400, RdwAllChildren = 0x0080, RdwUpdateNow = 0x0100;
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern bool RedrawWindow(IntPtr hWnd, IntPtr updateRect, IntPtr updateRegion, uint flags);
 
     public static void Apply(Control root)
     {
