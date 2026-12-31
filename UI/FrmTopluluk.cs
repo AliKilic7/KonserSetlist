@@ -347,8 +347,9 @@ internal sealed class FrmTopluluk : XtraForm
         try
         {
             var comments = await CommunityApiClient.YorumlariGetirAsync(video, _session);
-            using var dialog = new VideoYorumlariDialog(video.Title, comments, _session is not null);
+            using var dialog = new VideoYorumlariDialog(video.Title, comments, _session is { IsExpired: false });
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            if (dialog.GirisIstendi) { NavigateToPage?.Invoke(new FrmUyeGirisi(videolaraDon: true)); return; }
             if (_session is null || _session.IsExpired) { LoginGerekli(); return; }
             await CommunityApiClient.YorumEkleAsync(_session, video, dialog.NewComment);
             await FeedYukleAsync();
@@ -449,10 +450,14 @@ internal sealed class VideoSikayetDialog : XtraForm
 internal sealed class VideoYorumlariDialog : XtraForm
 {
     private readonly TextEdit _newComment = new();
+    private readonly bool _signedIn;
     public string NewComment => _newComment.Text?.Trim() ?? "";
+    /// <summary>A signed-out reader pressed "Giriş yap".</summary>
+    public bool GirisIstendi => !_signedIn && DialogResult == DialogResult.OK;
 
     public VideoYorumlariDialog(string title, IReadOnlyList<CommunityComment> comments, bool signedIn)
     {
+        _signedIn = signedIn;
         var list = new MemoEdit { ReadOnly = true };
         list.Text = comments.Count == 0 ? "Henüz yorum yok. İlk yorumu sen yaz!" : string.Join(Environment.NewLine + Environment.NewLine,
             comments.Select(comment => $"{comment.Author} · {comment.CreatedAtUtc.ToLocalTime():dd.MM.yyyy HH:mm}{Environment.NewLine}{comment.Content}"));
@@ -461,7 +466,7 @@ internal sealed class VideoYorumlariDialog : XtraForm
         _newComment.Properties.NullValuePrompt = signedIn ? "Yorumunu yaz" : "Yorum için giriş yap";
         _newComment.Properties.NullValuePromptShowForEmptyValue = true;
         var close = SayfaDuzeni.Ikincil(new SimpleButton { Text = "Kapat", Width = 112, DialogResult = DialogResult.Cancel });
-        var save = SayfaDuzeni.Birincil(new SimpleButton { Text = "Yorum gönder", Width = 160, DialogResult = DialogResult.OK, Enabled = signedIn });
+        var save = SayfaDuzeni.Birincil(new SimpleButton { Text = signedIn ? "Yorum gönder" : "Giriş yap", Width = 160, DialogResult = DialogResult.OK });
         KucukDialog.Kur(this, "Video yorumları", 600)
             .Ekle(SayfaDuzeni.UstEtiket($"Yorumlar · {comments.Count}"))
             .Ekle(SayfaDuzeni.Baslik(title, SayfaDuzeni.KartBasligiYazisi), SayfaDuzeni.Bosluk1)
@@ -483,7 +488,7 @@ internal sealed class VideoYorumlariDialog : XtraForm
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        if (DialogResult == DialogResult.OK && string.IsNullOrWhiteSpace(NewComment)) DialogResult = DialogResult.Cancel;
+        if (_signedIn && DialogResult == DialogResult.OK && string.IsNullOrWhiteSpace(NewComment)) DialogResult = DialogResult.Cancel;
         base.OnFormClosing(e);
     }
 }
