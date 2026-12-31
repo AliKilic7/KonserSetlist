@@ -232,6 +232,8 @@ public partial class FrmGiris : XtraForm
 
     private void NavigateToPage(XtraForm page)
     {
+        // Başka bir hesapla girilince önceki admin oturumu açık kalmamalı.
+        if (page is FrmTopluluk { UyeGirisiYapildi: true } or FrmSanatciPaneli or FrmSeyirciOylama) OncekiAdminOturumunuBitir();
         if (_historyIndex < _history.Count - 1)
         {
             foreach (var oldPage in _history.Skip(_historyIndex + 1))
@@ -392,6 +394,36 @@ public partial class FrmGiris : XtraForm
     {
         SetAdminSession(null);
         AnaSayfayaDon();
+    }
+
+    private void OncekiAdminOturumunuBitir()
+    {
+        // Geri/ileri düğmeleri de admin sayfalarını yeniden açmasın.
+        for (var index = _history.Count - 1; index > 0; index--)
+        {
+            if (_history[index] is not (FrmAdminPaneli or FrmAdminHesapYonetimi or FrmAdminAiInceleme)) continue;
+            var adminPage = _history[index];
+            _history.RemoveAt(index);
+            if (index <= _historyIndex) _historyIndex--;
+            contentHost.Controls.Remove(adminPage);
+            adminPage.Dispose();
+        }
+        if (_adminSession is not { } session) return;
+        SetAdminSession(null);
+        _ = SunucudakiAdminOturumunuKapatAsync(session);
+    }
+
+    private static async Task SunucudakiAdminOturumunuKapatAsync(AdminOturumu session)
+    {
+        try
+        {
+            await BackendApiClient.YoneticiOturumunuKapatAsync(session);
+        }
+        catch (Exception ex)
+        {
+            // Ekrandaki oturum kapandı; sunucudaki kayıt kendi süresi dolunca biter.
+            System.Diagnostics.Trace.TraceWarning($"Admin oturumu sunucuda kapatılamadı: {ex.Message}");
+        }
     }
 
     private void SetAdminSession(AdminOturumu? session)

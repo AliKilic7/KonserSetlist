@@ -7,6 +7,7 @@ namespace KonserSetlist.UI;
 internal sealed class FrmTopluluk : XtraForm
 {
     private readonly MemberSession? _session;
+    internal bool UyeGirisiYapildi => _session is not null;
     // Skinned scroll hosts: their scrollbars follow the light/dark palette.
     private readonly XtraScrollableControl _feed = new() { AutoScroll = true, AlwaysScrollActiveControlIntoView = false };
     private readonly XtraScrollableControl _composer = new() { AutoScroll = true, AlwaysScrollActiveControlIntoView = false };
