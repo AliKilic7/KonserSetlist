@@ -28,6 +28,9 @@ internal static class Program
     private static string _outputRoot = "";
     private static string _currentSet = "";
     private static int _issueCount;
+    // --sayfa videolar: yalnız adı bu metni içeren ekranları açar.
+    private static string? _pageFilter;
+    private static bool Atla(string name) => _pageFilter is not null && !name.Contains(_pageFilter, StringComparison.OrdinalIgnoreCase);
 
     [DllImport("user32.dll")]
     private static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
@@ -37,6 +40,7 @@ internal static class Program
     {
         _outputRoot = Path.GetFullPath(ArgValue(args, "--cikti") ?? Path.Combine(Environment.CurrentDirectory, "ekran-turu"));
         var only = ArgValue(args, "--yalniz");
+        _pageFilter = ArgValue(args, "--sayfa");
         Directory.CreateDirectory(_outputRoot);
         var dataDirectory = Path.Combine(Path.GetTempPath(), "CalBakalimEkranTuru-" + Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(dataDirectory);
@@ -118,6 +122,7 @@ internal static class Program
         var home = typeof(FrmGiris).GetMethod("AnaSayfayaDon", BindingFlags.Instance | BindingFlags.NonPublic)!;
         void Page(string name, Func<XtraForm> create, Action<XtraForm>? afterLoad = null)
         {
+            if (Atla(name)) return;
             try
             {
                 var page = create();
@@ -175,6 +180,8 @@ internal static class Program
         Dialog(shell, "25-video-yorumlari", () => new VideoYorumlariDialog(sample.CommentVideoTitle, sample.Comments, signedIn: true));
         Dialog(shell, "26-video-sikayet", () => new VideoSikayetDialog());
         Dialog(shell, "27-grup-basvurusu", () => new GrupBasvuruDialog());
+        Dialog(shell, "32-videolar-paylas", () => new VideoPaylasDialog(sample.Member, []));
+        Dialog(shell, "33-videolar-asistan", () => new KonserAsistaniDialog(sample.Member));
         Dialog(shell, "28-admin-hesabi", () => new AdminHesabiDialog());
         Dialog(shell, "29-sifre-degistir", () => new SifreDegistirmeDialog());
         Dialog(shell, "30-sifre-degistir-ilk-giris", () => new SifreDegistirmeDialog(ilkGiris: true));
@@ -198,6 +205,7 @@ internal static class Program
 
     private static void Dialog(XtraForm owner, string name, Func<XtraForm> create)
     {
+        if (Atla(name)) return;
         try
         {
             using var dialog = create();

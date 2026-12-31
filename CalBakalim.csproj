@@ -13,6 +13,7 @@
     <EmbeddedResource Include="DataAccess\SarkiSureleri.json" />
     <Compile Remove="tests\**\*.cs;tools\**\*.cs;Core\**\*.cs;Backend\**\*.cs" />
     <InternalsVisibleTo Include="EkranTuru" />
+    <InternalsVisibleTo Include="KonserSetlist.RegressionChecks" />
   </ItemGroup>
   <Target Name="BuildAndBundleLocalBackend" AfterTargets="Build">
     <MSBuild Projects="Backend\KonserSetlist.Api.csproj" Targets="Build" Properties="Configuration=$(Configuration)" />
