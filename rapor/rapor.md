@@ -28,7 +28,7 @@ Selahattin Ali KILIÇ
 
 ### 1.1. Projenin Tanıtılması
 
-Çal Bakalım, konser seyircisinin konserde hangi şarkıların çalınacağına oyla katıldığı bir Windows masaüstü uygulamasıdır. Seyirci biletindeki seri numarasıyla giriş yapar, grubun repertuvarından şarkı seçer ve her bilet yalnızca bir kez oy kullanabilir. Sanatçı oyları canlı izler, setlist limitini ve oylama saatlerini ayarlar, setlisti kesinleştirir ve konser sırasında çalınan şarkıları işaretler. Admin grup hesaplarını, topluluk videolarını ve veritabanı yedeğini yönetir.
+Çal Bakalım, konser seyircisinin konserde hangi şarkıların çalınacağına oyla katıldığı bir Windows masaüstü uygulamasıdır. Seyirci biletindeki seri numarasıyla giriş yapar, grubun repertuvarından şarkı seçer ve her bilet yalnızca bir kez oy kullanabilir. Sanatçı oyları canlı izler, setlist limitini ve oylama saatlerini ayarlar, setlisti kesinleştirir ve konser sırasında çalınan şarkıları işaretler. Admin grup hesaplarını, grup başvurularını ve veritabanı yedeğini yönetir.
 
 ### 1.2. Projenin Amacı
 
@@ -40,9 +40,9 @@ Rapor yalnızca masaüstü uygulamasını kapsar. Uygulama tek bilgisayarda, kur
 
 - **Seyirci:** bilet doğrulama, şarkı oylaması, setlist limiti kontrolü.
 - **Sanatçı paneli:** canlı oy sıralaması, repertuvar (orijinal ve cover şarkı) yönetimi, konser planlama, oylama saatleri, bilet CSV aktarımı ve iptali, setlist kesinleştirme, çalınan şarkı takibi, PDF ve Excel dışa aktarma.
-- **Admin paneli:** grup ve admin hesabı yönetimi, grup başvuruları, topluluk videolarının incelenmesi, veritabanı yedeği.
-- **Topluluk:** üyelik, konser videolarını izleme, beğenme, yorum ve şikayet.
-- **Yapay zeka:** Google Gemini ile setlist sahne sırası, cover ve şarkı önerisi, video ön incelemesi.
+- **Admin paneli:** grup ve admin hesabı yönetimi, grup başvurularının incelenmesi, veritabanı yedeği.
+- **Üyelik:** üye hesabı, sanatçı/grup hesabı başvurusu ve konser asistanı.
+- **Yapay zeka:** Google Gemini ile setlist sahne sırası, cover ve şarkı önerisi, konser asistanı, başvuru ön incelemesi.
 
 ### 1.4. Kullanılan Teknolojiler
 
@@ -53,7 +53,7 @@ Rapor yalnızca masaüstü uygulamasını kapsar. Uygulama tek bilgisayarda, kur
 | Veritabanı | SQLite | Kurulum gerektirmez, tek dosyadır; demo tek bilgisayarda çalışır |
 | Veri erişimi | Entity Framework Core 10 (Code First) | Föyde önerilen ORM; ilişkiler ve benzersiz indeksler Fluent API ile tanımlı |
 | Raporlama | DevExpress XtraReport, GridView PDF/Excel dışa aktarma | Bilet ve şifre listesi PDF’i, setlist PDF ve Excel çıktısı |
-| Yapay zeka | Google Gemini API (HttpClient ile) | Setlist sahne sırası, cover önerisi, video ön incelemesi, araç kullanan yapay zeka ajanları |
+| Yapay zeka | Google Gemini API (HttpClient ile) | Setlist sahne sırası, cover önerisi, konser asistanı, araç kullanan yapay zeka ajanları |
 | Yerel yardımcı servis | ASP.NET Core Web API (uygulamayla birlikte aynı bilgisayarda başlar) | Gemini API anahtarını masaüstü formlarından uzak tutar, oy doğrulamayı tek noktadan yapar |
 | Sürüm kontrolü | Git, GitHub, GitHub Actions | Her push’ta Windows’ta derleme ve regresyon kontrolleri |
 
@@ -65,8 +65,8 @@ Rapor yalnızca masaüstü uygulamasını kapsar. Uygulama tek bilgisayarda, kur
 | --- | --- | --- |
 | Seyirci | Konser seçip bilet seri numarasını girer | Bilet başına bir kez, setlist limitine kadar şarkıya oy verir |
 | Sanatçı (grup) | Grup adı ve parola | Repertuvar, konser, oylama saatleri, bilet aktarımı, setlist kesinleştirme, PDF/Excel çıktı, yapay zeka önerileri |
-| Admin | E-posta ve parola | Grup ve admin hesapları, grup başvuruları, video incelemesi, veritabanı yedeği |
-| Topluluk üyesi | E-posta ve parola (üye olarak) | Videoları izleme, beğenme, yorum, şikayet, grup başvurusu |
+| Admin | E-posta ve parola | Grup ve admin hesapları, grup başvurularının incelenmesi, veritabanı yedeği |
+| Üye | E-posta ve parola (üye olarak) | Konser asistanına soru sorma, sanatçı/grup hesabı başvurusu, tema tercihi |
 
 ### 2.2. GANT İş Akış Diyagramı
 
@@ -86,7 +86,7 @@ GANT diyagramı, GitHub commit geçmişindeki tarihlere göre çıkarılmıştı
 6. Sanatçı oyları canlı izleyebilmeli, istemediği şarkıyı setlistten çıkarabilmeli ve setlisti kesinleştirebilmelidir. Kesinleşen setlist değiştirilememelidir.
 7. Sanatçı bilet seri numaralarını CSV dosyasından aktarabilmeli ve iptal edebilmelidir; her işlem kayıt altına alınmalıdır.
 8. Setlist PDF ve Excel olarak dışa aktarılabilmelidir.
-9. Admin grup hesabı açabilmeli, başvuruları ve videoları inceleyebilmeli, veritabanı yedeği alabilmelidir.
+9. Admin grup hesabı açabilmeli, başvuruları inceleyebilmeli, veritabanı yedeği alabilmelidir.
 10. Hatalı girişlerde kullanıcıya anlamlı Türkçe hata mesajı gösterilmelidir.
 
 ### 2.4. İşlevsel Olmayan İhtiyaçlar (İlave Özellikler)
@@ -94,7 +94,7 @@ GANT diyagramı, GitHub commit geçmişindeki tarihlere göre çıkarılmıştı
 - **Güvenlik:** Parolalar PBKDF2-SHA256 (600.000 tur) ile özetlenerek saklanır; eski özetler girişte otomatik yenilenir. Telefonla yerel ağdan oylama varsayılan olarak kapalıdır, yalnızca sanatçı açarsa o oturum için etkinleşir; yerel API yalnızca masaüstü uygulamasının kimliğini doğruladığı isteklere yanıt verir. Beş hatalı girişte hesap 15 dakika kilitlenir. Bilet seri numaraları kriptografik rastgele üreticiyle oluşturulur. API anahtarı ve parola koda veya repoya konmaz.
 - **Veri bütünlüğü:** Oy işlemi tek transaction içinde yapılır; (BiletId, SarkiId) benzersiz indeksi aynı oyun iki kez yazılmasını engeller. Oy içeren ilişkilerde silme Restrict olarak ayarlanmıştır.
 - **Dayanıklılık:** Yerel API’ye ulaşılamazsa oy doğrulama otomatik olarak yerel veritabanına geçer. SQLite kilit hatasında bilet tüketilmez, kullanıcıya “tekrar deneyin” denir.
-- **Kullanılabilirlik:** Açık ve koyu tema, üst gezinme çubuğu (geri, ileri, Videolar, Giriş), farklı pencere boyutlarına uyan yerleşim.
+- **Kullanılabilirlik:** Açık ve koyu tema, üst gezinme çubuğu (geri, ileri, Giriş; giriş yapılınca Hesabım), farklı pencere boyutlarına uyan yerleşim.
 - **Test edilebilirlik:** 120’den fazla otomatik regresyon kontrolü her push’ta GitHub Actions üzerinde Windows’ta çalışır.
 - **Yapay zeka önerileri yalnızca tavsiyedir:** Hiçbir öneri sanatçı veya admin onaylamadan veriye yazılmaz.
 
@@ -163,11 +163,11 @@ OOP kavramlarının kodda kullanıldığı yerler:
 
 ### 3.1. Modüllerin ve Tüm Formların Tasarımı
 
-Tüm formlar DevExpress `XtraForm` sınıfından türetilmiştir; listeler `GridControl`/`GridView`, giriş alanları `TextEdit`, `LookUpEdit`, `DateEdit`, `MemoEdit`, sekmeler `XtraTabControl` ile yapılmıştır. Sayfalar ortak bir yerleşim sınıfını (`SayfaDuzeni`) ve tema sınıfını (`UiTheme`) kullanır; üst çubukta geri/ileri, logo, Videolar, Giriş düğmeleri ve açık/koyu tema anahtarı bulunur. Ekran görüntüleri örnek verili geçici bir veritabanıyla alınmıştır; gerçek bilet numarası veya parola içermez.
+Tüm formlar DevExpress `XtraForm` sınıfından türetilmiştir; listeler `GridControl`/`GridView`, giriş alanları `TextEdit`, `LookUpEdit`, `DateEdit`, `MemoEdit`, sekmeler `XtraTabControl` ile yapılmıştır. Sayfalar ortak bir yerleşim sınıfını (`SayfaDuzeni`) ve tema sınıfını (`UiTheme`) kullanır; üst çubukta geri/ileri, logo, Giriş düğmesi (giriş yapılınca Hesabım) ve açık/koyu tema anahtarı bulunur. Ekran görüntüleri örnek verili geçici bir veritabanıyla alınmıştır; gerçek bilet numarası veya parola içermez.
 
 #### Seyirci modülü
 
-**Ana sayfa (`FrmGiris`):** Oylaması açık konserleri ve yaklaşan konser takvimini gösterir. “Biletinle oy ver” ve “Sanatçı girişi” düğmeleri buradadır; üst çubuktaki ay simgesi koyu temaya geçirir.
+**Ana sayfa (`FrmGiris`):** Oylaması açık konserleri ve yaklaşan konser takvimini gösterir. “Biletinle oy ver” ve “Sanatçı girişi” düğmeleri ile konser asistanı buradadır; üst çubuktaki ay simgesi koyu temaya geçirir.
 
 ![Ana sayfa](gorseller/01-ana-sayfa.png)
 
@@ -245,11 +245,11 @@ Tüm formlar DevExpress `XtraForm` sınıfından türetilmiştir; listeler `Grid
 
 *Şekil 3.1.13. Admin paneli*
 
-**AI ve içerik incelemesi (`FrmAdminAiInceleme`):** Moderasyon ajanı, videolar, video şikayetleri, sanatçı/grup başvuruları ve şüpheli oy örüntüleri sekmeleri. Ajan her kayıt için karar önerir; kararı admin onaylar.
+**AI ve başvuru incelemesi (`FrmAdminAiInceleme`):** Moderasyon ajanı, sanatçı/grup başvuruları ve şüpheli oy örüntüleri sekmeleri. Ajan her başvuru için karar önerir; kararı admin onaylar.
 
-![AI ve içerik incelemesi](gorseller/13-admin-ai-video-inceleme.png)
+![AI ve başvuru incelemesi](gorseller/13-admin-ai-basvuru-inceleme.png)
 
-*Şekil 3.1.14. AI ve içerik incelemesi*
+*Şekil 3.1.14. AI ve başvuru incelemesi*
 
 **Admin hesabı yönetimi (`FrmAdminHesapYonetimi`):** “Hesaplar ve başvurular” sayfası; admin hesapları, kayıtlı kullanıcılar (üyelerin sanatçıya atanması) ve sanatçı/grup başvuruları sekmelerinden oluşur.
 
@@ -257,7 +257,7 @@ Tüm formlar DevExpress `XtraForm` sınıfından türetilmiştir; listeler `Grid
 
 *Şekil 3.1.15. Admin hesabı yönetimi*
 
-#### Topluluk modülü
+#### Üye modülü
 
 **Üye girişi (`FrmUyeGirisi`) ve üye profili (`FrmUyeProfili`):** Üye olma, giriş, tema tercihi ve grup başvurusu.
 
@@ -269,11 +269,11 @@ Tüm formlar DevExpress `XtraForm` sınıfından türetilmiştir; listeler `Grid
 
 *Şekil 3.1.17. Üye profili*
 
-**Videolar (`FrmTopluluk`):** Onaylanmış konser videolarını izleme, beğenme, yorum ve şikayet.
+**Konser asistanı (`KonserAsistaniDialog`):** Ana sayfadaki “Konser asistanına sor” düğmesiyle açılır; giriş yapmış üye konserler ve şarkılar hakkında soru sorar.
 
-![Videolar](gorseller/10-videolar-uye.png)
+![Konser asistanı](gorseller/33-konser-asistani.png)
 
-*Şekil 3.1.18. Topluluk videoları (üye görünümü)*
+*Şekil 3.1.18. Konser asistanı*
 
 #### Ortak diyaloglar
 
@@ -303,11 +303,11 @@ Tüm formlar DevExpress `XtraForm` sınıfından türetilmiştir; listeler `Grid
 
 ### 3.2. Veritabanı Tasarımı (ER Diyagramı)
 
-Veritabanı SQLite’tadır ve 15 tablodan oluşur; merkezde Sanatcilar → Konserler → Biletler → Oylar zinciri bulunur (Şekil 3.1). Tablolar EF Core Code First ile `KonserDbContext` sınıfında tanımlanır; ilişkiler, silme davranışları ve benzersiz indeksler Fluent API ile kurulur.
+Veritabanı SQLite’tadır ve 11 tablodan oluşur; merkezde Sanatcilar → Konserler → Biletler → Oylar zinciri bulunur (Şekil 3.1). Tablolar EF Core Code First ile `KonserDbContext` sınıfında tanımlanır; ilişkiler, silme davranışları ve benzersiz indeksler Fluent API ile kurulur.
 
 ![ER diyagramı](gorseller/er.png)
 
-*Şekil 3.1. ER diyagramı (15 tablo)*
+*Şekil 3.1. ER diyagramı (11 tablo)*
 
 | Tablo | Ne tutar | Önemli ilişki ve kısıtlar |
 | --- | --- | --- |
@@ -320,11 +320,7 @@ Veritabanı SQLite’tadır ve 15 tablodan oluşur; merkezde Sanatcilar → Kons
 | KesinlesmisSetlistSarkilari | Kesinleşen sıra, oy sayısı, çalındı bilgisi | (KonserId, Sira) ve (KonserId, SarkiId) benzersiz |
 | BiletIslemKayitlari | CSV aktarım ve iptal işlemlerinin kaydı | N-1 Sanatcilar, Konserler |
 | AdminHesaplari | Admin girişi ve giriş kilidi | EpostaNorm benzersiz |
-| ToplulukHesaplari | Topluluk üyeleri ve rolleri | EpostaNorm benzersiz |
-| KullaniciVideolari | Yüklenen videolar, AI risk seviyesi, inceleme durumu | N-1 Biletler, Konserler, ToplulukHesaplari |
-| VideoYorumlari | Video yorumları | N-1 ToplulukHesaplari (cascade) |
-| VideoBegenileri | Beğeniler | (VideoId, KullaniciId) benzersiz |
-| VideoSikayetleri | Şikayetler | (VideoId, KullaniciId) benzersiz |
+| ToplulukHesaplari | Üye hesapları ve rolleri | EpostaNorm benzersiz |
 | GrupBasvurulari | Yeni grup başvuruları | Durum ve tarih indeksi |
 
 Oy geçmişini korumak için oy içeren ilişkilerde silme `Restrict` olarak ayarlanmıştır: oy almış bir şarkı veya bilet silinemez.
@@ -460,7 +456,8 @@ Yapay zeka projede iki ayrı amaçla kullanıldı.
 - Sanatçı paneli: kesinleşecek setlist için sahne sırası ve geçiş gerekçesi önerisi. Gelen yanıt doğrulanır; yalnızca setlistteki şarkıların her biri bir kez kabul edilir.
 - Setlist ajanı: oyları ve repertuvarı araç çağrılarıyla kendisi okuyup bir setlist taslağı hazırlar; taslak yalnızca gösterilir.
 - Cover ve benzer şarkı önerisi.
-- Admin için moderasyon ajanı: bekleyen videoları, şikayetleri ve başvuruları okuyup her kayıt için karar önerir. Kararı her zaman admin verir.
+- Üyeler için konser asistanı: konserler ve şarkılar hakkındaki soruları yanıtlar.
+- Admin için moderasyon ajanı: bekleyen sanatçı/grup başvurularını okuyup her başvuru için karar önerir. Kararı her zaman admin verir.
 
 **Geliştirme sürecinde kod yardımcısı olarak:** Mimari kararlar (dört katmanlı yapı, varlık sınıfları ve kalıtım, arayüzler, tablolar ve ilişkiler, oy güvenliği kuralları) tarafımdan belirlendi; bu yapının ilk kodu (katmanlar, varlık sınıfları, veritabanı bağlamı, ilk formlar) OpenAI Codex yardımıyla yazıldı. Sonraki geliştirmeler, ekran tasarımı, güvenlik düzeltmeleri, testler ve bu raporun taslak hazırlığı Anthropic Claude ile yapıldı; Claude’un yazdığı commit’ler GitHub geçmişinde “Claude” yazarı veya “Co-Authored-By: Claude” satırıyla işaretlidir. Konu, gereksinimler, ekran ve tasarım tercihleri, kabul ve test kararları tarafımdan belirlendi; yapay zekanın ürettiği kod incelenip uygulamada denenerek projeye alındı.
 
