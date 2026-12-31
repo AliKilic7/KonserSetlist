@@ -26,6 +26,7 @@ jobs:
       - shell: powershell
         continue-on-error: true
         run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - run: dotnet restore Backend/KonserSetlist.Api.csproj
       - run: dotnet build CalBakalim.csproj
       - run: dotnet build tools/EkranTuru/EkranTuru.csproj
       - run: dotnet run --no-build --project tools/EkranTuru -- --cikti tur --yalniz ${{ matrix.set }} --sayfa videolar
