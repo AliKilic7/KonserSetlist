@@ -1,0 +1,14 @@
+﻿Çal Bakalım
+===========
+
+Uygulamayı Başlat menüsündeki ya da masaüstündeki "Çal Bakalım" kısayolundan açın.
+
+İlk açılışta örnek konser, sanatçı ve bilet verileri hazırlanır. Deneme biletleri ve
+grup giriş bilgileri şu dosyadadır:
+    %LOCALAPPDATA%\KonserSetlist\Biletler-ve-Sifreler.pdf
+(Dosya Gezgini adres çubuğuna yazıp Enter'a basabilirsiniz.)
+
+Verileriniz %LOCALAPPDATA%\KonserSetlist içinde durur; uygulama kaldırılınca silinmez.
+
+AI yardımcıları GEMINI_API_KEY ortam değişkeni tanımlıysa çalışır; tanımlı değilse
+uygulamanın geri kalanı normal kullanılabilir.
