@@ -1,14 +1,8 @@
-name: Zip paketi
+name: Kurulum paketi
 
-# main'e her birleştirmede kolay kurulum zip'ini yeniden üretir, sürümü değişikliğin
-# büyüklüğüne göre (major / minor / patch) artırır ve GitHub Releases'e koyar.
-# Pull request'lerde yalnız paketin derlenip açıldığı denenir; hiçbir şey yayımlanmaz.
-#
-# Yayımlama iki koşula bağlıdır, ikisi de sağlanmadıkça zip yalnız denenir:
-#   - DEVEXPRESS_LICENSE_KEY secret'ı tanımlı olmalı,
-#   - ZIP_YAYINLA depo değişkeni "true" olmalı.
-# Zip DevExpress DLL'lerini içerir; DevExpress deneme (trial) lisansı bunların
-# dağıtılmasına izin vermez. ZIP_YAYINLA'yı yalnız dağıtım hakkı veren bir lisansla açın.
+# main'e her birleştirmede kurulum dosyasını (setup.exe) ve kolay kurulum zip'ini yeniden üretir,
+# sürümü değişikliğin büyüklüğüne göre (major / minor / patch) artırır ve GitHub Releases'e koyar.
+# Pull request'lerde yalnız paketlerin derlendiği, kurulduğu ve açıldığı denenir; hiçbir şey yayımlanmaz.
 
 on:
   push:
@@ -21,8 +15,9 @@ on:
       - 'Backend/KonserSetlist.Api.csproj'
       - 'Properties/PublishProfiles/**'
       - 'tools/paketle.ps1'
-      - 'tools/kucuk-kurulum-olustur.ps1'
-      - 'tools/kurulum/kaynaktan/**'
+      - 'tools/kurulum-olustur.ps1'
+      - 'tools/kurulum/**'
+      - 'UCUNCU-TARAF-LISANSLARI.txt'
       - '.github/workflows/paket.yml'
   workflow_dispatch:
     inputs:
@@ -111,7 +106,7 @@ jobs:
           "neden=$neden" >> $env:GITHUB_OUTPUT
 
   paketle:
-    name: Zip paketini üret
+    name: Kurulum dosyasını ve zip'i üret
     runs-on: windows-latest
     timeout-minutes: 40
     needs: surum
@@ -119,7 +114,6 @@ jobs:
       DOTNET_NOLOGO: true
       DOTNET_CLI_TELEMETRY_OPTOUT: true
       NUGET_PACKAGES: ${{ github.workspace }}\.nuget\packages
-      DevExpress_License: ${{ secrets.DEVEXPRESS_LICENSE_KEY }}
       GH_TOKEN: ${{ github.token }}
 
     steps:
@@ -152,8 +146,35 @@ jobs:
           Write-Output "Zip SHA-256: $gercek"
           "zip=$zip" >> $env:GITHUB_OUTPUT
 
-      # Sürüm etiketi zip yayımlanmasa da atılır: etikette DevExpress dosyası yoktur ve
-      # Baslat.cmd / Visual Studio ile yapılan derlemeler sürümü bu etiketten okur (Directory.Build.props).
+      - name: Inno Setup'ı kur
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # Dosya adı sürümsüz: releases/latest/download/CalBakalim-Kurulum.exe bağlantısı hep en yeni sürümü indirir.
+      - name: Kurulum dosyasını üret
+        shell: pwsh
+        run: |
+          $surum = '${{ needs.surum.outputs.surum }}'
+          & ./tools/kurulum-olustur.ps1 -Surum $surum -YayinHazir | Out-Host
+          Move-Item "release/CalBakalim-$surum-Kurulum.exe" release/CalBakalim-Kurulum.exe
+          Remove-Item "release/CalBakalim-$surum-Kurulum.exe.sha256"
+          $ozet = (Get-FileHash release/CalBakalim-Kurulum.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content release/CalBakalim-Kurulum.exe.sha256 "$ozet  CalBakalim-Kurulum.exe" -Encoding ascii
+
+      - name: Kur, aç, ekran görüntüsü al, kaldır
+        shell: pwsh
+        run: ./tools/kurulum/kurulum-testi.ps1 -Kurulum release/CalBakalim-Kurulum.exe
+
+      - name: Test çıktısını sakla
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kurulum-testi
+          path: kurulum-testi/
+
+      # Visual Studio ile yapılan derlemeler sürümü bu etiketten okur (Directory.Build.props).
       - name: Sürüm etiketini at
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         shell: pwsh
@@ -168,117 +189,31 @@ jobs:
           Write-Output "::notice title=Yeni sürüm::$etiket"
 
       - name: GitHub Releases'e yayımla
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         shell: pwsh
         env:
-          ZIP_YAYINLA: ${{ vars.ZIP_YAYINLA }}
           SURUM: ${{ needs.surum.outputs.surum }}
           ARTIS: ${{ needs.surum.outputs.artis }}
           NEDEN: ${{ needs.surum.outputs.neden }}
           ZIP: ${{ steps.paket.outputs.zip }}
         run: |
-          if ([string]::IsNullOrWhiteSpace($env:DevExpress_License) -or $env:ZIP_YAYINLA -ne 'true') {
-            Write-Output "::warning title=Zip yayımlanmadı::Paket derlendi ve denendi ama yayımlanmadı. DevExpress deneme lisansı DLL dağıtımına izin vermez; dağıtım hakkı veren lisans anahtarını DEVEXPRESS_LICENSE_KEY secret'ına koyup ZIP_YAYINLA depo değişkenini 'true' yapın."
-            exit 0
-          }
-          $env:OZET = ((Get-Content "$env:ZIP.sha256" -Raw).Split(' ')[0]).Trim()
-          if ($env:OZET -notmatch '^[0-9a-f]{64}$') { throw 'Zip SHA-256 özeti okunamadı.' }
+          $setup = 'release/CalBakalim-Kurulum.exe'
+          $setupOzet = ((Get-Content "$setup.sha256" -Raw).Split(' ')[0]).Trim()
+          $zipOzet = ((Get-Content "$env:ZIP.sha256" -Raw).Split(' ')[0]).Trim()
+          foreach ($ozet in $setupOzet, $zipOzet) { if ($ozet -notmatch '^[0-9a-f]{64}$') { throw 'SHA-256 özeti okunamadı.' } }
           $notlar = @"
-          ## Nasıl kurulur?
-          1. Aşağıdaki **CalBakalim-$env:SURUM-win-x64.zip** dosyasını indirin.
-          2. Zip'e sağ tıklayıp **Tümünü ayıkla** deyin.
-          3. Çıkan klasördeki **CalBakalim.exe** dosyasına çift tıklayın.
-
-          Ek program kurmak gerekmez (Windows 10/11, 64 bit). Ayrıntılar zip içindeki KURULUM-OKU.txt dosyasında.
-
-          ## Dosyayı doğrulama
-          İndirdiğiniz zip'in bu sayfadaki dosyayla aynı olduğunu PowerShell'de şu komutla kontrol edebilirsiniz:
-          ``Get-FileHash .\CalBakalim-$env:SURUM-win-x64.zip -Algorithm SHA256``
-          Çıkan değer şu olmalı: **$env:OZET**
-          Farklıysa dosyayı açmayın, silip bu sayfadan yeniden indirin.
-
-          Sürüm artışı: **$env:ARTIS** ($env:NEDEN)
-          "@
-          gh release create "v$env:SURUM" $env:ZIP "$env:ZIP.sha256" --target '${{ github.sha }}' --title "Çal Bakalım $env:SURUM" --notes $notlar
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-  # DevExpress dosyası içermeyen küçük kurulum dosyası: uygulamayı kurulan bilgisayarda derler,
-  # bu yüzden herkese açık Releases sayfasına konabilir. Her seferinde gerçekten kurulup açılarak denenir.
-  # Bu işte DevExpress lisans anahtarı bilerek tanımlanmaz; lisansı olmayan bilgisayar denenmiş olur.
-  kucuk-kurulum:
-    name: Küçük kurulum (${{ matrix.sdk }})
-    needs: surum
-    runs-on: windows-2022
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        sdk: [kurulu-sdk, gecici-sdk]
-    env:
-      SURUM: ${{ needs.surum.outputs.surum }}
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-dotnet@v6
-        if: matrix.sdk == 'kurulu-sdk'
-        with:
-          dotnet-version: 10.0.x
-
-      - name: Inno Setup'ı kur
-        shell: pwsh
-        run: |
-          choco install innosetup -y --no-progress
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Kurulum dosyasını üret
-        shell: pwsh
-        run: ./tools/kucuk-kurulum-olustur.ps1 -Surum $env:SURUM
-
-      - name: Kur, aç, ekran görüntüsü al, kaldır
-        shell: pwsh
-        run: ./tools/kurulum/kaynaktan/kurulum-testi.ps1 -GeciciSdk:$${{ matrix.sdk == 'gecici-sdk' }}
-
-      - name: Kurulum dosyasını ve test çıktısını sakla
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: kucuk-kurulum-${{ matrix.sdk }}
-          path: |
-            release/CalBakalim-Kurulum.exe*
-            kurulum-testi/
-
-  yayimla:
-    name: Kurulum dosyasını Releases'e koy
-    needs: [surum, paketle, kucuk-kurulum]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-      ETIKET: v${{ needs.surum.outputs.surum }}
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: kucuk-kurulum-kurulu-sdk
-      - name: Yayımla
-        run: |
-          cd release
-          sha256sum -c <(tr -d '\r' < CalBakalim-Kurulum.exe.sha256)
-          OZET=$(cut -d' ' -f1 CalBakalim-Kurulum.exe.sha256)
-          cat > ../notlar.md <<NOTLAR
           ## Nasıl kurulur?
           1. Aşağıdaki **CalBakalim-Kurulum.exe** dosyasını indirip çift tıklayın.
           2. Windows "Bilgisayarınız korundu" derse **Ek bilgi → Yine de çalıştır** deyin (dosya imzalı değildir).
-          3. Sihirbazı izleyin. Uygulama bilgisayarınızda derlendiği için kurulum birkaç dakika sürer.
+          3. Sihirbazı izleyin. Ek program, internet bağlantısı ya da yönetici izni gerekmez (Windows 10/11, 64 bit).
 
-          Windows 10/11 (64 bit), internet bağlantısı ve kurulum sırasında geçici olarak 5 GB boş alan gerekir. Yönetici izni ya da önceden kurulmuş bir program gerekmez.
+          Kurmadan kullanmak için **CalBakalim-$env:SURUM-win-x64.zip** dosyasını indirip **Tümünü ayıkla** deyin ve çıkan klasördeki **CalBakalim.exe** dosyasını açın.
 
-          Kurulum dosyasında DevExpress dosyası yoktur; paketler kurulum sırasında nuget.org'dan DevExpress'in kendi lisans koşullarıyla iner. Bilgisayarda DevExpress lisansı yoksa açılışta DevExpress deneme penceresi çıkar (çarpıyla kapatın) ve kullanım, pencerede yazan tarihle (yaklaşık bir hafta) sınırlı olur.
+          ## Dosyayı doğrulama (SHA-256)
+          - CalBakalim-Kurulum.exe: ``$setupOzet``
+          - CalBakalim-$env:SURUM-win-x64.zip: ``$zipOzet``
 
-          SHA-256: \`$OZET\`
-          NOTLAR
-          if gh release view "$ETIKET" >/dev/null 2>&1; then
-            gh release upload "$ETIKET" CalBakalim-Kurulum.exe CalBakalim-Kurulum.exe.sha256 --clobber
-          else
-            gh release create "$ETIKET" CalBakalim-Kurulum.exe CalBakalim-Kurulum.exe.sha256 --verify-tag --title "Çal Bakalım ${ETIKET#v}" --notes-file ../notlar.md
-          fi
+          Sürüm artışı: **$env:ARTIS** ($env:NEDEN)
+          "@
+          gh release create "v$env:SURUM" $setup "$setup.sha256" $env:ZIP "$env:ZIP.sha256" --verify-tag --title "Çal Bakalım $env:SURUM" --notes $notlar
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

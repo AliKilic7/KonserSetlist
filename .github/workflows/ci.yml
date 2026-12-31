@@ -22,9 +22,6 @@ jobs:
       DOTNET_NOLOGO: true
       DOTNET_CLI_TELEMETRY_OPTOUT: true
       NUGET_PACKAGES: ${{ github.workspace }}\.nuget\packages
-      # DevExpress 25.x paketleri nuget.org'dadır; derleme lisans anahtarını bu değişkenden okur.
-      # Secret tanımlı değilse derleme DX1000/DX1001 uyarısıyla yine de çalışır.
-      DevExpress_License: ${{ secrets.DEVEXPRESS_LICENSE_KEY }}
 
     steps:
       - uses: actions/checkout@v7
@@ -40,15 +37,6 @@ jobs:
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
           restore-keys: nuget-${{ runner.os }}-
 
-      - name: Lisans anahtarı durumu
-        shell: pwsh
-        run: |
-          if ([string]::IsNullOrWhiteSpace($env:DevExpress_License)) {
-            Write-Output "::warning title=DevExpress lisansı::DEVEXPRESS_LICENSE_KEY secret'ı tanımlı değil; derleme deneme (trial) uyarılarıyla çalışacak."
-          } else {
-            Write-Output "DevExpress lisans anahtarı secret'tan okundu."
-          }
-
       - name: Paketleri geri yükle
         shell: pwsh
         run: |
@@ -62,15 +50,6 @@ jobs:
 
       - name: API'yi derle
         run: dotnet build Backend/KonserSetlist.Api.csproj --no-restore
-
-      - name: Baslat.cmd ile derle (DevExpress'i olanların tek tık yolu)
-        shell: cmd
-        env:
-          CALBAKALIM_SADECE_DERLE: '1'
-        run: |
-          call Baslat.cmd
-          if errorlevel 1 exit /b 1
-          if not exist bin\Release\net10.0-windows\CalBakalim.exe exit /b 1
 
       - name: Regresyon kontrollerini çalıştır
         run: dotnet run --project tests/KonserSetlist.RegressionChecks.csproj --no-restore

@@ -7,9 +7,6 @@
 ; Kurulum yönetici izni istemez: uygulama kullanıcının kendi klasörüne
 ; (%LOCALAPPDATA%\Programs\Cal Bakalim) kurulur. Veriler (veritabanı, yedekler,
 ; bilet PDF'i) %LOCALAPPDATA%\KonserSetlist içinde kalır ve kaldırmada silinmez.
-;
-; DİKKAT: Kurulum dosyası DevExpress DLL'lerini içerir. DevExpress deneme (trial)
-; lisansı bu dosyaların dağıtılmasına izin vermez; setup'ı herkese açık bir yere koymayın.
 
 #ifndef Surum
   #define Surum "0.0.0"
@@ -54,6 +51,10 @@ Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
 
 [Tasks]
 Name: "masaustu"; Description: "Masaüstüne kısayol oluştur"; GroupDescription: "Kısayollar:"
+
+; Eski sürümün DevExpress dosyaları program klasöründe kalmasın (kullanıcı verisi burada durmaz).
+[InstallDelete]
+Type: files; Name: "{app}\DevExpress.*"
 
 [Files]
 Source: "{#Kaynak}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

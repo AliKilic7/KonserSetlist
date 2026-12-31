@@ -692,6 +692,8 @@ static Task UiUsesOwnControls()
     var combinedSource = string.Join(Environment.NewLine, sources.Select(File.ReadAllText));
     foreach (var path in allSources.Append(Path.Combine(FindProjectRoot(), "Program.cs")).Append(Path.Combine(FindProjectRoot(), "CalBakalim.csproj")))
         Assert(!File.ReadAllText(path).Contains("DevExpress", StringComparison.OrdinalIgnoreCase), $"{Path.GetFileName(path)} DevExpress'e bağlı kalmamalıydı.");
+    Assert(File.ReadAllText(Path.Combine(FindProjectRoot(), "CalBakalim.csproj")).Contains("Include=\"PDFsharp\" Version=\"[6.2.4]\"", StringComparison.Ordinal),
+        "PDFsharp MIT lisanslı 6.2.4 sürümünde sabit kalmalıydı (6.5 ve sonrası AGPL/ücretli).");
     var icons = Directory.GetFiles(Path.Combine(controls, "Simgeler"), "*.svg").Select(Path.GetFileName).ToHashSet(StringComparer.Ordinal);
     foreach (Match icon in Regex.Matches(combinedSource, "\"([\\w/%-]+\\.svg)\"", RegexOptions.CultureInvariant))
         Assert(icons.Contains(icon.Groups[1].Value), $"Ekranda kullanılan simge dosyası yok: {icon.Groups[1].Value}");

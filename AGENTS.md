@@ -16,18 +16,21 @@
 
 ## UI and UX Rules (`Program.cs` & `UI/`)
 
-### DevExpress only
-- Never create or inherit standard WinForms visual controls such as `Button`, `TextBox`, `DataGridView`, `Panel`, `ComboBox`, or `Form`. Use `XtraForm`, `SimpleButton`, `TextEdit`, `GridControl` with `GridView`, `PanelControl`, `LookUpEdit` or `ComboBoxEdit`, and `XtraTabControl` instead.
-- Use `GlassCardPanel` for elevated translucent cards and `PanelControl` or DevExpress `LayoutControl` for containers. Full-page views must use docked or resize-aware responsive layouts; do not position complete hero/card compositions with fixed coordinates that drift when the window is resized.
-- Call `UiTheme.Apply` for every form and dynamically built page after creating its controls. Use `UiTheme.SetSvgIcon` with SVGs from `DevExpress.Images` for icons instead of raster files or text glyphs.
-- Do not add `TableLayoutPanel` or `FlowLayoutPanel`; use DevExpress containers and resize-aware layout logic.
-- Keep file dialogs and WinForms infrastructure APIs only when a DevExpress visual equivalent is not appropriate; do not use their visual controls to build screens.
-- Do not add NuGet or npm packages for UI work. The project already uses `.NET 10 Windows Forms`, `DevExpress.Win 25.2.3`, and the DevExpress image resources.
+### Own controls only
+- The app has no third-party UI library. All controls live in `UI/Kontroller/` (namespace `KonserSetlist.UI`) and are drawn by our own code. Do not add DevExpress or any other UI package back.
+- In screen code (`UI/` outside `UI/Kontroller/`) never create or inherit standard WinForms visual controls such as `Button`, `TextBox`, `DataGridView`, `Panel`, `ComboBox`, or `Form`. Use `KonserForm`, `SimpleButton`, `TextEdit`, `MemoEdit`, `GridControl` with `GridView`, `PanelControl`, `LookUpEdit` or `ComboBoxEdit`, `DateEdit`, `SpinEdit`, `CheckEdit`, `KaydirmaControl`, and `SekmeControl` instead. Only `UI/Kontroller/` may build on raw WinForms classes.
+- Missing behavior belongs in the shared control, not in a one-off workaround on a screen. Cover it in `tests/KontrolDenetimleri.cs`.
+- Use `GlassCardPanel` for elevated translucent cards and `PanelControl` for containers. Full-page views must use docked or resize-aware responsive layouts; do not position complete hero/card compositions with fixed coordinates that drift when the window is resized.
+- Call `UiTheme.Apply` for every form and dynamically built page after creating its controls. Use `UiTheme.SetSvgIcon` with SVGs from `UI/Kontroller/Simgeler/` for icons instead of raster files or text glyphs. Add a missing icon as our own simple SVG drawing; do not copy icons from commercial sets.
+- Do not add `TableLayoutPanel` or `FlowLayoutPanel`; use our containers and resize-aware layout logic.
+- Keep file dialogs and WinForms infrastructure APIs only where we have no control of our own; do not use their visual controls to build screens.
+- Do not add NuGet or npm packages for UI work. Allowed packages are `PDFsharp` (pinned to 6.2.4, an MIT release; 6.5+ is AGPL/commercial, never upgrade it) and `QRCoder` (MIT). List any new dependency in `UCUNCU-TARAF-LISANSLARI.txt`.
+- Setlist PDF/Excel exports go through `TabloAktarimi`, other PDFs through `PdfYazici`, QR codes through `QrKodu`.
 
 ### Startup and rendering
-- Before `ApplicationConfiguration.Initialize()` in `Program.Main`, call `WindowsFormsSettings.ForceDirectXPaint()` and set `UserLookAndFeel.Default.SetSkinStyle("WXI")` (or the approved `"Basic"` skin when WXI has a verified compatibility issue).
-- Keep the vector skin enabled globally. Avoid legacy 3D borders and do not override global LookAndFeel without a documented reason.
-- Use vector icons from `DevExpress.Images`, loaded as `SvgImage` through `ImageResourceCache`. Do not add blurry raster icons or unicode glyphs as substitute icons.
+- `Program.Main` calls `ApplicationConfiguration.Initialize()` (PerMonitorV2) and then applies the saved theme; colors come only from `UiTheme`/`Palet`.
+- Draw text through `Cizim.Yaz`, not `TextRenderer` directly, so text has the same size in every control and at every DPI.
+- Avoid legacy 3D borders. Keep icons vector (`SvgImage`); do not add blurry raster icons or unicode glyphs as substitute icons.
 
 ### Layout and typography
 - Follow an 8-point spacing grid. Every UI `Padding` and `Margin` value must be a multiple of 8, such as `8`, `16`, or `24` (zero is allowed).
@@ -35,11 +38,11 @@
 - Use Segoe UI with a clear weight hierarchy: large bold page titles, readable regular body text, and restrained muted secondary labels. Keep the editorial density and clear alignment of the Tracklist reference while fitting the desktop workflows.
 - Use generous whitespace and consistent alignment. Prefer docked/responsive layouts over fragile fixed coordinates; retain a suitable minimum form size where a responsive layout is not practical.
 - Keep modal windows, buttons, editors, cards, and borders visually consistent with the concert theme.
-- Route user-facing confirmation and message dialogs through `KonserMesajKutusu`; use `KonserGirdiKutusu` for short text prompts. Purpose-built multi-field dialogs may remain dedicated themed `XtraForm` components.
+- Route user-facing confirmation and message dialogs through `KonserMesajKutusu`; use `KonserGirdiKutusu` for short text prompts. Purpose-built multi-field dialogs may remain dedicated themed `KonserForm` components.
 
 ### Grid styling
 - Configure `GridControl` through `GridView`: use readable row heights, hide cluttered vertical lines and the indicator column, and use alternating rows or a clear hot-tracked row highlight.
-- Keep selection, focus, and edit states easy to distinguish against the active skin.
+- Keep selection, focus, and edit states easy to distinguish in both themes.
 
 ## Change safety
 - Make the smallest complete change. Avoid unrelated refactors, dependency upgrades, formatting churn, or new abstractions.

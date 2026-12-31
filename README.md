@@ -26,7 +26,8 @@ YMH219 Nesne Tabanlı Programlama dönem projesi raporu (kapak, plan, UML ve ER 
 
 ## Teknoloji ve yapı
 
-- .NET 10 Windows Forms ve DevExpress WinForms 25.2.3
+- .NET 10 Windows Forms; bütün arayüz kontrolleri projenin kendi kodudur (`UI/Kontroller/`)
+- PDF çıktısı için PDFsharp 6.2.4, QR kodu için QRCoder (ikisi de MIT); Excel çıktısı kendi kodumuzla yazılır
 - EF Core 10 ve SQLite
 - Ayrı ASP.NET Core API projesi
 - Gemini API, yalnızca API sunucusunda yapılandırılır
@@ -44,11 +45,10 @@ Masaüstü uygulamasının bütün veri işlemleri henüz API yolunu kullanmadı
 ## Gereksinimler
 
 - Windows ve .NET 10 Windows Desktop çalışma zamanı / Visual Studio Windows Forms workload
-- DevExpress WinForms 25.2.3 paketlerine erişim sağlayan lisanslı NuGet feed
 - AI kullanımı için isteğe bağlı Gemini API anahtarı
 - Grup davet e-postası için isteğe bağlı TLS destekli SMTP hizmeti
 
-DevExpress paketleri lisans koşullarına tabidir. Geliştirme veya değerlendirme lisansını ve dağıtım haklarını DevExpress hesabınızdan doğrulayın.
+Derlemek için ücretli lisans ya da özel NuGet kaynağı gerekmez. Kullanılan bileşenlerin lisansları [UCUNCU-TARAF-LISANSLARI.txt](UCUNCU-TARAF-LISANSLARI.txt) dosyasındadır. PDFsharp bilerek 6.2.4 sürümünde tutulur: 6.5 ve sonrası AGPL ya da ücretli lisanslıdır.
 
 ## Yerelde çalıştırma
 
@@ -69,21 +69,9 @@ $env:KONSER_SETLIST_DATA_DIR = "$env:LOCALAPPDATA\KonserSetlist-Demo"
 
 ## Kolay kurulum (setup.exe)
 
-[**CalBakalim-Kurulum.exe** dosyasını indirin](https://github.com/AliKilic7/KonserSetlist/raw/main/kurulum/CalBakalim-Kurulum.exe), çift tıklayın ve sihirbazı izleyin. Windows "Bilgisayarınız korundu" derse **Ek bilgi → Yine de çalıştır** deyin (dosya imzalı değildir).
+[**CalBakalim-Kurulum.exe** dosyasını indirin](https://github.com/AliKilic7/KonserSetlist/releases/latest/download/CalBakalim-Kurulum.exe), çift tıklayın ve sihirbazı izleyin. Windows "Bilgisayarınız korundu" derse **Ek bilgi → Yine de çalıştır** deyin (dosya imzalı değildir). Windows 10/11 (64 bit) yeterlidir; .NET, internet bağlantısı ya da yönetici izni gerekmez.
 
-- Windows 10/11 (64 bit), internet bağlantısı (paketler hazır değilse en az 250 MB indirilir) ve kurulum sırasında geçici olarak 5 GB boş alan gerekir. Yönetici izni gerekmez.
-- Dosyada DevExpress dosyası yoktur; yalnız kaynak kod vardır. Sihirbaz DevExpress paketlerini nuget.org'dan, gerekiyorsa .NET 10 SDK'yı Microsoft'tan indirir, uygulamayı o bilgisayarda derler ve geçici dosyaları siler.
-- DevExpress paketleri [DevExpress'in lisans koşullarına](https://www.devexpress.com/Support/EULAs/) tabidir. Bilgisayarda DevExpress lisans anahtarı varsa derleme onu kullanır; yoksa uygulama açılırken DevExpress deneme penceresi çıkar ve kullanım, pencerede yazan tarihle (yaklaşık bir hafta) sınırlı olur.
-
-Dosyayı `tools/kucuk-kurulum-olustur.ps1` üretir; `kurulum/` klasöründeki kopya 1.2.8 sürümüdür. `main`'e her birleştirmede yeni sürüm GitHub Actions'ta temiz bir Windows'ta kurulup açılarak denenir ve test geçerse [Releases](https://github.com/AliKilic7/KonserSetlist/releases) sayfasına konur.
-
-## DevExpress lisansı olanlar için tek tıkla açma
-
-Bilgisayarında DevExpress lisansı olan biri (ör. ders hocası) depoyu indirip (**Code → Download ZIP** ya da `git clone`) klasördeki `Baslat.cmd` dosyasına çift tıklayabilir. Betik .NET 10 SDK'yı kontrol eder (yoksa winget ile kurmayı önerir), DevExpress lisans anahtarının yerini kontrol eder, uygulamayı derler ve açar. DevExpress paketleri NuGet'ten iner ve kişinin kendi lisansıyla derlenir; depo DevExpress dosyası içermez.
-
-## Tam kurulum dosyası (DevExpress DLL'leri içinde, yalnız elden verilir)
-
-`CalBakalim-<sürüm>-Kurulum.exe` Türkçe bir kurulum sihirbazıdır: yönetici izni istemez, uygulamayı kullanıcının kendi klasörüne (`%LOCALAPPDATA%\Programs\Cal Bakalim`) kurar, Başlat menüsüne ve isteğe bağlı olarak masaüstüne kısayol ekler, Windows "Uygulamalar" listesinden kaldırılabilir. Veriler `%LOCALAPPDATA%\KonserSetlist` içinde kalır, kaldırmada silinmez.
+Kurulum sihirbazı Türkçedir; uygulamayı kullanıcının kendi klasörüne (`%LOCALAPPDATA%\Programs\Cal Bakalim`) kurar, Başlat menüsüne ve isteğe bağlı olarak masaüstüne kısayol ekler, Windows "Uygulamalar" listesinden kaldırılabilir. Veriler `%LOCALAPPDATA%\KonserSetlist` içinde kalır, kaldırmada silinmez.
 
 Üretmek için (Windows, .NET 10 SDK ve [Inno Setup 6](https://jrsoftware.org/isinfo.php) gerekir; `winget install --id JRSoftware.InnoSetup -e`):
 
@@ -91,7 +79,7 @@ Bilgisayarında DevExpress lisansı olan biri (ör. ders hocası) depoyu indirip
 pwsh tools/kurulum-olustur.ps1 -Surum 1.0.0
 ```
 
-Çıktı `release\CalBakalim-1.0.0-Kurulum.exe` olur. Betik önce `tools/paketle.ps1` ile uygulamayı ve yerel API'yi yayımlar, ardından `tools/kurulum/CalBakalim.iss` betiğini derler. Kurulum dosyası DevExpress DLL'lerini içerdiği için herkese açık bir yere (GitHub Releases vb.) konmaz; DevExpress deneme lisansı bu dosyaların dağıtımına izin vermez.
+Çıktı `release\CalBakalim-1.0.0-Kurulum.exe` olur. Betik önce `tools/paketle.ps1` ile uygulamayı ve yerel API'yi yayımlar, ardından `tools/kurulum/CalBakalim.iss` betiğini derler.
 
 ## Kolay kurulum (zip)
 
@@ -105,7 +93,7 @@ pwsh tools/paketle.ps1 -Surum 1.0.0 -DumanTesti
 
 Çıktı `release\CalBakalim-1.0.0-win-x64.zip` olur. Betik yerel `appsettings*.json`, veritabanı, yedek ve bilet/şifre PDF'si gibi dosyaları pakete almaz; `-DumanTesti` paketli uygulamayı ve yerel API'yi geçici bir veri klasörüyle açıp dener.
 
-**Otomatik sürüm ve paket:** [`.github/workflows/paket.yml`](.github/workflows/paket.yml) `main`'e her birleştirmede zip'i yeniden üretir ve sürümü artırır:
+**Otomatik sürüm ve paket:** [`.github/workflows/paket.yml`](.github/workflows/paket.yml) `main`'e her birleştirmede kurulum dosyasını ve zip'i yeniden üretir, temiz bir Windows'ta kurup açarak dener, sürümü artırır ve [Releases](https://github.com/AliKilic7/KonserSetlist/releases) sayfasına koyar:
 
 | Artış | Ne zaman |
 | --- | --- |
@@ -113,7 +101,7 @@ pwsh tools/paketle.ps1 -Surum 1.0.0 -DumanTesti
 | minor (`1.3.0`) | PR'da `minor` etiketi, `feat:` ile başlayan commit ya da yeni bir `UI/Frm*.cs` ekranı |
 | patch (`1.2.4`) | Diğer tüm düzeltme ve küçük değişiklikler |
 
-Actions sekmesinden "Zip paketi" iş akışı elle de çalıştırılıp artış türü seçilebilir. Paket DevExpress DLL'lerini içerdiği için yayımlama yalnız `DEVEXPRESS_LICENSE_KEY` secret'ı tanımlı ve `ZIP_YAYINLA` depo değişkeni `true` olduğunda yapılır; DevExpress deneme lisansı bu dosyaların dağıtımına izin vermez. Koşullar sağlanmadığında paket yine derlenip denenir ama yayımlanmaz.
+Actions sekmesinden "Kurulum paketi" iş akışı elle de çalıştırılıp artış türü seçilebilir. Pull request'lerde paket yalnız denenir, yayımlanmaz.
 
 ## Windows uygulamasını paketleme ve açma
 
@@ -123,7 +111,7 @@ Windows dağıtım klasörünü üretmek için proje kökünde:
 dotnet publish CalBakalim.csproj -p:PublishProfile=CalBakalim-win-x64
 ```
 
-`publish\CalBakalim` klasörünü bir bütün olarak saklayın ve içindeki `CalBakalim.exe` dosyasına çift tıklayın. Paket DevExpress bağımlılıklarını içerir; Windows'ta .NET 10 Desktop Runtime gerekir. Bilet ve şifre PDF'si uygulama klasörüne değil, `%LOCALAPPDATA%\KonserSetlist` içine yazılır; böylece klasör paylaşıldığında şifreler sızmaz. Gerçek veritabanı ise uyumluluk için `%LOCALAPPDATA%\KonserSetlist` içinde kalır; uygulama yeni sürüme ait desteklenen şema güncellemelerini açılışta, önceden yedek alarak uygular.
+`publish\CalBakalim` klasörünü bir bütün olarak saklayın ve içindeki `CalBakalim.exe` dosyasına çift tıklayın. Windows'ta .NET 10 Desktop Runtime gerekir. Bilet ve şifre PDF'si uygulama klasörüne değil, `%LOCALAPPDATA%\KonserSetlist` içine yazılır; böylece klasör paylaşıldığında şifreler sızmaz. Gerçek veritabanı ise uyumluluk için `%LOCALAPPDATA%\KonserSetlist` içinde kalır; uygulama yeni sürüme ait desteklenen şema güncellemelerini açılışta, önceden yedek alarak uygular.
 
 ## Telefonla QR oylaması (yerel ağ)
 
@@ -192,12 +180,7 @@ Kontroller oy tekilliği, bilet ve konser uygunluğu, setlist sınırları ve e�
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) her `main` gönderiminde ve her pull request'te `windows-latest` üzerinde masaüstü uygulamasını ve API'yi derler, ardından regresyon kontrollerini çalıştırır. Kontrollerden biri başarısız olursa iş kırmızıya döner.
 
-DevExpress 25.x paketleri nuget.org'dan indirildiği için özel NuGet feed anahtarı gerekmez. Derleme yalnızca DevExpress lisans anahtarını ister:
-
-1. DevExpress hesabınızdaki **.NET License Key** değerini kopyalayın (NuGet feed URL'si değil).
-2. GitHub'da **Settings → Secrets and variables → Actions → New repository secret** ile `DEVEXPRESS_LICENSE_KEY` adlı bir secret ekleyin ve anahtarı değer olarak yapıştırın.
-
-İş akışı bu secret'ı `DevExpress_License` ortam değişkenine aktarır. Secret eklenmezse derleme DevExpress lisans uyarılarıyla yine çalışır ancak lisanssız (deneme) çıktısı üretir. Anahtarı depoya, iş akışı dosyasına veya loglara yazmayın.
+Bütün paketler nuget.org'dan indirilir; lisans anahtarı ya da secret gerekmez.
 
 ## Güvenlik ve canlıya geçiş
 
@@ -210,7 +193,7 @@ DevExpress 25.x paketleri nuget.org'dan indirildiği için özel NuGet feed anah
 
 ## Lisans ve içerik
 
-Demo katalog ses kayıtlarını, albüm kapaklarını veya ticari kullanım hakkını içermez. Ticari dağıtımdan önce katalog kaynaklarının lisanslarını ve DevExpress dağıtım lisansını doğrulayın. Görsel lisans bilgisi ve kaynak için [konser arka planı notlarına](PRODUCT_REVIEW.md) bakın.
+Demo katalog ses kayıtlarını, albüm kapaklarını veya ticari kullanım hakkını içermez. Ticari dağıtımdan önce katalog kaynaklarının lisanslarını doğrulayın. Görsel lisans bilgisi ve kaynak için [konser arka planı notlarına](PRODUCT_REVIEW.md) bakın.
 
 ## GitHub
 

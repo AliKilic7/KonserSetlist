@@ -8,10 +8,6 @@
     ve release\CalBakalim-<sürüm>-win-x64.zip dosyasını oluşturur. Paketi açan kişinin
     bilgisayarında .NET ya da Visual Studio kurulu olması gerekmez.
 
-    DİKKAT: Paket DevExpress DLL'lerini içerir. DevExpress deneme (trial) lisansı bu
-    dosyaların başkalarına dağıtılmasına izin vermez; zip'i yalnız dağıtım hakkı veren
-    bir DevExpress lisansıyla derlenmişse paylaşın.
-
 .EXAMPLE
     pwsh tools/paketle.ps1 -Surum 1.2.0
     pwsh tools/paketle.ps1 -Surum 1.2.0 -DumanTesti
@@ -42,7 +38,7 @@ try {
     dotnet publish CalBakalim.csproj --no-restore -p:PublishProfile=CalBakalim-zip-win-x64 -p:Version=$Surum
     if ($LASTEXITCODE -ne 0) { throw 'dotnet publish başarısız oldu.' }
 
-    foreach ($gerekli in 'CalBakalim.exe', 'hostfxr.dll', 'Backend\KonserSetlist.Api.exe', 'Backend\hostfxr.dll', 'Backend\wwwroot') {
+    foreach ($gerekli in 'CalBakalim.exe', 'hostfxr.dll', 'Backend\KonserSetlist.Api.exe', 'Backend\hostfxr.dll', 'Backend\wwwroot', 'UCUNCU-TARAF-LISANSLARI.txt') {
         if (-not (Test-Path (Join-Path $yayinKlasoru $gerekli))) { throw "Pakette beklenen '$gerekli' bulunamadı." }
     }
 
