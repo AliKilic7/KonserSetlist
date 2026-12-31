@@ -5,7 +5,8 @@ using System.IO;
 
 namespace KonserSetlist.UI;
 
-internal sealed record MemberSession(string AccessToken, DateTime ExpiresAtUtc, int UserId, string Email)
+internal sealed record MemberSession(string AccessToken, DateTime ExpiresAtUtc, int UserId, string Email,
+    int? SanatciId = null, string? SanatciAdi = null)
 {
     public bool IsExpired => ExpiresAtUtc <= DateTime.UtcNow;
 }
@@ -157,6 +158,24 @@ internal static class CommunityApiClient
         await EnsureSuccessAsync(response, cancellationToken);
     }
 
+    /// <summary>Üyenin bağlı olduğu grubun sanatçı oturumunu açar; hangi grup olduğuna sunucu karar verir.</summary>
+    public static async Task<ArtistApiSession> GrupOturumuAcAsync(MemberSession session, CancellationToken cancellationToken = default)
+    {
+        using var request = Authorized(HttpMethod.Post, "api/members/artist-session", session);
+        using var response = await Http.SendAsync(request, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var payload = await response.Content.ReadFromJsonAsync<GroupSessionResponse>(cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException("Grup oturumu açılamadı.");
+        return new ArtistApiSession(payload.AccessToken, DateTime.UtcNow.AddSeconds(payload.ExpiresInSeconds), payload.ArtistId, payload.ArtistName, payload.MustChangePassword);
+    }
+
+    public static async Task LogoutAsync(MemberSession session, CancellationToken cancellationToken = default)
+    {
+        using var request = Authorized(HttpMethod.Post, "api/members/logout", session);
+        using var response = await Http.SendAsync(request, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
     private static async Task<MemberSession> AuthenticateAsync(string route, string email, string password, CancellationToken cancellationToken)
     {
         using var response = await Http.PostAsJsonAsync(new Uri(BaseUrl(), route), new { email, password }, cancellationToken);
@@ -165,7 +184,8 @@ internal static class CommunityApiClient
         await EnsureSuccessAsync(response, cancellationToken);
         var payload = await response.Content.ReadFromJsonAsync<MemberLoginResponse>(cancellationToken: cancellationToken)
             ?? throw new InvalidOperationException("Backend oturum yanıtı vermedi.");
-        return new MemberSession(payload.AccessToken, DateTime.UtcNow.AddSeconds(payload.ExpiresInSeconds), payload.UserId, payload.Email);
+        return new MemberSession(payload.AccessToken, DateTime.UtcNow.AddSeconds(payload.ExpiresInSeconds), payload.UserId, payload.Email,
+            payload.ArtistId, payload.ArtistName);
     }
 
     private static HttpRequestMessage Authorized(HttpMethod method, string route, MemberSession? session, bool required = true)
@@ -203,7 +223,8 @@ internal static class CommunityApiClient
         throw new HttpRequestException($"Sunucu isteği başarısız oldu ({(int)response.StatusCode}).");
     }
 
-    private sealed record MemberLoginResponse(string AccessToken, int ExpiresInSeconds, int UserId, string Email);
+    private sealed record GroupSessionResponse(string AccessToken, int ExpiresInSeconds, int ArtistId, string ArtistName, bool MustChangePassword);
+    private sealed record MemberLoginResponse(string AccessToken, int ExpiresInSeconds, int UserId, string Email, int? ArtistId, string? ArtistName);
     private sealed record TitleResponse(IReadOnlyList<string> Suggestions);
     private sealed record ChatResponse(string Reply);
 }

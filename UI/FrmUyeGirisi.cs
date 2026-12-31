@@ -152,6 +152,7 @@ internal sealed class FrmUyeGirisi : XtraForm
                 try
                 {
                     var adminSession = await BackendApiClient.YoneticiGirisiAsync(email, password);
+                    _password.Text = _confirm.Text = "";
                     AdminAuthenticated?.Invoke(adminSession);
                     return;
                 }
@@ -163,6 +164,8 @@ internal sealed class FrmUyeGirisi : XtraForm
             var session = _registerMode
                 ? await CommunityApiClient.RegisterAsync(email, password)
                 : await CommunityApiClient.LoginAsync(email, password);
+            // Geri tuşuyla dönülünce parola ekranda kalmasın.
+            _password.Text = _confirm.Text = "";
             NavigateToPage?.Invoke(new FrmTopluluk(session));
         }
         catch (Exception ex)

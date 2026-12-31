@@ -11,15 +11,17 @@ namespace KonserSetlist.UI;
 public partial class FrmSanatciGiris : XtraForm
 {
     private readonly DbContextOptions<KonserDbContext> _options;
+    private readonly int? _seciliSanatciId;
     private bool _girisSuruyor;
     [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Action<XtraForm>? NavigateToPage { get; set; }
     [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Action? BackRequested { get; set; }
 
-    public FrmSanatciGiris(DbContextOptions<KonserDbContext> options)
+    public FrmSanatciGiris(DbContextOptions<KonserDbContext> options, int? seciliSanatciId = null)
     {
         _options = options;
+        _seciliSanatciId = seciliSanatciId;
         InitializeComponent();
         UiTheme.Apply(this);
         AcceptButton = null;
@@ -51,6 +53,11 @@ public partial class FrmSanatciGiris : XtraForm
                 .OrderBy(x => x.Ad)
                 .Select(x => new { x.Id, x.Ad, x.Tur, x.YeniGrupMu })
                 .ToList();
+            if (_seciliSanatciId is int artistId)
+            {
+                sanatciSec.EditValue = artistId;
+                BeginInvoke(() => sifre.Focus());
+            }
         }
         catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Gruplar yüklenemedi"); }
     }
@@ -132,6 +139,12 @@ public partial class FrmSanatciGiris : XtraForm
 
             sifre.Text = "";
             NavigateToPage?.Invoke(new FrmSanatciPaneli(_options, artistId, apiSession));
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            XtraMessageBox.Show(ex.Message, "Giriş yapılamadı");
+            sifre.SelectAll();
+            sifre.Focus();
         }
         catch (Exception ex)
         {
