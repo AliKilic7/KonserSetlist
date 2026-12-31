@@ -186,6 +186,19 @@ internal static class Program
             Wait(200);
         }
 
+        // Sayfayı gerçek kullanımdaki gibi, üst çubuk oturumu bilirken açar.
+        void OturumluSayfa(string name, string oturumAlani, object oturum, Func<XtraForm> create)
+        {
+            if (Atla(name)) return;
+            var alan = typeof(FrmGiris).GetField(oturumAlani, BindingFlags.Instance | BindingFlags.NonPublic)!;
+            var guncelle = typeof(FrmGiris).GetMethod("GirisButonunuGuncelle", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            alan.SetValue(shell, oturum);
+            guncelle.Invoke(shell, null);
+            Page(name, create, _ => { Wait(1500); GirisYazisiAra(name); });
+            alan.SetValue(shell, null);
+            guncelle.Invoke(shell, null);
+        }
+
         Page("02-seyirci-giris", () => new FrmSeyirciGiris(options));
         Page("03-seyirci-giris-konser-secili", () => new FrmSeyirciGiris(options, sample.ConcertId));
         Page("04-seyirci-oylama", () => new FrmSeyirciOylama(options, new KonserSetlist.Business.YerelOyKanali(options), OrnekOyOturumu(options, sample.TicketId, sample.TicketSerial)));
@@ -206,18 +219,19 @@ internal static class Program
             Wait(500);
         });
         Page("07-uye-girisi", () => new FrmUyeGirisi());
-        Page("08-uye-profili", () => new FrmUyeProfili(sample.Member));
+        OturumluSayfa("08-uye-profili", "_memberSession", sample.Member, () => new FrmUyeProfili(sample.Member));
         Page("09-uye-girisi-asistan-icin", () => new FrmUyeGirisi(asistanIcin: true));
         GiristenSonraAsistan("09-giristen-sonra-asistan");
         OturumluAnaSayfa("10-ana-sayfa-uye", sample.Member);
         OturumluAnaSayfa("10-ana-sayfa-gruba-bagli-uye", sample.Member with { SanatciId = sample.ArtistId, SanatciAdi = "Çok Uzun İsimli Örnek Senfonik Rock Topluluğu" });
-        Page("08-uye-profili-gruba-bagli", () => new FrmUyeProfili(sample.Member with { SanatciId = sample.ArtistId, SanatciAdi = "Örnek Grup" }));
+        var grupUyesi = sample.Member with { SanatciId = sample.ArtistId, SanatciAdi = "Örnek Grup" };
+        OturumluSayfa("08-uye-profili-gruba-bagli", "_memberSession", grupUyesi, () => new FrmUyeProfili(grupUyesi));
         Page("11-admin-giris", () => new FrmAdminGiris(options));
         if (sample.Admin is not null)
         {
-            Page("12-admin-paneli", () => new FrmAdminPaneli(sample.Admin, options), _ => Wait(1500));
-            Page("13-admin-ai-basvuru-inceleme", () => new FrmAdminAiInceleme(sample.Admin), _ => Wait(1500));
-            Page("14-admin-hesaplar", () => new FrmAdminHesapYonetimi(sample.Admin), _ => Wait(1500));
+            OturumluSayfa("12-admin-paneli", "_adminSession", sample.Admin, () => new FrmAdminPaneli(sample.Admin, options));
+            OturumluSayfa("13-admin-ai-basvuru-inceleme", "_adminSession", sample.Admin, () => new FrmAdminAiInceleme(sample.Admin));
+            OturumluSayfa("14-admin-hesaplar", "_adminSession", sample.Admin, () => new FrmAdminHesapYonetimi(sample.Admin));
         }
 
         Dialog(shell, "20-mesaj-bilgi", () => new TemaliMesajDialog("Oyların kaydedildi. Setlist açıklandığında bu ekranda göreceksin.", "Oy gönderildi", MessageBoxButtons.OK, MessageBoxIcon.Information));
