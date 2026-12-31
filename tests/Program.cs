@@ -147,7 +147,8 @@ var checks = new (string Name, Func<Task> Run)[]
     ("şifre yazılan her ekranda şifreyi göster butonu vardır", PasswordFieldsCanBeRevealed),
     ("grup adı Türkçe büyük/küçük harf farkıyla ikinci kez açılamaz", GroupNamesCompareWithTurkishCasing),
     ("AI sahne sırası JSON biçiminde istenir ve bölünmüş yanıt bozulmadan birleşir", AiSetlistOrderRequestsJson),
-    ("yeni grubun ilk konserinde setlist sütunları oluşur ve kısa başvuru notu uyarı verir", FirstConcertGridAndShortNoteAreHandled)
+    ("yeni grubun ilk konserinde setlist sütunları oluşur ve kısa başvuru notu uyarı verir", FirstConcertGridAndShortNoteAreHandled),
+    ("başka hesapla girilince önceki admin oturumu kapanır", SwitchingAccountEndsAdminSession)
 };
 
 var selectedChecks = args.Length == 0
@@ -3027,6 +3028,21 @@ static Task FirstConcertGridAndShortNoteAreHandled()
     var ui = Path.Combine(FindProjectRoot(), "UI");
     Assert(File.ReadAllText(Path.Combine(ui, "FrmSanatciPaneli.cs")).Contains("is null) view.PopulateColumns();", StringComparison.Ordinal), "İlk konserde eksik setlist sütunları oluşturulmalıydı.");
     Assert(File.ReadAllText(Path.Combine(ui, "FrmTopluluk.cs")).Contains("Yöneticiye not en az 10 karakter olmalı.", StringComparison.Ordinal), "Kısa başvuru notu sessizce kapanmamalıydı.");
+    return Task.CompletedTask;
+}
+
+static Task SwitchingAccountEndsAdminSession()
+{
+    var ui = Path.Combine(FindProjectRoot(), "UI");
+    var shell = File.ReadAllText(Path.Combine(ui, "FrmGiris.cs"));
+    var navigate = shell[shell.IndexOf("private void NavigateToPage(", StringComparison.Ordinal)..];
+    navigate = navigate[..navigate.IndexOf("private void AnaSayfayaDon(", StringComparison.Ordinal)];
+    Assert(navigate.Contains("FrmTopluluk { UyeGirisiYapildi: true } or FrmSanatciPaneli or FrmSeyirciOylama) OncekiAdminOturumunuBitir();", StringComparison.Ordinal),
+        "Üye, sanatçı veya seyirci girişi önceki admin oturumunu bitirmeliydi.");
+    var end = shell[shell.IndexOf("private void OncekiAdminOturumunuBitir(", StringComparison.Ordinal)..];
+    Assert(end.Contains("SetAdminSession(null);", StringComparison.Ordinal) && end.Contains("FrmAdminPaneli or FrmAdminHesapYonetimi or FrmAdminAiInceleme", StringComparison.Ordinal) &&
+           end.Contains("YoneticiOturumunuKapatAsync(session)", StringComparison.Ordinal),
+        "Admin butonu, geçmişteki admin sayfaları ve sunucudaki oturum birlikte kapanmalıydı.");
     return Task.CompletedTask;
 }
 
