@@ -4,11 +4,11 @@ namespace KonserSetlist.UI;
 
 partial class FrmGiris
 {
-    private SimpleButton seyirciBtn = null!, sanatciBtn = null!;
+    private SimpleButton seyirciBtn = null!, sanatciBtn = null!, asistanBtn = null!;
     private PanelControl liveConcerts = null!;
     private LabelControl liveConcertSummary = null!;
     private PanelControl contentHost = null!, navBar = null!;
-    private SimpleButton backBtn = null!, forwardBtn = null!, adminBtn = null!, communityBtn = null!, memberBtn = null!, themeBtn = null!;
+    private SimpleButton backBtn = null!, forwardBtn = null!, adminBtn = null!, memberBtn = null!, themeBtn = null!;
     private DevExpress.XtraEditors.PictureEdit brandLogo = null!;
     private KonserArkaPlanPanel homePage = null!;
     private PanelControl homeLayout = null!;
@@ -16,7 +16,7 @@ partial class FrmGiris
 
     private void InitializeComponent()
     {
-        Text = "Çal Bakalım · Giriş";
+        Text = "Çal Bakalım";
         ClientSize = new Size(1160, 700);
         // Preserve enough room for the left hero copy and the right login card.
         MinimumSize = new Size(720, 560);
@@ -91,17 +91,6 @@ partial class FrmGiris
         adminBtn.Appearance.Options.UseFont = true;
         adminBtn.Appearance.Options.UseBackColor = true;
         adminBtn.Appearance.Options.UseForeColor = true;
-        communityBtn = new SimpleButton
-        {
-            Text = "Videolar",
-            Anchor = AnchorStyles.Top | AnchorStyles.Right,
-            Location = new Point(930, 8),
-            Size = new Size(104, 40),
-            Appearance = { Font = new Font("Segoe UI", 9F, FontStyle.Bold), BackColor = Color.White, ForeColor = Color.FromArgb(20, 20, 20) }
-        };
-        communityBtn.Appearance.Options.UseFont = true;
-        communityBtn.Appearance.Options.UseBackColor = true;
-        communityBtn.Appearance.Options.UseForeColor = true;
         memberBtn = new SimpleButton
         {
             Text = "Giriş",
@@ -127,7 +116,6 @@ partial class FrmGiris
         themeBtn.Padding = Padding.Empty;
         navBar.Controls.Add(themeBtn);
         navBar.Controls.Add(memberBtn);
-        navBar.Controls.Add(communityBtn);
         navBar.Controls.Add(adminBtn);
         navBar.Resize += (_, _) => PositionHeaderActions();
         PositionHeaderActions();
@@ -170,7 +158,7 @@ partial class FrmGiris
         {
             BackColor = Color.Transparent,
             Location = Point.Empty,
-            Size = new Size(440, 504),
+            Size = new Size(440, 544),
             UseAccentFrame = true
         };
         var cardTitle = new LabelControl
@@ -227,23 +215,35 @@ partial class FrmGiris
         {
             Text = "Sanatçı girişi",
             Location = new Point(32, 368),
-            Size = new Size(376, 56),
+            Size = new Size(376, 48),
             Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), BackColor = Color.FromArgb(244, 241, 236), ForeColor = Color.FromArgb(20, 20, 20) }
         };
         sanatciBtn.Appearance.Options.UseBackColor = true;
         sanatciBtn.Appearance.Options.UseForeColor = true;
         sanatciBtn.Appearance.Options.UseFont = true;
+        asistanBtn = new SimpleButton
+        {
+            Text = "Konser asistanına sor",
+            ToolTip = "Yaklaşan konserler ve şarkılar hakkında yapay zekâ asistanına soru sor. Üye girişi gerekir.",
+            Location = new Point(32, 424),
+            Size = new Size(376, 48),
+            Appearance = { Font = new Font("Segoe UI", 10F, FontStyle.Bold), BackColor = Color.FromArgb(244, 241, 236), ForeColor = Color.FromArgb(20, 20, 20) }
+        };
+        asistanBtn.Appearance.Options.UseBackColor = true;
+        asistanBtn.Appearance.Options.UseForeColor = true;
+        asistanBtn.Appearance.Options.UseFont = true;
+        UiTheme.SetSvgIcon(asistanBtn, "svgimages/miscellaneous/ai.svg", new Size(16, 16), ImageLocation.MiddleLeft);
         var footnote = new LabelControl
         {
             Text = "BİLETİNLE KATIL  ·  HER BİLETLE TEK OY",
-            Location = new Point(32, 440),
+            Location = new Point(32, 488),
             Size = new Size(376, 40),
             AutoSizeMode = LabelAutoSizeMode.None,
             Appearance = { Font = new Font("Segoe UI", 9F), ForeColor = Color.FromArgb(95, 95, 95) }
         };
         footnote.Appearance.Options.UseForeColor = true;
         footnote.Appearance.Options.UseFont = true;
-        card.Controls.AddRange([cardTitle, cardPrompt, liveConcertSummary, liveConcerts, seyirciBtn, sanatciBtn, footnote]);
+        card.Controls.AddRange([cardTitle, cardPrompt, liveConcertSummary, liveConcerts, seyirciBtn, sanatciBtn, asistanBtn, footnote]);
         homeLayout.Controls.AddRange([brand, title, subtitle, card]);
         var calendarLabel = new LabelControl
         {
@@ -297,11 +297,11 @@ partial class FrmGiris
             title.Size = new Size(leftWidth, twoColumns ? L(96) : L(80));
             subtitle.Location = new Point(left, title.Bottom + (twoColumns ? L(24) : L(8)));
             subtitle.Size = new Size(leftWidth, twoColumns ? L(96) : L(56));
-            // Single column: the card starts 24px under the two-line subtitle, so
+            // Single column: the card starts 16px under the two-line subtitle, so
             // its frame and "Şimdi oy ver" are never covered by the hero text.
-            var cardTop = twoColumns ? top : subtitle.Bottom + L(24);
+            var cardTop = twoColumns ? top : subtitle.Bottom + L(16);
             card.Location = new Point(twoColumns ? left + leftWidth + gap : left, cardTop);
-            card.Size = new Size(cardWidth, (int)Math.Round(504 * scale));
+            card.Size = new Size(cardWidth, (int)Math.Round(544 * scale));
             var cardContentWidth = Math.Max(0, cardWidth - (int)Math.Round(64 * scale));
             cardTitle.Size = new Size(cardContentWidth, cardTitle.Height);
             cardPrompt.Size = new Size(cardContentWidth, cardPrompt.Height);
@@ -309,6 +309,7 @@ partial class FrmGiris
             liveConcerts.Size = new Size(cardContentWidth, liveConcerts.Height);
             seyirciBtn.Size = new Size(cardContentWidth, seyirciBtn.Height);
             sanatciBtn.Size = new Size(cardContentWidth, sanatciBtn.Height);
+            asistanBtn.Size = new Size(cardContentWidth, asistanBtn.Height);
             footnote.Size = new Size(cardContentWidth, footnote.Height);
             calendarLabel.Location = new Point(left, Math.Max(cardTop + card.Height, top + (int)Math.Round(440 * scale)) + (int)Math.Round(32 * scale));
             calendarTitle.Location = new Point(left, calendarLabel.Bottom + (int)Math.Round(8 * scale));

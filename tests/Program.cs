@@ -56,7 +56,9 @@ var checks = new (string Name, Func<Task> Run)[]
     ("yarı saydam kartlar yüksek DPI ekranlarda köşe ölçüsünü ve çizgi kalınlığını ölçekler", GlassCardsScaleWithDpi),
     ("setlist AI açıklama alanı kullanılmadığında grid için yer bırakır", AiSetlistOutputStartsCollapsed),
     ("sanatçı paneli ana pencerenin içerik alanına sığacak minimum ölçü kullanır", ArtistPanelFitsMainWindow),
-    ("videolar sayfası tam genişlikte kart düzeni, arama ve sıralama kullanır", VideoPageUsesFullWidthGrid),
+    ("video bölümü kaldırıldı; asistan ana sayfada, grup başvurusu Hesabım sayfasında", VideoFeatureIsRemovedAndToolsAreMoved),
+    ("eski veritabanındaki video kayıtları silinmeden kalır ve kayıt silmeyi engellemez", OldVideoRowsSurviveRemoval),
+    ("oturum açıkken üst çubuk ve ana sayfa giriş yazısı göstermez", SignedInShellHidesSignInLabels),
     ("seyirci oylama ekranında konser adı ve detayları ayrı okunaklı hiyerarşide gösterilir", AudienceVoteScreenHasClearHierarchy),
     ("arayüzde okunmayan renkler ve tekrarlanan gezinme butonları kalmaz", UiAvoidsUnreadableColorsAndDuplicateButtons),
     ("demo seed her gruba 3 konser ve konser başına 100 bilet verir, tekrar çalışınca çoğaltmaz", DemoSeedIsCompleteAndIdempotent),
@@ -66,8 +68,8 @@ var checks = new (string Name, Func<Task> Run)[]
     ("dışa aktarılan yedek parola ile şifrelenir, yanlış parola reddedilir ve güvenli geri yüklenir", DatabaseBackupCanBeExportedSafely),
     ("şifreli yedek yalnız admin panelinde bulunur ve doğrulanmış dışa aktarmayı kullanır", BackupExportIsAvailableFromAdmin),
     ("admin panelinde ek admin ve insan kararına bağlı AI inceleme akışları vardır", AdminCanAddAdminsAndReviewAiFlags),
-    ("admin paneli video şikayet ve grup başvurusu kararlarını sunar", AdminCanReviewCommunityQueues),
-    ("seyirciye AI video başlığı, benzer şarkı ve açık onaylı video yükleme kontrolleri sunulur", AudienceAiAssistanceRequiresVideoConsent),
+    ("admin paneli grup başvurusu kararlarını sunar", AdminCanReviewCommunityQueues),
+    ("seyirciye AI benzer şarkı önerisi sunulur", AudienceGetsSimilarSongSuggestions),
     ("veritabanı dizini ortam değişkeniyle yalıtılmış test ve taşınabilir kurulum destekler", DatabaseDirectoryCanBeConfigured),
     ("uygulama gerçek başlangıç akışında şema kurup sonraki açılışta yedek alır", ApplicationStartupBacksUpBeforeReopen),
     ("depodan bilinen eski demo grup şifresi açılışta rastgele şifreyle değiştirilir", LegacyDemoPasswordIsRotated),
@@ -848,7 +850,7 @@ static Task BackendAppliesRequestProtection()
     var voteEndpoint = voteStart >= 0 && voteEnd > voteStart ? source[voteStart..voteEnd] : "";
     Assert(source.Contains("RequireRateLimiting(\"login\")", StringComparison.Ordinal) &&
            source.Contains("RequireRateLimiting(\"ticket\")", StringComparison.Ordinal) &&
-           source.Contains("isVideoUpload ? 26 * 1024 * 1024 : isCommunityVideoUpload ? 42 * 1024 * 1024 : 2 * 1024 * 1024", StringComparison.Ordinal) &&
+           source.Contains("options.Limits.MaxRequestBodySize = 2 * 1024 * 1024;", StringComparison.Ordinal) &&
            source.Contains("TicketVoteSession", StringComparison.Ordinal) && voteEndpoint.Contains("request.VoteToken", StringComparison.Ordinal) && !voteEndpoint.Contains("request.Serial", StringComparison.Ordinal) &&
            source.Contains("adminSessions.TryGetValue(token", StringComparison.Ordinal) &&
            source.Contains("KONSERSETLIST_ADMIN_PASSWORD", StringComparison.Ordinal) &&
@@ -923,10 +925,10 @@ static Task AdminCanReviewCommunityQueues()
     var adminUi = File.ReadAllText(Path.Combine(root, "UI", "FrmAdminAiInceleme.cs"));
     var client = File.ReadAllText(Path.Combine(root, "UI", "BackendApiClient.cs"));
     var backend = File.ReadAllText(Path.Combine(root, "Backend", "CommunityApi.cs"));
-    Assert(adminUi.Contains("Video şikayetleri", StringComparison.Ordinal) && adminUi.Contains("Sanatçı / grup başvuruları", StringComparison.Ordinal) &&
-           client.Contains("api/admin/community/reports", StringComparison.Ordinal) && client.Contains("api/admin/community/group-requests", StringComparison.Ordinal) &&
+    Assert(adminUi.Contains("Sanatçı / grup başvuruları", StringComparison.Ordinal) &&
+           client.Contains("api/admin/community/group-requests", StringComparison.Ordinal) &&
            backend.Contains("group-requests/{id:int}/decision", StringComparison.Ordinal),
-        "Admin insan kararıyla topluluk şikayet ve başvurularını inceleyebilmeli.");
+        "Admin insan kararıyla sanatçı / grup başvurularını inceleyebilmeli.");
     return Task.CompletedTask;
 }
 
@@ -1078,38 +1080,80 @@ static Task UiAvoidsUnreadableColorsAndDuplicateButtons()
         "Açık temada beyaz zemin üstünde beyaz başlık kalmamalıydı.");
     Assert(!Read("FrmSeyirciOylama.cs").Contains(": Color.White;", StringComparison.Ordinal) &&
            !Read("FrmSeyirciOylama.Designer.cs").Contains("Color.FromArgb(34, 37, 42)", StringComparison.Ordinal),
-        "Oylama ekranındaki seçim bilgisi ve video paneli temaya uygun okunur renkler kullanmalıydı.");
+        "Oylama ekranındaki seçim bilgisi temaya uygun okunur renkler kullanmalıydı.");
     Assert(!Read("FrmAdminPaneli.cs").Contains("Appearance.OddRow.BackColor", StringComparison.Ordinal),
         "Admin tablosu açık temada koyu satır zemini kullanmamalıydı.");
     Assert(!Read("FrmGiris.Designer.cs").Contains("watchVideosBtn", StringComparison.Ordinal) &&
-           !Read("FrmTopluluk.cs").Contains("Text = \"Geri\"", StringComparison.Ordinal) &&
            !Read("FrmUyeProfili.cs").Contains("Text = \"Geri\"", StringComparison.Ordinal) &&
            !Read("FrmAdminAiInceleme.cs").Contains("Text = \"Geri\"", StringComparison.Ordinal),
-        "Üst gezinme çubuğundaki geri/videolar butonları sayfa içinde tekrarlanmamalıydı.");
-    Assert(Read("FrmTopluluk.cs").Contains("await GrupBasvurusuAsync()", StringComparison.Ordinal),
+        "Üst gezinme çubuğundaki geri butonu sayfa içinde tekrarlanmamalıydı.");
+    Assert(Read("FrmUyeProfili.cs").Contains("new GrupBasvuruDialog()", StringComparison.Ordinal),
         "Grup başvurusu akışı üyelere bir butonla açılmalıydı.");
     return Task.CompletedTask;
 }
 
-static Task VideoPageUsesFullWidthGrid()
+static Task VideoFeatureIsRemovedAndToolsAreMoved()
 {
-    var now = new DateTime(2026, 12, 31, 12, 0, 0, DateTimeKind.Utc);
-    KonserSetlist.UI.CommunityVideo Video(int id, string title, int? concertId, string? artist, int age, int likes, int comments) =>
-        new(id, title, concertId, artist is null ? null : artist + " Gecesi", artist, "video/mp4", 1, now.AddHours(-age), likes, comments, false);
-    var videos = new[] { Video(1, "İlk şarkı", 10, "Duman", 3, 5, 0), Video(2, "Işık şovu", 20, "maNga", 1, 5, 4), Video(3, "Bis", null, null, 2, 9, 1) };
-    string Ids(string? search, int? concert, KonserSetlist.UI.VideoSiralamasi sort) => string.Join(",", KonserSetlist.UI.VideoAkisi.Suz(videos, search, concert, sort).Select(video => video.Id));
-    Assert(Ids(null, null, KonserSetlist.UI.VideoSiralamasi.EnYeni) == "2,3,1", "Varsayılan sıralama en yeni videodan başlamalıydı.");
-    Assert(Ids("", null, KonserSetlist.UI.VideoSiralamasi.EnCokBegenilen) == "3,2,1", "Eşit beğenide yeni video önde olmalıydı.");
-    Assert(Ids(" ", null, KonserSetlist.UI.VideoSiralamasi.EnCokYorumlanan) == "2,3,1", "Yorum sıralaması uygulanmalıydı.");
-    Assert(Ids("ilk DUMAN", null, KonserSetlist.UI.VideoSiralamasi.EnYeni) == "1" && Ids("ışık", null, KonserSetlist.UI.VideoSiralamasi.EnYeni) == "2",
-        "Arama başlık ve sanatçıda Türkçe harflerle büyük/küçük ayırmadan çalışmalıydı.");
-    Assert(Ids(null, 10, KonserSetlist.UI.VideoSiralamasi.EnYeni) == "1" && Ids("bis", 10, KonserSetlist.UI.VideoSiralamasi.EnYeni) == "", "Konser süzgeci aramayla birlikte uygulanmalıydı.");
-    Assert(KonserSetlist.UI.VideoAkisi.SutunSayisi(200, 24, 280) == 1 && KonserSetlist.UI.VideoAkisi.SutunSayisi(864, 24, 280) == 2 &&
-           KonserSetlist.UI.VideoAkisi.SutunSayisi(1184, 24, 280) == 3 && KonserSetlist.UI.VideoAkisi.SutunSayisi(3000, 24, 280) == 4,
-        "Sütun sayısı sayfa genişliğine uymalıydı.");
-    var page = File.ReadAllText(Path.Combine(FindProjectRoot(), "UI", "FrmTopluluk.cs"));
-    Assert(!page.Contains("BuildSidebar", StringComparison.Ordinal) && page.Contains("new VideoPaylasDialog(", StringComparison.Ordinal) && page.Contains("new KonserAsistaniDialog(", StringComparison.Ordinal),
-        "Paylaşım ve asistan yan sütun yerine kendi pencerelerinde açılmalıydı.");
+    var root = FindProjectRoot();
+    var sources = new[] { "UI", "Backend", "Business", "Entities", "Interfaces" }
+        .SelectMany(folder => Directory.GetFiles(Path.Combine(root, folder), "*.cs", SearchOption.AllDirectories))
+        .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) && !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
+    var left = sources.Where(path => File.ReadAllText(path).Contains("video", StringComparison.OrdinalIgnoreCase)).Select(Path.GetFileName).ToArray();
+    Assert(left.Length == 0, $"Video kodu veya metni kalmamalıydı: {string.Join(", ", left)}");
+    string Read(params string[] parts) => File.ReadAllText(Path.Combine([root, .. parts]));
+    var shell = Read("UI", "FrmGiris.cs");
+    Assert(Read("UI", "FrmGiris.Designer.cs").Contains("\"Konser asistanına sor\"", StringComparison.Ordinal) && shell.Contains("new KonserAsistaniDialog(session)", StringComparison.Ordinal) &&
+           shell.Contains("new FrmUyeGirisi(asistanIcin: true)", StringComparison.Ordinal),
+        "Konser asistanı ana sayfadan açılmalı, oturum yoksa önce üye girişini göstermeliydi.");
+    Assert(Read("UI", "FrmUyeProfili.cs").Contains("CommunityApiClient.GroupRequestAsync(", StringComparison.Ordinal) && Read("Backend", "CommunityApi.cs").Contains("/api/community/ai/chat", StringComparison.Ordinal),
+        "Grup başvurusu Hesabım sayfasında, asistan ucu sunucuda kalmalıydı.");
+    return Task.CompletedTask;
+}
+
+static async Task OldVideoRowsSurviveRemoval()
+{
+    await using var fixture = await Fixture.CreateAsync();
+    await using var db = fixture.NewContext();
+    Assert(!await TableExistsAsync(db, "KullaniciVideolari") && await TableExistsAsync(db, "GrupBasvurulari"), "Yeni veritabanında video tablosu oluşmamalı, başvuru tablosu oluşmalıydı.");
+    var member = new ToplulukHesabi { Eposta = "eski.uye@example.com", EpostaNorm = "ESKI.UYE@EXAMPLE.COM", SifreHash = "x" };
+    var concert = new Konser { SanatciId = fixture.ArtistId, KonserAdi = "Eski konser", Mekan = "Sahne", KonserTarihi = DateTime.Today.AddDays(5), MaxSetlistSarkiSayisi = 2 };
+    db.AddRange(member, concert);
+    await db.SaveChangesAsync();
+    // 1.3.2 ve öncesinin oluşturduğu tablolar.
+    await db.Database.ExecuteSqlRawAsync("""
+        CREATE TABLE KullaniciVideolari (
+            Id INTEGER NOT NULL CONSTRAINT PK_KullaniciVideolari PRIMARY KEY AUTOINCREMENT, BiletId INTEGER NULL, KonserId INTEGER NULL, YukleyenKullaniciId INTEGER NULL, Baslik TEXT NOT NULL,
+            CONSTRAINT FK_KullaniciVideolari_Biletler_BiletId FOREIGN KEY (BiletId) REFERENCES Biletler (Id) ON DELETE RESTRICT,
+            CONSTRAINT FK_KullaniciVideolari_Konserler_KonserId FOREIGN KEY (KonserId) REFERENCES Konserler (Id) ON DELETE SET NULL,
+            CONSTRAINT FK_KullaniciVideolari_ToplulukHesaplari_YukleyenKullaniciId FOREIGN KEY (YukleyenKullaniciId) REFERENCES ToplulukHesaplari (Id) ON DELETE SET NULL);
+        CREATE TABLE VideoYorumlari (Id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, VideoId INTEGER NOT NULL, KullaniciId INTEGER NOT NULL, Icerik TEXT NOT NULL,
+            FOREIGN KEY (VideoId) REFERENCES KullaniciVideolari(Id) ON DELETE CASCADE, FOREIGN KEY (KullaniciId) REFERENCES ToplulukHesaplari(Id) ON DELETE CASCADE);
+        """);
+    await db.Database.ExecuteSqlAsync($"INSERT INTO KullaniciVideolari (KonserId, YukleyenKullaniciId, Baslik) VALUES ({concert.Id}, {member.Id}, 'Eski kayıt')");
+    await db.Database.ExecuteSqlAsync($"INSERT INTO VideoYorumlari (VideoId, KullaniciId, Icerik) VALUES (1, {member.Id}, 'Eski yorum')");
+    foreach (var version in new[] { 13, 9, 0 })
+    {
+        await db.Database.ExecuteSqlRawAsync($"PRAGMA user_version = {version}");
+        db.EnsureSchemaUpdates();
+        Assert(await db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM KullaniciVideolari WHERE Baslik = 'Eski kayıt' AND KonserId IS NOT NULL").SingleAsync() == 1 &&
+               await db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM VideoYorumlari").SingleAsync() == 1, $"Sürüm {version} açılışında eski video ve yorum kaydı korunmalıydı.");
+    }
+    db.Konserler.Remove(concert);
+    await db.SaveChangesAsync();
+    Assert(await db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM KullaniciVideolari WHERE KonserId IS NULL").SingleAsync() == 1, "Eski video kaydı konser silmeyi engellememeli ve silinmemeliydi.");
+}
+
+static Task SignedInShellHidesSignInLabels()
+{
+    var shell = File.ReadAllText(Path.Combine(FindProjectRoot(), "UI", "FrmGiris.cs"));
+    var update = shell[shell.IndexOf("private void GirisButonunuGuncelle(", StringComparison.Ordinal)..];
+    update = update[..update.IndexOf("private async void GrupPaneliniAc(", StringComparison.Ordinal)];
+    Assert(update.Contains("_memberSession is not null || _adminSession is { GecerliMi: true } || AcikSanatciPaneli() is not null", StringComparison.Ordinal) &&
+           update.Contains("girisYapildi ? \"Hesap değiştir\" : \"Giriş\"", StringComparison.Ordinal) && update.Contains("girisYapildi ? \"Sanatçı hesabına geç\" : \"Sanatçı girişi\"", StringComparison.Ordinal),
+        "Üye, admin veya sanatçı oturumu açıkken giriş yazısı görünmemeliydi.");
+    Assert(!File.ReadAllText(Path.Combine(FindProjectRoot(), "UI", "FrmGiris.Designer.cs")).Contains("· Giriş", StringComparison.Ordinal), "Pencere başlığı da giriş yazmamalıydı.");
+    var show = shell[shell.IndexOf("private void ShowCurrentPage(", StringComparison.Ordinal)..];
+    Assert(show[..show.IndexOf("private sealed class", StringComparison.Ordinal)].Contains("GirisButonunuGuncelle();", StringComparison.Ordinal), "Düğmeler her sayfa değişiminde güncellenmeliydi.");
     return Task.CompletedTask;
 }
 
@@ -1155,7 +1199,7 @@ static Task DisabledAdminLosesSessionImmediately()
     Assert(yardimci.Contains("x.Id == session.AdminId && x.EtkinMi", StringComparison.Ordinal),
         "Yönetici oturumu her istekte hesabın hâlâ etkin olduğunu denetlemeliydi.");
     Assert(backend.Contains("AktifYoneticiId(context.HttpContext) is null ? Results.Unauthorized()", StringComparison.Ordinal) &&
-           backend.Contains("CommunityApi.Map(app, dbOptions, videoStorageDirectory, aiHttpClient, AktifYoneticiId, ", StringComparison.Ordinal),
+           backend.Contains("CommunityApi.Map(app, dbOptions, aiHttpClient, AktifYoneticiId, ", StringComparison.Ordinal),
         "Hem /api/admin hem /api/admin/community uçları aynı etkin hesap denetimini kullanmalıydı.");
     return Task.CompletedTask;
 }
@@ -1313,15 +1357,15 @@ static Task LanVotingExposesOnlyAudienceEndpoints()
     var backend = File.ReadAllText(Path.Combine(root, "Backend", "Program.cs"));
     var desktop = File.ReadAllText(Path.Combine(root, "Program.cs"));
     var allowStart = backend.IndexOf("static bool SeyirciAgYoluIzinli", StringComparison.Ordinal);
-    var allowEnd = backend.IndexOf("static bool VideoBiletGecerli", allowStart, StringComparison.Ordinal);
+    var allowEnd = backend.IndexOf("static bool BiletGecerli", allowStart, StringComparison.Ordinal);
     var allowList = allowStart >= 0 && allowEnd > allowStart ? backend[allowStart..allowEnd] : "";
     Assert(backend.Contains("KONSERSETLIST_SEYIRCI_AGI", StringComparison.Ordinal) &&
            backend.Contains("!IPAddress.IsLoopback(remote) && !SeyirciAgYoluIzinli(context.Request)", StringComparison.Ordinal),
         "Yerel ağ modunda bilgisayar dışından gelen istekler süzülmeliydi.");
     Assert(allowList.Contains("/api/tickets/validate", StringComparison.Ordinal) && allowList.Contains("/api/votes", StringComparison.Ordinal) &&
            !allowList.Contains("/api/admin", StringComparison.Ordinal) && !allowList.Contains("/api/artist", StringComparison.Ordinal) &&
-           !allowList.Contains("/api/community", StringComparison.Ordinal) && !allowList.Contains("/api/tickets/videos", StringComparison.Ordinal),
-        "Yerel ağa yalnız seyirci oylama uçları açılmalıydı; admin, sanatçı, topluluk ve video uçları kapalı kalmalıydı.");
+           !allowList.Contains("/api/community", StringComparison.Ordinal) && !allowList.Contains("/api/tickets/ai", StringComparison.Ordinal),
+        "Yerel ağa yalnız seyirci oylama uçları açılmalıydı; admin, sanatçı, topluluk ve AI uçları kapalı kalmalıydı.");
     Assert(backend.Contains("request.ConcertId is int requestedConcertId && ticket.KonserId != requestedConcertId", StringComparison.Ordinal),
         "QR'daki konser ile bilet konseri uyuşmazsa doğrulama reddedilmeliydi.");
     Assert(desktop.Contains("start.Environment[\"KONSERSETLIST_SEYIRCI_AGI\"] = \"1\"", StringComparison.Ordinal) &&
@@ -1683,21 +1727,20 @@ static Task AdminCanAddAdminsAndReviewAiFlags()
     Assert(accountUi.Contains("AdminHesabiOlusturAsync", StringComparison.Ordinal) && accountUi.Contains("AdminlariGetirAsync", StringComparison.Ordinal) &&
            accountUi.Contains("ToplulukUyeleriniGetirAsync", StringComparison.Ordinal) && accountUi.Contains("ToplulukUyesiniSanatciyaAtaAsync", StringComparison.Ordinal) &&
            accountUi.Contains("GrupBasvurusuKarariVerAsync", StringComparison.Ordinal), "Adminler, kayıtlı e-postalar, sanatçı ataması ve başvurular genel hesap yönetiminden yönetilebilmeli.");
-    Assert(review.Contains("DecideVideoAsync", StringComparison.Ordinal) && review.Contains("insan admin", StringComparison.Ordinal) && review.Contains("AnalyzeVotesAsync", StringComparison.Ordinal), "AI bulguları insan inceleme/kararı ve oy örüntüsü sayfasında bulunmalıydı.");
-    Assert(client.Contains("AdminHesabiOlusturAsync", StringComparison.Ordinal) && api.Contains("admin.MapPost(\"/admins\"", StringComparison.Ordinal) && api.Contains("admin.MapPost(\"/videos/{id:int}/decision\"", StringComparison.Ordinal) &&
+    Assert(review.Contains("DecideGroupRequestAsync", StringComparison.Ordinal) && review.Contains("insan admin", StringComparison.Ordinal) && review.Contains("AnalyzeVotesAsync", StringComparison.Ordinal), "AI bulguları insan inceleme/kararı ve oy örüntüsü sayfasında bulunmalıydı.");
+    Assert(client.Contains("AdminHesabiOlusturAsync", StringComparison.Ordinal) && api.Contains("admin.MapPost(\"/admins\"", StringComparison.Ordinal) &&
            api.Contains("admin.MapGet(\"/community/members\"", StringComparison.Ordinal) && api.Contains("admin.MapPut(\"/community/members/{id:int}/artist\"", StringComparison.Ordinal) &&
            api.Contains("member.EpostaNorm != artist.EpostaNorm", StringComparison.Ordinal), "Admin yönetimi ve e-posta eşleşmeli sanatçı ataması backend tarafından doğrulanmalıydı.");
     return Task.CompletedTask;
 }
 
-static Task AudienceAiAssistanceRequiresVideoConsent()
+static Task AudienceGetsSimilarSongSuggestions()
 {
-    var uiDirectory = Path.Combine(FindProjectRoot(), "UI");
-    var audience = File.ReadAllText(Path.Combine(uiDirectory, "FrmSeyirciOylama.cs"));
-    var designer = File.ReadAllText(Path.Combine(uiDirectory, "FrmSeyirciOylama.Designer.cs"));
-    var api = File.ReadAllText(Path.Combine(FindProjectRoot(), "Backend", "Program.cs"));
-    Assert(audience.Contains("VideoBasligiOnerAsync", StringComparison.Ordinal) && audience.Contains("BenzerSarkiOnerAsync", StringComparison.Ordinal) && audience.Contains("VideoYukleAsync", StringComparison.Ordinal), "Seyirci AI yardımcı akışları görünür ve bağlı olmalıydı.");
-    Assert(designer.Contains("AI'a gönderilmesini onaylıyorum", StringComparison.Ordinal) && audience.Contains("if (!_videoConsent!.Checked)", StringComparison.Ordinal) && api.Contains("if (!consent)", StringComparison.Ordinal), "Video aktarımı kullanıcı arayüzünde ve backend'de açık onay gerektirmeliydi.");
+    var root = FindProjectRoot();
+    var audience = File.ReadAllText(Path.Combine(root, "UI", "FrmSeyirciOylama.cs"));
+    var api = File.ReadAllText(Path.Combine(root, "Backend", "Program.cs"));
+    Assert(audience.Contains("_songAi!.Click += async (_, _) => await BenzerSarkiOnerAsync();", StringComparison.Ordinal) && api.Contains("/api/tickets/ai/song-suggestions", StringComparison.Ordinal),
+        "Seyirci benzer şarkı önerisi görünür ve bağlı olmalıydı.");
     return Task.CompletedTask;
 }
 
@@ -2411,7 +2454,7 @@ static async Task SchemaMigrationVersionIsTrackedAndIdempotent()
     await using var fixture = await Fixture.CreateAsync();
     await using var db = fixture.NewContext();
     Assert(await GetDatabaseSchemaVersionAsync(db) == 13, "İlk şema yükseltmesi sürüm 13 olarak kaydedilmeliydi.");
-    Assert(await TableExistsAsync(db, "AdminHesaplari") && await TableExistsAsync(db, "KullaniciVideolari"), "Admin hesap ve video inceleme tabloları şema yükseltmesiyle oluşturulmalıydı.");
+    Assert(await TableExistsAsync(db, "AdminHesaplari") && await TableExistsAsync(db, "GrupBasvurulari"), "Admin hesap ve grup başvurusu tabloları şema yükseltmesiyle oluşturulmalıydı.");
     var columnsBefore = await GetTableColumnsAsync(db, "Sanatcilar");
     await db.Database.ExecuteSqlRawAsync("PRAGMA user_version = 0");
     db.EnsureSchemaUpdates();
@@ -2793,25 +2836,23 @@ static async Task ModerationAgentOnlyProposes()
 {
     var source = new FakeModerationSource();
     var model = new ScriptedAgentModel(
-        [("bekleyen_videolari_listele", "{}"), ("acik_sikayetleri_listele", "{}"), ("bekleyen_basvurulari_listele", "{}")],
-        [("video_karari_oner", """{"video_id":7,"karar":"reddet","oncelik":"yuksek","gerekce":"AI yüksek risk ve açık şikayet var."}"""),
-         ("video_karari_oner", """{"video_id":999,"karar":"onayla","oncelik":"dusuk","gerekce":"Uydurma"}"""),
-         ("sikayet_karari_oner", """{"sikayet_id":3,"videoyu_kaldir":true,"oncelik":"yuksek","gerekce":"Şikayet haklı görünüyor."}"""),
-         ("basvuru_karari_oner", """{"basvuru_id":5,"onayla":false,"oncelik":"orta","gerekce":"Aynı adlı grup kayıtlı."}""")],
-        [("video_karari_oner", """{"video_id":7,"karar":"reddet","oncelik":"orta","gerekce":"İkinci kez değerlendirildi."}""")]);
-    model.FinalText = "Özet: 1 video, 1 şikayet, 1 başvuru incelendi.";
+        [("bekleyen_basvurulari_listele", "{}")],
+        [("basvuru_karari_oner", """{"basvuru_id":5,"onayla":true,"oncelik":"dusuk","gerekce":"İlk bakışta uygun."}"""),
+         ("basvuru_karari_oner", """{"basvuru_id":999,"onayla":true,"oncelik":"dusuk","gerekce":"Uydurma"}"""),
+         ("basvuru_karari_oner", """{"basvuru_id":6,"onayla":true,"oncelik":"yuksek","gerekce":"Açıklama yeterli."}""")],
+        [("basvuru_karari_oner", """{"basvuru_id":5,"onayla":false,"oncelik":"orta","gerekce":"Aynı adlı grup kayıtlı."}""")]);
+    model.FinalText = "Özet: 2 başvuru incelendi.";
     var agent = new KonserSetlist.Business.Ajanlar.ModerasyonAjani(model, source);
     var result = await agent.CalistirAsync("Kuyrukları incele.");
     Assert(result.Tamamlandi && result.Rapor.Contains("Özet", StringComparison.Ordinal), "Ajan son raporla tamamlanmalıydı.");
-    Assert(result.Oneriler.Count == 3, $"Üç geçerli öneri beklenirken {result.Oneriler.Count} geldi.");
-    var video = result.Oneriler.Single(x => x.Kuyruk == KonserSetlist.Business.Ajanlar.ModerasyonKuyrugu.Video);
-    Assert(video.HedefId == 7 && video.Eylem == KonserSetlist.Business.Ajanlar.ModerasyonEylemi.VideoyuReddet && video.Oncelik == "Orta",
-        "Aynı videoya gelen ikinci öneri ilkinin yerini almalıydı.");
-    Assert(result.Oneriler.Any(x => x.Eylem == KonserSetlist.Business.Ajanlar.ModerasyonEylemi.SikayetIleVideoyuKaldir && x.HedefId == 3), "Şikayet önerisi kaydedilmeliydi.");
-    Assert(result.Oneriler.Any(x => x.Eylem == KonserSetlist.Business.Ajanlar.ModerasyonEylemi.BasvuruyuReddet && x.HedefId == 5), "Başvuru önerisi kaydedilmeliydi.");
+    Assert(result.Oneriler.Count == 2, $"İki geçerli öneri beklenirken {result.Oneriler.Count} geldi.");
+    var basvuru = result.Oneriler.Single(x => x.HedefId == 5);
+    Assert(basvuru.Eylem == KonserSetlist.Business.Ajanlar.ModerasyonEylemi.BasvuruyuReddet && basvuru.Oncelik == "Orta",
+        "Aynı başvuruya gelen ikinci öneri ilkinin yerini almalıydı.");
+    Assert(result.Oneriler.Any(x => x.Eylem == KonserSetlist.Business.Ajanlar.ModerasyonEylemi.BasvuruyuOnayla && x.HedefId == 6), "Onay önerisi kaydedilmeliydi.");
     Assert(result.Oneriler.All(x => x.HedefId != 999), "Uydurma kimlik öneriye dönüşmemeliydi.");
     Assert(model.SeenResults.Any(r => r.Contains("999", StringComparison.Ordinal) && r.Contains("hata", StringComparison.Ordinal)), "Geçersiz kimlik hatası modele geri verilmeliydi.");
-    Assert(source.Calls == 3, "Her kuyruk bir kez okunmalı, sonra önbellekten kullanılmalıydı.");
+    Assert(source.Calls == 1, "Başvuru kuyruğu bir kez okunmalı, sonra önbellekten kullanılmalıydı.");
 }
 
 static async Task SetlistAgentValidatesDraft()
@@ -2841,7 +2882,7 @@ static async Task SetlistAgentValidatesDraft()
 
 static async Task AgentStopsAtStepLimitAndReportsErrors()
 {
-    var looping = new ScriptedAgentModel(Enumerable.Range(0, 30).Select(_ => new[] { ("bekleyen_videolari_listele", "{}") }).ToArray());
+    var looping = new ScriptedAgentModel(Enumerable.Range(0, 30).Select(_ => new[] { ("bekleyen_basvurulari_listele", "{}") }).ToArray());
     var result = await new KonserSetlist.Business.Ajanlar.ModerasyonAjani(looping, new FakeModerationSource()).CalistirAsync("Döngü");
     Assert(!result.Tamamlandi && result.Rapor.Contains("adım sınırına", StringComparison.Ordinal) && looping.Steps == 12, "Ajan 12 adımda durmalıydı.");
 
@@ -2865,7 +2906,7 @@ static async Task GeminiAgentEchoesThoughtSignature()
         key = request.Headers.TryGetValues("x-goog-api-key", out var values) ? values.Single() : null;
         bodies.Add(request.Content!.ReadAsStringAsync().GetAwaiter().GetResult());
         return bodies.Count == 1
-            ? JsonResponse(HttpStatusCode.OK, """{"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"name":"bekleyen_videolari_listele","args":{},"id":"c1"},"thoughtSignature":"SIG-A"}]}}]}""")
+            ? JsonResponse(HttpStatusCode.OK, """{"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"name":"bekleyen_basvurulari_listele","args":{},"id":"c1"},"thoughtSignature":"SIG-A"}]}}]}""")
             : JsonResponse(HttpStatusCode.OK, """{"candidates":[{"content":{"role":"model","parts":[{"text":"Rapor hazır."}]}}]}""");
     });
     using var http = new HttpClient(handler);
@@ -2874,14 +2915,14 @@ static async Task GeminiAgentEchoesThoughtSignature()
     Assert(result.Tamamlandi && result.Rapor == "Rapor hazır.", "İkinci adımda metin rapor olarak dönmeliydi.");
     Assert(bodies.Count == 2, "İki model isteği beklenirdi.");
     using var first = JsonDocument.Parse(bodies[0]);
-    Assert(first.RootElement.GetProperty("tools")[0].GetProperty("functionDeclarations").GetArrayLength() == 6, "Altı araç bildirilmeliydi.");
+    Assert(first.RootElement.GetProperty("tools")[0].GetProperty("functionDeclarations").GetArrayLength() == 2, "İki araç bildirilmeliydi.");
     Assert(first.RootElement.TryGetProperty("systemInstruction", out _), "Sistem talimatı gönderilmeliydi.");
     using var second = JsonDocument.Parse(bodies[1]);
     var contents = second.RootElement.GetProperty("contents");
     Assert(contents.GetArrayLength() == 3, "Görev, model çağrısı ve araç sonucu sırayla gönderilmeliydi.");
     Assert(contents[1].GetProperty("parts")[0].GetProperty("thoughtSignature").GetString() == "SIG-A", "thoughtSignature olduğu gibi geri gönderilmeliydi.");
     var response = contents[2].GetProperty("parts")[0].GetProperty("functionResponse");
-    Assert(contents[2].GetProperty("role").GetString() == "user" && response.GetProperty("name").GetString() == "bekleyen_videolari_listele" && response.GetProperty("id").GetString() == "c1",
+    Assert(contents[2].GetProperty("role").GetString() == "user" && response.GetProperty("name").GetString() == "bekleyen_basvurulari_listele" && response.GetProperty("id").GetString() == "c1",
         "Araç sonucu çağrının adı ve kimliğiyle kullanıcı turunda gönderilmeliydi.");
     Assert(key == "agent-secret" && urls.All(u => u is not null && !u.ToString().Contains("secret", StringComparison.Ordinal)), "Anahtar yalnız başlıkta taşınmalıydı.");
 }
@@ -2902,25 +2943,15 @@ static async Task ModerationDataSourceHidesPersonalData()
         var member = new ToplulukHesabi { Eposta = "gizli.uye@example.com", EpostaNorm = "gizli.uye@example.com", SifreHash = "x" };
         db.ToplulukHesaplari.Add(member);
         await db.SaveChangesAsync();
-        var pending = new KullaniciVideosu { Baslik = "Bekleyen", KonserId = fixture.ConcertId, AiRiskSeviyesi = VideoRiskSeviyesi.Yuksek, AiGerekce = "Risk" };
-        var approved = new KullaniciVideosu { Baslik = "Onaylı", KonserId = fixture.ConcertId, IncelemeDurumu = VideoIncelemeDurumu.Onaylandi };
-        db.KullaniciVideolari.AddRange(pending, approved);
-        await db.SaveChangesAsync();
-        db.VideoSikayetleri.AddRange(new VideoSikayeti { VideoId = pending.Id, KullaniciId = member.Id, Neden = "Uygunsuz" },
-            new VideoSikayeti { VideoId = approved.Id, KullaniciId = member.Id, Neden = "Eski", IncelendiMi = true });
         db.GrupBasvurulari.AddRange(new GrupBasvurusu { KullaniciId = member.Id, GrupAdi = "Test grup", Tur = "Rock", Mesaj = "Merhaba" },
             new GrupBasvurusu { KullaniciId = member.Id, GrupAdi = "Kapalı", Durum = "Reddedildi" });
         await db.SaveChangesAsync();
     }
     await using var read = fixture.NewContext();
     var source = new EfModerasyonVeriKaynagi(read);
-    var videos = await source.BekleyenVideolarAsync(CancellationToken.None);
-    var reports = await source.AcikSikayetlerAsync(CancellationToken.None);
     var requests = await source.BekleyenBasvurularAsync(CancellationToken.None);
-    Assert(videos.Count == 1 && videos[0].Baslik == "Bekleyen" && videos[0].AcikSikayetSayisi == 1 && videos[0].Sanatci == "Test grup", "Yalnız bekleyen video ve açık şikayet sayısı gelmeliydi.");
-    Assert(reports.Count == 1 && reports[0].VideoBasligi == "Bekleyen", "Yalnız açık şikayet gelmeliydi.");
     Assert(requests.Count == 1 && requests[0].AyniAdliGrupVar, "Yalnız bekleyen başvuru gelmeli ve aynı adlı grup işaretlenmeliydi.");
-    var json = JsonSerializer.Serialize(new { videos, reports, requests });
+    var json = JsonSerializer.Serialize(new { requests });
     Assert(!json.Contains("gizli.uye", StringComparison.OrdinalIgnoreCase), "Ajan verisi e-posta içermemeliydi.");
 }
 
@@ -3051,7 +3082,7 @@ static Task FirstConcertGridAndShortNoteAreHandled()
 {
     var ui = Path.Combine(FindProjectRoot(), "UI");
     Assert(File.ReadAllText(Path.Combine(ui, "FrmSanatciPaneli.cs")).Contains("is null) view.PopulateColumns();", StringComparison.Ordinal), "İlk konserde eksik setlist sütunları oluşturulmalıydı.");
-    Assert(File.ReadAllText(Path.Combine(ui, "FrmTopluluk.cs")).Contains("Yöneticiye not en az 10 karakter olmalı.", StringComparison.Ordinal), "Kısa başvuru notu sessizce kapanmamalıydı.");
+    Assert(File.ReadAllText(Path.Combine(ui, "GrupBasvuruDialog.cs")).Contains("Yöneticiye not en az 10 karakter olmalı.", StringComparison.Ordinal), "Kısa başvuru notu sessizce kapanmamalıydı.");
     return Task.CompletedTask;
 }
 
@@ -3061,8 +3092,8 @@ static Task SwitchingAccountEndsAdminSession()
     var shell = File.ReadAllText(Path.Combine(ui, "FrmGiris.cs"));
     var navigate = shell[shell.IndexOf("private void NavigateToPage(", StringComparison.Ordinal)..];
     navigate = navigate[..navigate.IndexOf("private void AnaSayfayaDon(", StringComparison.Ordinal)];
-    Assert(navigate.Contains("FrmTopluluk { UyeGirisiYapildi: true } or FrmSanatciPaneli or FrmSeyirciOylama) OncekiAdminOturumunuBitir();", StringComparison.Ordinal),
-        "Üye, sanatçı veya seyirci girişi önceki admin oturumunu bitirmeliydi.");
+    Assert(navigate.Contains("page is FrmSanatciPaneli or FrmSeyirciOylama) OncekiAdminOturumunuBitir();", StringComparison.Ordinal),
+        "Sanatçı veya seyirci girişi önceki admin oturumunu bitirmeliydi.");
     var end = shell[shell.IndexOf("private void OncekiAdminOturumunuBitir(", StringComparison.Ordinal)..];
     Assert(end.Contains("SetAdminSession(null);", StringComparison.Ordinal) && end.Contains("FrmAdminPaneli or FrmAdminHesapYonetimi or FrmAdminAiInceleme", StringComparison.Ordinal) &&
            end.Contains("YoneticiOturumunuKapatAsync(session)", StringComparison.Ordinal),
@@ -3077,12 +3108,12 @@ static Task MemberSessionOpensOwnGroup()
     var api = Read("Backend", "CommunityApi.cs");
     var start = api.IndexOf("/api/members/artist-session", StringComparison.Ordinal);
     Assert(start > 0, "Üyenin grup oturumu ucu bulunmalıydı.");
-    var endpoint = api[start..api.IndexOf("/api/community/videos", start, StringComparison.Ordinal)];
+    var endpoint = api[start..api.IndexOf("/api/group-requests", start, StringComparison.Ordinal)];
     Assert(endpoint.Contains("AddEndpointFilter(MemberAuth)", StringComparison.Ordinal) && endpoint.Contains("x.Id == memberId && x.EtkinMi && x.Rol == \"Sanatci\"", StringComparison.Ordinal),
         "Grup oturumu yalnız giriş yapmış üyenin kendi bağlı grubuna açılmalıydı.");
     var shell = Read("UI", "FrmGiris.cs");
-    Assert(shell.Contains("\"Hesabım\"", StringComparison.Ordinal) && shell.Contains("new FrmTopluluk(AktifUyeOturumu())", StringComparison.Ordinal) && shell.Contains("GrupOturumuAcAsync(session)", StringComparison.Ordinal),
-        "Giriş yapan üye üst çubukta hesabını görmeli, videolarda oturumu korunmalı ve grubuna geçebilmeliydi.");
+    Assert(shell.Contains("\"Hesabım\"", StringComparison.Ordinal) && shell.Contains("AktifUyeOturumu() is { } session ? new FrmUyeProfili(session)", StringComparison.Ordinal) && shell.Contains("GrupOturumuAcAsync(session)", StringComparison.Ordinal),
+        "Giriş yapan üye üst çubukta hesabını görmeli ve grubuna geçebilmeliydi.");
     var complete = shell[shell.IndexOf("private void UyeGirisiniTamamla(", StringComparison.Ordinal)..];
     complete = complete[..complete.IndexOf("private void AdminOturumunuKapat(", StringComparison.Ordinal)];
     Assert(complete.Contains("OncekiAdminOturumunuBitir();", StringComparison.Ordinal) && complete.Contains("AnaSayfayaDon();", StringComparison.Ordinal) && shell.Contains("Grubum: ", StringComparison.Ordinal),
@@ -3409,21 +3440,11 @@ static class LegacyMachineDpapi
 sealed class FakeModerationSource : KonserSetlist.Business.Ajanlar.IModerasyonVeriKaynagi
 {
     public int Calls { get; private set; }
-    public Task<IReadOnlyList<KonserSetlist.Business.Ajanlar.ModerasyonVideoOzeti>> BekleyenVideolarAsync(CancellationToken ct)
-    {
-        Calls++;
-        return Task.FromResult<IReadOnlyList<KonserSetlist.Business.Ajanlar.ModerasyonVideoOzeti>>(
-            [new(7, "Sahne önü", "Test konseri", "Test grup", "Yuksek", "Şiddet içerebilir", DateTime.UtcNow, 1)]);
-    }
-    public Task<IReadOnlyList<KonserSetlist.Business.Ajanlar.ModerasyonSikayetOzeti>> AcikSikayetlerAsync(CancellationToken ct)
-    {
-        Calls++;
-        return Task.FromResult<IReadOnlyList<KonserSetlist.Business.Ajanlar.ModerasyonSikayetOzeti>>([new(3, 7, "Sahne önü", "Bekliyor", "Uygunsuz", DateTime.UtcNow)]);
-    }
     public Task<IReadOnlyList<KonserSetlist.Business.Ajanlar.ModerasyonBasvuruOzeti>> BekleyenBasvurularAsync(CancellationToken ct)
     {
         Calls++;
-        return Task.FromResult<IReadOnlyList<KonserSetlist.Business.Ajanlar.ModerasyonBasvuruOzeti>>([new(5, "Test grup", "Rock", "Merhaba", DateTime.UtcNow, true)]);
+        return Task.FromResult<IReadOnlyList<KonserSetlist.Business.Ajanlar.ModerasyonBasvuruOzeti>>(
+            [new(5, "Test grup", "Rock", "Merhaba", DateTime.UtcNow, true), new(6, "Yeni grup", "Pop", "Küçük salonlarda çalıyoruz.", DateTime.UtcNow, false)]);
     }
 }
 

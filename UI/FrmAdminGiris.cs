@@ -38,7 +38,7 @@ public sealed class FrmAdminGiris : XtraForm
         Controls.Add(backdrop);
         var eyebrow = SayfaDuzeni.UstEtiket("Yönetim");
         var heroTitle = SayfaDuzeni.Baslik("Admin merkezi", SayfaDuzeni.GorunumYazisi);
-        var heroInfo = SayfaDuzeni.Aciklama("Grup hesaplarını, videoları ve oylama hareketlerini tek yerden yönet. Uzak bağlantılarda HTTPS kullanılır.", SayfaDuzeni.GirisYazisi);
+        var heroInfo = SayfaDuzeni.Aciklama("Grup hesaplarını, başvuruları ve oylama hareketlerini tek yerden yönet. Uzak bağlantılarda HTTPS kullanılır.", SayfaDuzeni.GirisYazisi);
         var card = new GlassCardPanel { UseAccentFrame = true, Size = new Size(SayfaDuzeni.KimlikKartGenisligi, 400) };
         _email = new TextEdit();
         _email.Properties.NullValuePrompt = "admin@local";

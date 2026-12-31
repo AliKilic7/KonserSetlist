@@ -6,7 +6,6 @@
     <PackageReference Include="DevExpress.Win.Reporting" Version="25.2.3" />
   </ItemGroup>
   <ItemGroup>
-    <None Update="Assets\concert-background.jpg" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\brand-wordmark.png" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\brand-emblem.png" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\brand-emblem.ico" CopyToOutputDirectory="PreserveNewest" />

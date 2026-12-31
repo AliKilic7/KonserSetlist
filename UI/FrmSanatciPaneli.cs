@@ -352,7 +352,7 @@ public partial class FrmSanatciPaneli : XtraForm
                 if (XtraMessageBox.Show(
                         "Telefonla oylama için bu bilgisayar, bağlı olduğu Wi-Fi ağındaki cihazlara yalnız oy sayfasını açacak. " +
                         "Bağlantı şifresiz (HTTP) olduğu için bunu yalnız güvendiğiniz bir ağda yapın: ev, konser mekânı veya kendi telefonunuzun hotspot'u. " +
-                        "Kafe, otel gibi herkese açık ağlarda açmayın.\n\nYönetici, sanatçı ve video işlemleri ağa açılmaz. Uygulama kapanınca oy sayfası da kapanır.\n\nTelefonla oylama açılsın mı?",
+                        "Kafe, otel gibi herkese açık ağlarda açmayın.\n\nYönetici, sanatçı ve üye işlemleri ağa açılmaz. Uygulama kapanınca oy sayfası da kapanır.\n\nTelefonla oylama açılsın mı?",
                         "Telefonla oylamayı aç",
                         System.Windows.Forms.MessageBoxButtons.YesNo,
                         System.Windows.Forms.MessageBoxIcon.Warning) != System.Windows.Forms.DialogResult.Yes)

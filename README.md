@@ -1,6 +1,6 @@
 # Çal Bakalım
 
-Çal Bakalım, konser seyircisinin biletini doğrulayıp repertuvardan şarkı seçtiği; sanatçının oyları izleyip konser setlistini yönettiği bir .NET masaüstü projesidir. Projede ayrıca topluluk videoları, admin inceleme ekranları ve AI destekli yardımcılar için ASP.NET Core API bulunur.
+Çal Bakalım, konser seyircisinin biletini doğrulayıp repertuvardan şarkı seçtiği; sanatçının oyları izleyip konser setlistini yönettiği bir .NET masaüstü projesidir. Projede ayrıca üye hesapları, admin inceleme ekranları ve AI destekli yardımcılar için ASP.NET Core API bulunur.
 
 > **Dağıtım durumu:** Bu sürüm geliştirme ve sunum içindir. Oy, repertuvar ve bazı sanatçı işlemleri hâlâ masaüstü uygulamasındaki SQLite veritabanına bağlıdır. Çok bilgisayarlı canlı hizmete çıkmadan önce tüm veri işlemlerinin merkezi API'ye taşınması ve üretim altyapısının kurulması gerekir. Ayrıntılar için [canlıya geçiş notlarına](PRODUCT_REVIEW.md) ve [API belgelerine](Backend/README.md) bakın.
 
@@ -18,10 +18,10 @@ YMH219 Nesne Tabanlı Programlama dönem projesi raporu (kapak, plan, UML ve ER 
 - **Telefonla oylama (QR):** Sanatçı panelindeki **Telefonla oylama QR** düğmesi seçili konserin QR kodunu gösterir. Seyirci kodu okutup biletindeki seri numarasını telefonda girer; masaüstü oylaması aynen çalışmaya devam eder.
 - **Sanatçı paneli:** Repertuvar ve konser yönetimi, oy sırasına göre setlist, eşit oy tercihi, şarkı eleme, setlist kesinleştirme ve PDF/Excel dışa aktarımı.
 - **Bilet aktarımı:** Yetkili bilet sağlayıcısından alınan CSV dosyasını konserle eşleştirme, önizleme, iptal/iade listesi ve işlem geçmişi. CSV aktarımı sağlayıcıda satış veya iptal doğrulaması yapmaz.
-- **Admin paneli:** Admin hesabı ve grup oluşturma, admin AI özeti, şifreli veritabanı yedeği, video moderasyonu, video şikayetleri ve grup başvurularında insan kararı.
-- **Topluluk:** Üye e-posta/parola hesabı, onaylı konser video akışı, beğeni, yorum, şikayet ve grup başvurusu. Video yüklemek için bilet seri numarası gerekmez.
-- **AI yardımcıları:** Setlist sahne sırası, cover ve benzer şarkı önerileri, video başlığı, konser sohbet asistanı ve videolar için yardımcı güvenlik incelemesi. AI önerileri admin veya sanatçı kararının yerini almaz.
-- **AI ajanları:** Araç kullanan, çok adımlı iki Gemini ajanı vardır (`Business/Ajanlar`). *Moderasyon ajanı* (Admin → AI ve içerik incelemesi → Moderasyon ajanı) bekleyen videoları, açık şikayetleri ve sanatçı / grup başvurularını kendisi okuyup her kayıt için öncelikli bir karar önerisi hazırlar. *Setlist ajanı* (Sanatçı paneli → Setlist ajanı) konser limitini, oyları, repertuvarı ve süreyi araçlarla okuyup sahne sırasıyla bir setlist taslağı önerir; limit aşımı veya sanatçının çıkardığı şarkı gibi hataları araçtan geri alıp kendisi düzeltir. Ajanlar hiçbir kaydı değiştirmez: öneriler yalnız admin veya sanatçı onaylayınca uygulanır. Ortak döngü `YapayZekaAjani<TOneri>` soyut sınıfındadır; model `IAjanModeli` arayüzüyle soyutlanır (gerçek: `GeminiAjanModeli`, testlerde senaryolu sahte model).
+- **Admin paneli:** Admin hesabı ve grup oluşturma, admin AI özeti, şifreli veritabanı yedeği ve grup başvurularında insan kararı.
+- **Üye hesabı:** E-posta/parola ile üyelik; ana sayfadan konser asistanı, **Hesabım** sayfasından sanatçı / grup başvurusu.
+- **AI yardımcıları:** Setlist sahne sırası, cover ve benzer şarkı önerileri ve konser asistanı. AI önerileri admin veya sanatçı kararının yerini almaz.
+- **AI ajanları:** Araç kullanan, çok adımlı iki Gemini ajanı vardır (`Business/Ajanlar`). *Moderasyon ajanı* (Admin → AI ve başvuru incelemesi → Moderasyon ajanı) bekleyen sanatçı / grup başvurularını kendisi okuyup her başvuru için öncelikli bir karar önerisi hazırlar. *Setlist ajanı* (Sanatçı paneli → Setlist ajanı) konser limitini, oyları, repertuvarı ve süreyi araçlarla okuyup sahne sırasıyla bir setlist taslağı önerir; limit aşımı veya sanatçının çıkardığı şarkı gibi hataları araçtan geri alıp kendisi düzeltir. Ajanlar hiçbir kaydı değiştirmez: öneriler yalnız admin veya sanatçı onaylayınca uygulanır. Ortak döngü `YapayZekaAjani<TOneri>` soyut sınıfındadır; model `IAjanModeli` arayüzüyle soyutlanır (gerçek: `GeminiAjanModeli`, testlerde senaryolu sahte model).
 - **Görünüm:** Açık tema ve antrasit yüzey/kırmızı vurgulu koyu tema; tercih yerel Windows kullanıcı profilinde saklanır.
 
 ## Teknoloji ve yapı
@@ -127,7 +127,7 @@ dotnet publish CalBakalim.csproj -p:PublishProfile=CalBakalim-win-x64
 
 ## Telefonla QR oylaması (yerel ağ)
 
-Masaüstü uygulaması yerel API'yi her açılışta yalnız bu bilgisayara (`127.0.0.1:5147`) açar. Sanatçı panelinde **Telefonla oylama** seçildiğinde uyarı gösterilir; sanatçı onaylarsa bilgisayarın yerel ağ adresinde, yalnız o oturum için ayrı bir seyirci sunucusu (`5148` portu) açılır ve uygulama kapanınca kapanır. `KONSERSETLIST_SEYIRCI_AGI=0` bu seçeneği tamamen kapatır. Bilgisayar dışından gelen isteklere yalnız `/oy/` sayfası, `POST /api/tickets/validate` ve `POST /api/votes` açıktır; admin, sanatçı, topluluk ve video uçları yalnız bu bilgisayardan kullanılabilir. QR kodu sadece `http://<bilgisayarın-yerel-IP'si>:5148/oy/?konser=<id>` adresini taşır; bilet seri numarası veya oy yetkisi içermez. Oy kuralları (tek kullanımlık 10 dakikalık belirteç, konser limiti, oylama saatleri, bilet başına tek oy) masaüstüyle aynı iş katmanından geçer.
+Masaüstü uygulaması yerel API'yi her açılışta yalnız bu bilgisayara (`127.0.0.1:5147`) açar. Sanatçı panelinde **Telefonla oylama** seçildiğinde uyarı gösterilir; sanatçı onaylarsa bilgisayarın yerel ağ adresinde, yalnız o oturum için ayrı bir seyirci sunucusu (`5148` portu) açılır ve uygulama kapanınca kapanır. `KONSERSETLIST_SEYIRCI_AGI=0` bu seçeneği tamamen kapatır. Bilgisayar dışından gelen isteklere yalnız `/oy/` sayfası, `POST /api/tickets/validate` ve `POST /api/votes` açıktır; admin, sanatçı ve üye uçları yalnız bu bilgisayardan kullanılabilir. QR kodu sadece `http://<bilgisayarın-yerel-IP'si>:5148/oy/?konser=<id>` adresini taşır; bilet seri numarası veya oy yetkisi içermez. Oy kuralları (tek kullanımlık 10 dakikalık belirteç, konser limiti, oylama saatleri, bilet başına tek oy) masaüstüyle aynı iş katmanından geçer.
 
 Sunum/demo kontrol listesi:
 
@@ -163,7 +163,6 @@ $env:KONSERSETLIST_API_BASE_URL = "https://api.ornekalanadi.com/"
 | `KONSERSETLIST_ADMIN_EMAIL` | İlk admin hesabı |
 | `KONSERSETLIST_ADMIN_PASSWORD` | İlk admin parolası; üretimde en az 16 karakter |
 | `KONSERSETLIST_DATA_DIRECTORY` | API SQLite ve yedek dizini |
-| `KONSERSETLIST_VIDEO_DIRECTORY` | Video dosyaları için özel depolama dizini |
 | `KONSERSETLIST_TRUSTED_PROXIES` | Forwarded IP başlıklarına güvenilecek proxy IP'leri |
 | `GEMINI_API_KEY` | Gemini anahtarı; sadece API sunucusunda |
 | `GEMINI_MODEL` | İsteğe bağlı model adı |
@@ -177,7 +176,7 @@ SMTP yapılandırılırsa adminin oluşturduğu gruba ilk giriş daveti gönderi
 
 Masaüstü uygulaması açılışta desteklenen şema güncellemelerini yapar ve değişiklik öncesi otomatik, şifreli yedek alır. Admin panelinden taşınabilir AES-GCM şifreli yedek dışa aktarılabilir; kurtarma parolası yedek dosyasından ayrı saklanmalıdır. Yerel otomatik yedek anahtarı Windows DPAPI ile kullanıcı profiline bağlıdır. Veritabanını veya yedek anahtarını silmek, taşımak ya da değiştirmek gerçek veriyi erişilemez kılabilir.
 
-Şema güncellemeleri mevcut veriyi korumayı hedefler. Bilinmeyen daha yeni şema sürümünde uygulama açılışı durdurur. Gerçek veritabanını taşımadan/yükseltmeden önce doğrulanmış yedek alın.
+Şema güncellemeleri mevcut veriyi korumayı hedefler. Topluluk videoları özelliği kaldırılmıştır; eski sürümlerden kalan video tabloları ve veri klasöründeki `videos` dosyaları kullanılmaz ama silinmez. Bilinmeyen daha yeni şema sürümünde uygulama açılışı durdurur. Gerçek veritabanını taşımadan/yükseltmeden önce doğrulanmış yedek alın.
 
 ## Kontroller
 
@@ -203,7 +202,7 @@ DevExpress 25.x paketleri nuget.org'dan indirildiği için özel NuGet feed anah
 ## Güvenlik ve canlıya geçiş
 
 - API giriş ve uç nokta bazlı hız sınırlaması, istek boyutu sınırları ve kısa ömürlü bearer oturumları uygular. Bilet doğrulaması oy için tek kullanımlık, kısa süreli belirteç üretir.
-- Video ve grup başvurularında AI değerlendirmesi yardımcı sinyaldir; insan admin kararı gerekir.
+- Grup başvurularında AI değerlendirmesi yardımcı sinyaldir; insan admin kararı gerekir.
 - Uygulama katmanı hız sınırı, büyük ölçekli DDoS trafiğini sunucuya ulaşmadan durdurmaz. İnternete açarken TLS, doğru trusted proxy ayarı ve sağlayıcı seviyesinde WAF/DDoS koruması gerekir.
 - Admin/artist/member oturumları ve oy doğrulama belirteçleri şu an süreç belleğindedir. Çoklu sunucu dağıtımından önce paylaşımlı oturum deposu gerekir.
 - WinForms oy, repertuvar ve bazı sanatçı yönetim işlemleri yerel SQLite'ı kullanmaya devam ediyor. Çok kullanıcılı ürün öncesinde veri sahipliğini API'ye taşıyın; ticket provider doğrulaması, yedekleme/geri yükleme, loglama, retention ve gizlilik politikalarını ayrıca doğrulayın.

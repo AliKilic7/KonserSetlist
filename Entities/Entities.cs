@@ -130,29 +130,6 @@ public class AdminHesabi : IGirisKilitliHesap
     public DateTime? GirisKilidiBitisUtc { get; set; }
 }
 
-public enum VideoIncelemeDurumu { Bekliyor, Onaylandi, Reddedildi }
-public enum VideoRiskSeviyesi { Bilinmiyor, Dusuk, Orta, Yuksek }
-
-/// <summary>Stores private user video metadata; binary files stay outside the web root.</summary>
-public class KullaniciVideosu : IEntity
-{
-    public int Id { get; set; }
-    public int? BiletId { get; set; }
-    public int? KonserId { get; set; }
-    public int? YukleyenKullaniciId { get; set; }
-    public string Baslik { get; set; } = "";
-    public string DepolamaAnahtari { get; set; } = "";
-    public string IcerikTuru { get; set; } = "";
-    public long BoyutBayt { get; set; }
-    public DateTime YuklenmeUtc { get; set; } = DateTime.UtcNow;
-    public VideoRiskSeviyesi AiRiskSeviyesi { get; set; }
-    public string AiGerekce { get; set; } = "";
-    public VideoIncelemeDurumu IncelemeDurumu { get; set; } = VideoIncelemeDurumu.Bekliyor;
-    public string KararNotu { get; set; } = "";
-    public int? KararVerenAdminId { get; set; }
-    public DateTime? KararUtc { get; set; }
-}
-
 public class KonserSarkiTercihi : IEntity
 {
     public int Id { get; set; }

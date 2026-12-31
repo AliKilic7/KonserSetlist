@@ -5,7 +5,7 @@ namespace KonserSetlist.DataAccess;
 public class KonserDbContext(DbContextOptions<KonserDbContext> options) : DbContext(options)
 {
     private const int CurrentSchemaVersion = 13;
-    public DbSet<Sanatci> Sanatcilar => Set<Sanatci>(); public DbSet<Konser> Konserler => Set<Konser>(); public DbSet<Sarki> Sarkilar => Set<Sarki>(); public DbSet<Bilet> Biletler => Set<Bilet>(); public DbSet<Oy> Oylar => Set<Oy>(); public DbSet<KonserSarkiTercihi> KonserSarkiTercihleri => Set<KonserSarkiTercihi>(); public DbSet<KonserSetlistSarki> KesinlesmisSetlistSarkilari => Set<KonserSetlistSarki>(); public DbSet<BiletIslemKaydi> BiletIslemKayitlari => Set<BiletIslemKaydi>(); public DbSet<AdminHesabi> AdminHesaplari => Set<AdminHesabi>(); public DbSet<KullaniciVideosu> KullaniciVideolari => Set<KullaniciVideosu>(); public DbSet<ToplulukHesabi> ToplulukHesaplari => Set<ToplulukHesabi>(); public DbSet<VideoYorumu> VideoYorumlari => Set<VideoYorumu>(); public DbSet<VideoBegenisi> VideoBegenileri => Set<VideoBegenisi>(); public DbSet<VideoSikayeti> VideoSikayetleri => Set<VideoSikayeti>(); public DbSet<GrupBasvurusu> GrupBasvurulari => Set<GrupBasvurusu>();
+    public DbSet<Sanatci> Sanatcilar => Set<Sanatci>(); public DbSet<Konser> Konserler => Set<Konser>(); public DbSet<Sarki> Sarkilar => Set<Sarki>(); public DbSet<Bilet> Biletler => Set<Bilet>(); public DbSet<Oy> Oylar => Set<Oy>(); public DbSet<KonserSarkiTercihi> KonserSarkiTercihleri => Set<KonserSarkiTercihi>(); public DbSet<KonserSetlistSarki> KesinlesmisSetlistSarkilari => Set<KonserSetlistSarki>(); public DbSet<BiletIslemKaydi> BiletIslemKayitlari => Set<BiletIslemKaydi>(); public DbSet<AdminHesabi> AdminHesaplari => Set<AdminHesabi>(); public DbSet<ToplulukHesabi> ToplulukHesaplari => Set<ToplulukHesabi>(); public DbSet<GrupBasvurusu> GrupBasvurulari => Set<GrupBasvurusu>();
     public void EnsureSchemaUpdates()
     {
         var connection = Database.GetDbConnection();
@@ -191,34 +191,8 @@ public class KonserDbContext(DbContextOptions<KonserDbContext> options) : DbCont
                 WriteSchemaVersion(connection, 8);
             }
 
-            if (schemaVersion < 9)
-            {
-                using var create = connection.CreateCommand();
-                create.CommandText = """
-                    CREATE TABLE IF NOT EXISTS KullaniciVideolari (
-                        Id INTEGER NOT NULL CONSTRAINT PK_KullaniciVideolari PRIMARY KEY AUTOINCREMENT,
-                        BiletId INTEGER NOT NULL,
-                        KonserId INTEGER NOT NULL,
-                        Baslik TEXT NOT NULL,
-                        DepolamaAnahtari TEXT NOT NULL,
-                        IcerikTuru TEXT NOT NULL,
-                        BoyutBayt INTEGER NOT NULL,
-                        YuklenmeUtc TEXT NOT NULL,
-                        AiRiskSeviyesi INTEGER NOT NULL,
-                        AiGerekce TEXT NOT NULL,
-                        IncelemeDurumu INTEGER NOT NULL,
-                        KararNotu TEXT NOT NULL,
-                        KararVerenAdminId INTEGER NULL,
-                        KararUtc TEXT NULL,
-                        CONSTRAINT FK_KullaniciVideolari_Biletler_BiletId FOREIGN KEY (BiletId) REFERENCES Biletler (Id) ON DELETE RESTRICT,
-                        CONSTRAINT FK_KullaniciVideolari_Konserler_KonserId FOREIGN KEY (KonserId) REFERENCES Konserler (Id) ON DELETE RESTRICT
-                    );
-                    CREATE INDEX IF NOT EXISTS IX_KullaniciVideolari_IncelemeDurumu_YuklenmeUtc ON KullaniciVideolari(IncelemeDurumu, YuklenmeUtc);
-                    """;
-                create.ExecuteNonQuery();
-                WriteSchemaVersion(connection, 9);
-            }
-
+            // Sürüm 9 ve 10 eskiden video tablolarını da oluştururdu. Video özelliği kaldırıldı: yeni veritabanında bu
+            // tablolar oluşturulmaz, eski veritabanındaki tablolara ve satırlara ise dokunulmaz.
             if (schemaVersion < 10)
             {
                 using var migration = connection.CreateCommand();
@@ -232,68 +206,6 @@ public class KonserDbContext(DbContextOptions<KonserDbContext> options) : DbCont
                         EtkinMi INTEGER NOT NULL DEFAULT 1
                     );
                     CREATE UNIQUE INDEX IF NOT EXISTS IX_ToplulukHesaplari_EpostaNorm ON ToplulukHesaplari(EpostaNorm);
-
-                    DROP INDEX IF EXISTS IX_KullaniciVideolari_IncelemeDurumu_YuklenmeUtc;
-                    DROP INDEX IF EXISTS IX_KullaniciVideolari_KonserId_IncelemeDurumu;
-                    ALTER TABLE KullaniciVideolari RENAME TO KullaniciVideolari_v9;
-                    CREATE TABLE KullaniciVideolari (
-                        Id INTEGER NOT NULL CONSTRAINT PK_KullaniciVideolari PRIMARY KEY AUTOINCREMENT,
-                        BiletId INTEGER NULL,
-                        KonserId INTEGER NULL,
-                        YukleyenKullaniciId INTEGER NULL,
-                        Baslik TEXT NOT NULL,
-                        DepolamaAnahtari TEXT NOT NULL,
-                        IcerikTuru TEXT NOT NULL,
-                        BoyutBayt INTEGER NOT NULL,
-                        YuklenmeUtc TEXT NOT NULL,
-                        AiRiskSeviyesi INTEGER NOT NULL,
-                        AiGerekce TEXT NOT NULL,
-                        IncelemeDurumu INTEGER NOT NULL,
-                        KararNotu TEXT NOT NULL,
-                        KararVerenAdminId INTEGER NULL,
-                        KararUtc TEXT NULL,
-                        CONSTRAINT FK_KullaniciVideolari_Biletler_BiletId FOREIGN KEY (BiletId) REFERENCES Biletler (Id) ON DELETE RESTRICT,
-                        CONSTRAINT FK_KullaniciVideolari_Konserler_KonserId FOREIGN KEY (KonserId) REFERENCES Konserler (Id) ON DELETE SET NULL,
-                        CONSTRAINT FK_KullaniciVideolari_ToplulukHesaplari_YukleyenKullaniciId FOREIGN KEY (YukleyenKullaniciId) REFERENCES ToplulukHesaplari (Id) ON DELETE SET NULL
-                    );
-                    INSERT INTO KullaniciVideolari (Id, BiletId, KonserId, YukleyenKullaniciId, Baslik, DepolamaAnahtari, IcerikTuru, BoyutBayt, YuklenmeUtc, AiRiskSeviyesi, AiGerekce, IncelemeDurumu, KararNotu, KararVerenAdminId, KararUtc)
-                    SELECT Id, BiletId, KonserId, NULL, Baslik, DepolamaAnahtari, IcerikTuru, BoyutBayt, YuklenmeUtc, AiRiskSeviyesi, AiGerekce, IncelemeDurumu, KararNotu, KararVerenAdminId, KararUtc FROM KullaniciVideolari_v9;
-                    DROP TABLE KullaniciVideolari_v9;
-                    CREATE INDEX IF NOT EXISTS IX_KullaniciVideolari_IncelemeDurumu_YuklenmeUtc ON KullaniciVideolari(IncelemeDurumu, YuklenmeUtc);
-                    CREATE INDEX IF NOT EXISTS IX_KullaniciVideolari_KonserId_IncelemeDurumu ON KullaniciVideolari(KonserId, IncelemeDurumu);
-
-                    CREATE TABLE IF NOT EXISTS VideoYorumlari (
-                        Id INTEGER NOT NULL CONSTRAINT PK_VideoYorumlari PRIMARY KEY AUTOINCREMENT,
-                        VideoId INTEGER NOT NULL,
-                        KullaniciId INTEGER NOT NULL,
-                        Icerik TEXT NOT NULL,
-                        OlusturulduUtc TEXT NOT NULL,
-                        FOREIGN KEY (VideoId) REFERENCES KullaniciVideolari(Id) ON DELETE CASCADE,
-                        FOREIGN KEY (KullaniciId) REFERENCES ToplulukHesaplari(Id) ON DELETE CASCADE
-                    );
-                    CREATE INDEX IF NOT EXISTS IX_VideoYorumlari_VideoId_OlusturulduUtc ON VideoYorumlari(VideoId, OlusturulduUtc);
-
-                    CREATE TABLE IF NOT EXISTS VideoBegenileri (
-                        Id INTEGER NOT NULL CONSTRAINT PK_VideoBegenileri PRIMARY KEY AUTOINCREMENT,
-                        VideoId INTEGER NOT NULL,
-                        KullaniciId INTEGER NOT NULL,
-                        OlusturulduUtc TEXT NOT NULL,
-                        FOREIGN KEY (VideoId) REFERENCES KullaniciVideolari(Id) ON DELETE CASCADE,
-                        FOREIGN KEY (KullaniciId) REFERENCES ToplulukHesaplari(Id) ON DELETE CASCADE
-                    );
-                    CREATE UNIQUE INDEX IF NOT EXISTS IX_VideoBegenileri_VideoId_KullaniciId ON VideoBegenileri(VideoId, KullaniciId);
-
-                    CREATE TABLE IF NOT EXISTS VideoSikayetleri (
-                        Id INTEGER NOT NULL CONSTRAINT PK_VideoSikayetleri PRIMARY KEY AUTOINCREMENT,
-                        VideoId INTEGER NOT NULL,
-                        KullaniciId INTEGER NOT NULL,
-                        Neden TEXT NOT NULL,
-                        OlusturulduUtc TEXT NOT NULL,
-                        IncelendiMi INTEGER NOT NULL DEFAULT 0,
-                        FOREIGN KEY (VideoId) REFERENCES KullaniciVideolari(Id) ON DELETE CASCADE,
-                        FOREIGN KEY (KullaniciId) REFERENCES ToplulukHesaplari(Id) ON DELETE CASCADE
-                    );
-                    CREATE UNIQUE INDEX IF NOT EXISTS IX_VideoSikayetleri_VideoId_KullaniciId ON VideoSikayetleri(VideoId, KullaniciId);
 
                     CREATE TABLE IF NOT EXISTS GrupBasvurulari (
                         Id INTEGER NOT NULL CONSTRAINT PK_GrupBasvurulari PRIMARY KEY AUTOINCREMENT,
@@ -482,16 +394,8 @@ public class KonserDbContext(DbContextOptions<KonserDbContext> options) : DbCont
         b.Entity<BiletIslemKaydi>().HasIndex(x => new { x.KonserId, x.IslemTarihiUtc });
         b.Entity<AdminHesabi>().HasIndex(x => x.EpostaNorm).IsUnique();
         b.Entity<AdminHesabi>().Property(x => x.EpostaNorm).HasMaxLength(254).IsRequired();
-        b.Entity<KullaniciVideosu>().HasIndex(x => new { x.IncelemeDurumu, x.YuklenmeUtc });
-        b.Entity<KullaniciVideosu>().HasOne<Bilet>().WithMany().HasForeignKey(x => x.BiletId).OnDelete(DeleteBehavior.Restrict);
-        b.Entity<KullaniciVideosu>().HasOne<Konser>().WithMany().HasForeignKey(x => x.KonserId).OnDelete(DeleteBehavior.SetNull);
-        b.Entity<KullaniciVideosu>().HasOne<ToplulukHesabi>().WithMany().HasForeignKey(x => x.YukleyenKullaniciId).OnDelete(DeleteBehavior.SetNull);
         b.Entity<ToplulukHesabi>().HasIndex(x => x.EpostaNorm).IsUnique();
         b.Entity<Sanatci>().HasIndex(x => x.EpostaNorm).IsUnique().HasFilter("EpostaNorm <> ''");
-        b.Entity<VideoYorumu>().HasIndex(x => new { x.VideoId, x.OlusturulduUtc });
-        b.Entity<VideoYorumu>().HasOne<ToplulukHesabi>().WithMany().HasForeignKey(x => x.KullaniciId).OnDelete(DeleteBehavior.Cascade);
-        b.Entity<VideoBegenisi>().HasIndex(x => new { x.VideoId, x.KullaniciId }).IsUnique();
-        b.Entity<VideoSikayeti>().HasIndex(x => new { x.VideoId, x.KullaniciId }).IsUnique();
         b.Entity<GrupBasvurusu>().HasIndex(x => new { x.Durum, x.OlusturulduUtc });
         b.Entity<Sanatci>().HasMany(x => x.Sarkilar).WithOne(x => x.Sanatci).HasForeignKey(x => x.SanatciId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<Sanatci>().HasMany(x => x.Konserler).WithOne(x => x.Sanatci).HasForeignKey(x => x.SanatciId).OnDelete(DeleteBehavior.Cascade);

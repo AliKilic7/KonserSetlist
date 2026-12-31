@@ -36,18 +36,15 @@ Grup hesabı açılırken API sunucusu geçici ilk giriş parolasını SMTP ile 
 - `GET /api/admin/admins`, `POST /api/admin/admins`
 - `GET /api/admin/community/members`, `PUT /api/admin/community/members/{id}/artist`
 - `POST /api/admin/ai/vote-review`
-- `GET /api/admin/videos/pending`, `GET /api/admin/videos/{id}/content`, `POST /api/admin/videos/{id}/decision`
 - `GET /api/artists`, `POST /api/artists/login`
 - `POST /api/artists/login-by-email`
 - `GET /api/artist/me`, `POST /api/artist/password`, `GET /api/artist/dashboard`, `POST /api/artist/ai/setlist-order`, `POST /api/artist/ai/cover-suggestions`
 - `POST /api/tickets/validate` (isteğe bağlı `concertId`: QR'daki konserle eşleşmeyen bilet reddedilir), `POST /api/votes`
 - `GET /oy/?konser={id}`: telefon tarayıcısı için seyirci oylama sayfası (`wwwroot/oy`). Satır içi betik/stil kullanmaz, katı CSP ile sunulur ve seri numarasını tarayıcıda saklamaz.
-- `POST /api/tickets/ai/video-titles`, `POST /api/tickets/ai/song-suggestions`, `POST /api/tickets/videos`
+- `POST /api/tickets/ai/song-suggestions`
 - `POST /api/members/register`, `POST /api/members/login`, `POST /api/members/logout`
-- `GET /api/community/videos`, `GET /api/community/videos/{id}/content`, `POST /api/community/videos`
-- `POST` / `DELETE /api/community/videos/{id}/like`, `GET` / `POST /api/community/videos/{id}/comments`, `POST /api/community/videos/{id}/reports`
-- `POST /api/group-requests`, `POST /api/community/ai/video-titles`, `POST /api/community/ai/chat`
-- Admin: `GET /api/admin/reports`, `GET /api/admin/group-requests`, `POST /api/admin/reports/{id}/decision`, `POST /api/admin/group-requests/{id}/decision`
+- `POST /api/group-requests`, `POST /api/community/ai/chat`
+- Admin: `GET /api/admin/community/group-requests`, `POST /api/admin/community/group-requests/{id}/decision`, `POST /api/admin/ai/moderation-agent`
 
 Admin, üye ve grup girişlerinde art arda 5 hatalı parola hesabı 15 dakika kilitler; kilitli ve yanlış parola yanıtları aynıdır, kayıtlı olmayan e-postalarda da aynı maliyette parola kontrolü yapılır. Devre dışı bırakılan üyenin oturumu bir sonraki istekte düşer. Admin ve sanatçı uçları 30 dakikalık bearer oturumu gerektirir. Oturumlar `POST /api/admin/logout` ve `POST /api/artist/logout` ile iptal edilebilir. Admin geçici grup parolasını yalnız oluşturma yanıtında görür; sanatçı ilk girişte parolasını değiştirmeden diğer panel uçlarını kullanamaz. Bilet doğrulama, 10 dakika geçerli rastgele bir oy belirteci üretir; `/api/votes` seri numarası yerine bu belirteci alır ve ilk denemede tüketir. Oy yazımı mevcut transaction, bilet kilidi ve konser/şarkı kontrollerini kullanır. Oy belirteçleri API belleğinde saklanır; API yeniden başlatılırsa seyirci bileti yeniden doğrular. Masaüstü oy ekranı bu API uçlarını henüz kullanmıyor ve yerel SQLite ile çalışıyor; internete açılmadan önce kalan veri erişimleri sunucuya taşınmalıdır.
 
@@ -59,15 +56,15 @@ Kullanıcı yönetiminde adminler kayıtlı topluluk e-posta adreslerini görebi
 
 ## AI önerileri ve moderasyon
 
-Seyirci, seçtiği şarkılara göre repertuvardan benzer şarkı ve konser videosu için başlık önerisi isteyebilir. Topluluk videosu MP4/MOV/WebM biçiminde en fazla 40 MiB olabilir; ticket-free üye yüklemelerinde AI güvenlik ön incelemesi için ayrıca açık onay istenir. Dosyalar `KONSERSETLIST_VIDEO_DIRECTORY` (varsayılan: veri klasöründeki `videos`) altında rastgele adla tutulur. AI önerileri ve risk değerlendirmesi sunucu tarafında çalışır; Gemini anahtarı istemciye verilmez. Servis yanıt vermezse video yayımlanmaz ve adminin insan inceleme kuyruğunda bekler.
+Seyirci, seçtiği şarkılara göre repertuvardan benzer şarkı önerisi isteyebilir; üyeler konser asistanına soru sorabilir. AI önerileri sunucu tarafında çalışır; Gemini anahtarı istemciye verilmez.
 
-AI risk değerlendirmesi yalnız yardımcı işarettir. Video otomatik yayımlanmaz/reddedilmez. Admin videoyu açıp gerekirse not ekleyerek açıkça onaylar veya reddeder. Oy örüntüsü özeti anonimleştirilmiş konser toplamlarını kullanır; oy/bilet verisini değiştirmez ve nihai karar adminindir. Üretimde kullanıcıya video içeriğinin harici AI sağlayıcısına gönderildiği ve sunucuda saklandığı açıkça bildirilmeli, saklama/silme süresi ile görünürlük politikası belirlenmelidir.
+Moderasyon ajanı bekleyen sanatçı / grup başvuruları için yalnız öneri hazırlar; kararı admin verir. Oy örüntüsü özeti anonimleştirilmiş konser toplamlarını kullanır; oy/bilet verisini değiştirmez ve nihai karar adminindir.
 
 ## Koruma sınırları
 
 API gövde boyutunu 2 MB ile sınırlar, bağlantı zaman aşımlarını kısaltır ve IP başına genel, giriş, bilet ve AI hız limitleri uygular. `KONSERSETLIST_TRUSTED_PROXIES`, forwarded IP/protokol başlıklarını kabul edilecek proxy IP'leriyle sınırlar; reverse proxy arkasında doğru istemci adresini görmek için dağıtımda bunu ayarlayın. Bu uygulama katmanı korumalarıdır; bant genişliği doluluğu veya büyük ölçekli DDoS trafiğini sunucuya gelmeden durdurmaz. İnternete açmadan önce TLS sonlandırma, güvenilen proxy yapılandırması ve sağlayıcı seviyesinde DDoS/WAF (ör. Cloudflare veya barındırma sağlayıcısının eşdeğeri) gerekir.
 
-WinForms uygulamasının oy ve sanatçı verilerinin büyük bölümü hâlâ yerel SQLite kullanır; admin hesapları, admin AI incelemeleri ve seyirci AI/video akışları API'ye gider. API projesi şu anda `net10.0-windows` hedefli, çünkü paylaşılan domain kodunda Windows DPAPI parola uyumluluğu bulunuyor. Bu API'yi üretime açmadan önce oy ve sanatçı verilerini de API üzerinden taşıyın, domain katmanını Windows bağımlılığından ayırın ve veri aktarımını doğrulayın. Dağıtım hedefi ve ağ altyapısı belirlenmeden gerçek edge DDoS ayarı yapılamaz.
+WinForms uygulamasının oy ve sanatçı verilerinin büyük bölümü hâlâ yerel SQLite kullanır; admin hesapları, admin AI incelemeleri ve seyirci ve üye AI akışları API'ye gider. API projesi şu anda `net10.0-windows` hedefli, çünkü paylaşılan domain kodunda Windows DPAPI parola uyumluluğu bulunuyor. Bu API'yi üretime açmadan önce oy ve sanatçı verilerini de API üzerinden taşıyın, domain katmanını Windows bağımlılığından ayırın ve veri aktarımını doğrulayın. Dağıtım hedefi ve ağ altyapısı belirlenmeden gerçek edge DDoS ayarı yapılamaz.
 
 ## Güvenlik günlüğü
 
